@@ -1,14 +1,16 @@
 'use client';
 
-import { Bell, Bike, Camera, Droplets, Footprints, HeartPulse, Link2, LogOut, Plus, RotateCcw, Ruler, Scale, Trash2, Volume2, Watch } from 'lucide-react';
+import { Bell, Bike, Camera, Droplets, Footprints, HeartPulse, KeyRound, Link2, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Trash2, UserX, Volume2, Watch } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api, ApiError, errorText } from '@/lib/api';
 import { playRestAlert, unlockAudio } from '@/lib/audio';
 import { useNow, useStore } from '@/lib/store';
-import type { FoodLog, Gear, SoundType } from '@/lib/types';
+import type { FoodLog, Gear, SoundType, UserProfile } from '@/lib/types';
 import { addDays, cx, dayKey, fmtClock, fmtDate, fmtNum, startOfDay, uid, weeklyStreaks } from '@/lib/utils';
 import { BarChart, LineChart, Ring } from '../charts';
 import { REST_PRESETS, useRest } from '../RestTimer';
+import { CountUp, Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
 const TABS = ['body', 'nutrition', 'gear', 'settings'] as const;
@@ -27,40 +29,47 @@ export function ProfileView() {
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
-  const u = state.user!;
+  const u = state.user;
   const streak = weeklyStreaks(state.workouts, new Date());
   const prs = state.workouts.reduce((a, w) => a + w.prs.length, 0);
 
   return (
-    <div className="grid gap-5 animate-fade-up">
-      <section className="card flex flex-col gap-5 p-5 md:flex-row md:items-center">
-        <div className="flex items-center gap-4">
-          <Avatar name={u.name} me size={72} />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">{u.name}</h1>
-            <div className="text-sm text-muted">
-              @{u.handle} · {u.mode === 'guest' ? 'Guest mode' : 'Member'}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-              <span className="rounded-full bg-lime/15 px-2 py-0.5 font-semibold text-lime">{u.goal}</span>
-              <span className="rounded-full bg-raised px-2 py-0.5 text-zinc-300">{u.level}</span>
+    <div className="grid gap-5">
+      <Reveal className="relative overflow-hidden rounded-[28px] border border-line bg-surface p-5 md:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl" style={{ background: `hsl(${u.hue} 80% 55% / .18)` }} />
+        <div className="relative flex flex-col gap-6 md:flex-row md:items-end">
+          <div className="flex items-center gap-4">
+            <Avatar name={u.name} me size={80} />
+            <div className="min-w-0">
+              <div className="eyebrow">@{u.handle}</div>
+              <h1 className="display-i text-[44px] leading-[0.9] md:text-[56px]">
+                <SplitText text={u.name} />
+              </h1>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                <span className="rounded-full bg-lime/15 px-2 py-0.5 font-semibold text-lime">{u.goal}</span>
+                <span className="rounded-full bg-raised px-2 py-0.5 text-zinc-300">{u.level}</span>
+                {u.gym && <span className="rounded-full bg-raised px-2 py-0.5 text-zinc-300">{u.gym}</span>}
+                <span className="rounded-full bg-raised px-2 py-0.5 text-muted">Since {new Date(u.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span>
+              </div>
             </div>
           </div>
+          <div className="grid flex-1 grid-cols-4 gap-2 text-center md:ml-auto md:max-w-md">
+            {(
+              [
+                [state.workouts.length, 'Workouts', ''],
+                [streak.current, 'Week streak', ''],
+                [Math.floor(state.xp / 1000) + 1, 'Level', 'L'],
+                [prs, 'PRs', ''],
+              ] as const
+            ).map(([v, l, pre]) => (
+              <div key={l} className="rounded-2xl border border-line bg-raised/70 py-3">
+                <CountUp value={v} format={(n) => `${pre}${Math.round(n)}`} className="num block text-3xl" />
+                <div className="text-[11px] text-muted">{l}</div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="tnum grid flex-1 grid-cols-4 gap-2 text-center md:ml-auto md:max-w-md">
-          {[
-            [state.workouts.length, 'Workouts'],
-            [streak.current, 'Week streak'],
-            [`L${Math.floor(state.xp / 1000) + 1}`, 'Level'],
-            [prs, 'PRs'],
-          ].map(([v, l]) => (
-            <div key={l} className="rounded-2xl border border-line bg-raised py-3">
-              <div className="text-xl font-bold">{v}</div>
-              <div className="text-[11px] text-muted">{l}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      </Reveal>
 
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         {TABS.map((t) => (
@@ -107,7 +116,7 @@ async function downscale(file: File, max = 520): Promise<string> {
 }
 
 function BodyTab() {
-  const { state, update } = useStore();
+  const { state, update, setPhoto } = useStore();
   const toast = useToast();
   const last = state.body[state.body.length - 1];
   const first = state.body[0];
@@ -119,10 +128,10 @@ function BodyTab() {
     if (!f) return;
     try {
       const data = await downscale(f);
-      update((d) => (d.photos[which] = data));
-      toast(`${which === 'before' ? 'Before' : 'After'} photo saved on this device`);
-    } catch {
-      toast('Could not read that image', 'red');
+      await setPhoto(which, data);
+      toast(`${which === 'before' ? 'Before' : 'After'} photo saved to your account`);
+    } catch (e) {
+      toast(e instanceof ApiError ? errorText(e) : 'Could not read that image', 'red');
     }
   };
 
@@ -157,7 +166,7 @@ function BodyTab() {
                 <div className="text-xl font-bold">{last?.[k].toFixed(1)}</div>
                 <div className={cx('text-xs', (k === 'waist' || k === 'weight' ? d <= 0 : d >= 0) ? 'text-lime' : 'text-amber')}>
                   {d > 0 ? '+' : ''}
-                  {d.toFixed(1)} since {first ? fmtDate(first.date) : '–'}
+                  {d.toFixed(1)} since {first ? fmtDate(first.date) : '-'}
                 </div>
               </div>
             );
@@ -221,7 +230,7 @@ function BodyTab() {
           </button>
         </section>
         <section className="card p-5">
-          <CardHead title={<span className="flex items-center gap-2"><Camera size={16} className="text-cyan" /> Before & After</span>} sub="Photos stay in this browser only" />
+          <CardHead title={<span className="flex items-center gap-2"><Camera size={16} className="text-cyan" /> Before & After</span>} sub="Private to you, saved to your account" />
           {state.photos.before && state.photos.after ? (
             <div>
               <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-raised">
@@ -254,7 +263,7 @@ function BodyTab() {
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => upload(w, e.target.files?.[0])} />
                 </label>
                 {state.photos[w] && (
-                  <button className="mt-1 w-full text-xs text-muted hover:text-alert" onClick={() => update((d) => void delete d.photos[w])}>
+                  <button className="mt-1 w-full text-xs text-muted hover:text-alert" onClick={() => void setPhoto(w, null).catch((e) => toast(errorText(e), 'red'))}>
                     Remove
                   </button>
                 )}
@@ -460,7 +469,7 @@ function GearTab() {
     <div id="gear" className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="grid content-start gap-5">
         <section className="card p-5">
-          <CardHead title="Connected Services" sub="Sync workouts and health data (simulated in this demo)" />
+          <CardHead title="Connected Services" sub="Preview of upcoming device sync, toggles are saved to your account" />
           <ul className="grid gap-2">
             {services.map((s) => (
               <li key={s.k} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-3">
@@ -531,8 +540,8 @@ function GearTab() {
                 ) : (
                   <>
                     <div className="text-[10px] text-muted">Last workout</div>
-                    <div className="mt-1 text-sm font-semibold">{last?.title ?? '–'}</div>
-                    <div className="tnum mt-1 text-2xl font-bold text-lime">{last ? `${Math.round(last.durationSec / 60)}m` : '–'}</div>
+                    <div className="mt-1 text-sm font-semibold">{last?.title ?? '-'}</div>
+                    <div className="tnum mt-1 text-2xl font-bold text-lime">{last ? `${Math.round(last.durationSec / 60)}m` : '-'}</div>
                     <div className="tnum text-[10px] text-muted">{last ? `${fmtNum(last.calories)} kcal` : ''}</div>
                   </>
                 )}
@@ -608,9 +617,10 @@ function GearTab() {
 
 // ---------------- Settings ----------------
 function SettingsTab() {
-  const { state, update, resetDemo, logout } = useStore();
+  const { state, update, clearTrainingData, logout, setUser, sync } = useStore();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
+  const [modal, setModal] = useState<null | 'profile' | 'password' | 'delete'>(null);
   const s = state.settings;
   const size = useMemo(() => {
     try {
@@ -619,6 +629,16 @@ function SettingsTab() {
       return '?';
     }
   }, [state]);
+  const patchProfile = async (body: Partial<Pick<UserProfile, 'name' | 'goal' | 'level' | 'gym'>>) => {
+    try {
+      const r = await api<{ user: UserProfile }>('PATCH', '/api/profile', body);
+      setUser(r.user);
+      return true;
+    } catch (e) {
+      toast(errorText(e), 'red');
+      return false;
+    }
+  };
   return (
     <div id="settings" className="grid gap-5 lg:grid-cols-2">
       <section className="card p-5">
@@ -631,7 +651,7 @@ function SettingsTab() {
           ))}
         </div>
         <label className="mt-3 block text-xs text-muted">
-          Custom: <span className="tnum text-zinc-200">{fmtClock(s.restDefault)}</span>
+          Custom <span className="tnum text-zinc-200">{fmtClock(s.restDefault)}</span>
           <input type="range" min={15} max={300} step={5} value={s.restDefault} onChange={(e) => update((d) => (d.settings.restDefault = +e.target.value))} className="mt-1 w-full" />
         </label>
         <div className="mt-4 grid gap-3">
@@ -653,7 +673,7 @@ function SettingsTab() {
               }}
               className={cx('flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm capitalize', s.soundType === t ? 'border-lime/60 bg-lime/10 text-lime' : 'border-line bg-raised')}
             >
-              {t === 'beep' ? '3× Beep (classic)' : t === 'chime' ? '3× Chime' : '3× Whistle'}
+              {t === 'beep' ? '3× Beep, classic' : t === 'chime' ? '3× Chime' : '3× Whistle'}
               {s.soundType === t && <span className="text-xs">Selected</span>}
             </button>
           ))}
@@ -679,7 +699,7 @@ function SettingsTab() {
             <span className="label">Goal</span>
             <div className="flex flex-wrap gap-1.5">
               {['Muscle Gain', 'Strength', 'Endurance', 'Fat Loss & Fitness'].map((g) => (
-                <button key={g} className={cx('chip', state.user?.goal === g && 'chip-on')} onClick={() => update((d) => d.user && (d.user.goal = g))}>
+                <button key={g} className={cx('chip', state.user.goal === g && 'chip-on')} onClick={() => void patchProfile({ goal: g })}>
                   {g}
                 </button>
               ))}
@@ -687,26 +707,39 @@ function SettingsTab() {
           </div>
           <div>
             <span className="label">Level</span>
-            <Segmented className="w-full" options={['Beginner', 'Intermediate', 'Advanced'] as const} value={(state.user?.level ?? 'Intermediate') as 'Beginner' | 'Intermediate' | 'Advanced'} onChange={(l) => update((d) => d.user && (d.user.level = l))} />
+            <Segmented className="w-full" options={['Beginner', 'Intermediate', 'Advanced'] as const} value={(state.user.level ?? 'Intermediate') as 'Beginner' | 'Intermediate' | 'Advanced'} onChange={(l) => void patchProfile({ level: l })} />
           </div>
         </div>
       </section>
       <section className="card p-5">
-        <CardHead title="Data & account" sub={`Stored locally under traax_app_state_v1 · ~${size} KB`} />
-        <div className="grid gap-2">
-          <button className="btn-danger w-full" onClick={() => setConfirm(true)}>
-            <RotateCcw size={16} /> Reset Demo Data
+        <CardHead title="Account" sub={sync === 'offline' ? 'Offline, changes will sync when you reconnect' : `Synced to the cloud · about ${size} KB`} />
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2.5 text-sm">
+          <Mail size={16} className="text-muted" />
+          <span className="min-w-0 flex-1 truncate">{state.user.email}</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button className="btn-ghost w-full" onClick={() => setModal('profile')}>
+            <Pencil size={16} /> Edit profile
           </button>
-          <button className="btn-ghost w-full" onClick={logout}>
-            <LogOut size={16} /> Switch profile
+          <button className="btn-ghost w-full" onClick={() => setModal('password')}>
+            <KeyRound size={16} /> Change password
+          </button>
+          <button className="btn-ghost w-full" onClick={() => void logout()}>
+            <LogOut size={16} /> Sign out
+          </button>
+          <button className="btn-ghost w-full text-alert" onClick={() => setConfirm(true)}>
+            <RotateCcw size={16} /> Clear training data
+          </button>
+          <button className="btn-danger w-full sm:col-span-2" onClick={() => setModal('delete')}>
+            <UserX size={16} /> Delete account
           </button>
         </div>
       </section>
       <Modal
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Reset demo data?"
-        subtitle="All workouts, routines, food logs and settings on this device return to the original demo state."
+        title="Clear your training data?"
+        subtitle="Workouts, routines, food logs, body stats and gear are removed. Your account, settings, mutuals and posts stay."
         size="sm"
         footer={
           <div className="grid grid-cols-2 gap-2">
@@ -716,19 +749,188 @@ function SettingsTab() {
             <button
               className="btn-danger"
               onClick={() => {
-                resetDemo();
+                clearTrainingData();
                 setConfirm(false);
-                toast('Demo data restored');
+                toast('Training data cleared, fresh start');
               }}
             >
-              Reset
+              Clear
             </button>
           </div>
         }
       >
         <div className="p-5 text-sm text-muted">This cannot be undone.</div>
       </Modal>
+      <EditProfileModal open={modal === 'profile'} onClose={() => setModal(null)} onSave={patchProfile} />
+      <PasswordModal open={modal === 'password'} onClose={() => setModal(null)} />
+      <DeleteAccountModal open={modal === 'delete'} onClose={() => setModal(null)} />
     </div>
+  );
+}
+
+function EditProfileModal({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (b: { name: string; gym: string }) => Promise<boolean> }) {
+  const { state } = useStore();
+  const toast = useToast();
+  const [name, setName] = useState(state.user.name);
+  const [gym, setGym] = useState(state.user.gym ?? '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setName(state.user.name);
+      setGym(state.user.gym ?? '');
+    }
+  }, [open, state.user]);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Edit profile"
+      size="sm"
+      footer={
+        <button
+          className="btn-primary w-full"
+          disabled={busy || name.trim().length < 2}
+          onClick={async () => {
+            setBusy(true);
+            const ok = await onSave({ name: name.trim(), gym: gym.trim() });
+            setBusy(false);
+            if (ok) {
+              toast('Profile updated');
+              onClose();
+            }
+          }}
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null} Save
+        </button>
+      }
+    >
+      <div className="grid gap-3 p-5">
+        <div>
+          <label className="label" htmlFor="pf-name">
+            Name
+          </label>
+          <input id="pf-name" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        </div>
+        <div>
+          <label className="label" htmlFor="pf-gym">
+            Home gym or court
+          </label>
+          <input id="pf-gym" className="input" value={gym} onChange={(e) => setGym(e.target.value)} maxLength={80} placeholder="Optional" />
+        </div>
+        <p className="text-xs text-muted">Your username @{state.user.handle} cannot be changed.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setCurrent('');
+      setNext('');
+      setErr('');
+    }
+  }, [open]);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Change password"
+      size="sm"
+      footer={
+        <button
+          className="btn-primary w-full"
+          disabled={busy || !current || next.length < 8}
+          onClick={async () => {
+            setBusy(true);
+            setErr('');
+            try {
+              await api('POST', '/api/auth/password', { current, next });
+              toast('Password changed');
+              onClose();
+            } catch (e) {
+              setErr(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : null} Update password
+        </button>
+      }
+    >
+      <div className="grid gap-3 p-5">
+        <div>
+          <label className="label" htmlFor="pw-cur">
+            Current password
+          </label>
+          <input id="pw-cur" type="password" autoComplete="current-password" className="input" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="pw-new">
+            New password
+          </label>
+          <input id="pw-new" type="password" autoComplete="new-password" className="input" value={next} onChange={(e) => setNext(e.target.value)} />
+          <p className="mt-1 text-xs text-muted">At least 8 characters with a letter and a number.</p>
+        </div>
+        {err && <p className="rounded-xl bg-alert/10 px-3 py-2 text-sm text-alert">{err}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function DeleteAccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { logout } = useStore();
+  const [password, setPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setPassword('');
+      setErr('');
+    }
+  }, [open]);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Delete your account?"
+      subtitle="Everything is removed for good, your workouts, posts, clubs you created and mutual connections."
+      size="sm"
+      footer={
+        <button
+          className="btn-danger w-full"
+          disabled={busy || !password}
+          onClick={async () => {
+            setBusy(true);
+            setErr('');
+            try {
+              await api('DELETE', '/api/account', { password });
+              onClose();
+              await logout();
+            } catch (e) {
+              setErr(errorText(e));
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Delete forever
+        </button>
+      }
+    >
+      <div className="grid gap-3 p-5">
+        <label className="label" htmlFor="del-pw">
+          Type your password to confirm
+        </label>
+        <input id="del-pw" type="password" autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {err && <p className="rounded-xl bg-alert/10 px-3 py-2 text-sm text-alert">{err}</p>}
+      </div>
+    </Modal>
   );
 }
 

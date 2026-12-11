@@ -17,6 +17,7 @@ import {
   Unlink,
   Users,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { entriesFromLog, entriesFromRoutine, finishWorkout, newEntry, startWorkout } from '@/lib/actions';
 import { EXERCISE_MAP, findExercise } from '@/lib/exercises';
@@ -24,10 +25,12 @@ import { useNow, useStore } from '@/lib/store';
 import type { Exercise, WorkoutEntry } from '@/lib/types';
 import { cx, fmtClock, fmtDuration, timeAgo, uid } from '@/lib/utils';
 import { ExerciseModal } from '../ExerciseModal';
+import { usePartnerLive } from '../LiveSync';
 import { ExercisePicker } from '../ExercisePicker';
 import { CircularTimer, RestTimerPanel, useRest } from '../RestTimer';
 import { Avatar, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
+import { SplitText } from '../motion';
 
 const QUICK = ['outdoor-run', 'cycling', 'padel', 'golf-18-holes', 'basketball', 'futsal', 'swimming', 'boxing'];
 
@@ -48,8 +51,10 @@ function StartScreen() {
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-lime/10 blur-3xl" />
         <div className="relative">
           <div className="eyebrow">Gym · Cardio · Sports in one session</div>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Start Workout</h1>
-          <p className="mt-1 max-w-lg text-muted">Begin an empty session and add anything from the A–Z catalog, or launch one of your routines.</p>
+          <h1 className="display-i mt-1 text-[52px] leading-[0.85] md:text-[68px]">
+            <SplitText text="Start Workout" />
+          </h1>
+          <p className="mt-1 max-w-lg text-muted">Begin an empty session and add anything from the A to Z catalog, or launch one of your routines.</p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <input className="input h-12 sm:max-w-xs" placeholder="Session name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
             <button className="btn-primary h-12 px-6 text-base" onClick={() => begin(title.trim() || 'Workout')}>
@@ -423,19 +428,21 @@ function ActiveSession() {
 function TogetherCard({
   partner,
   mutuals,
-  elapsed,
   progress,
 }: {
   partner: ReturnType<typeof useStore>['state']['friends'][number] | null;
   mutuals: ReturnType<typeof useStore>['state']['friends'];
-  elapsed: number;
+  elapsed?: number;
   progress: number;
 }) {
   const { state, update } = useStore();
   const rest = useRest();
+  const now = useNow(1000);
   const a = state.active!;
-  const pProg = Math.min(1, Math.max(0, progress + Math.sin(elapsed / 40) * 0.08 + 0.04));
-  const partnerResting = rest.active;
+  const { live } = usePartnerLive(partner?.id ?? null, a.together);
+  const linked = !!live && live.partnerId === state.user.id;
+  const partnerRestLeft = live?.restEndsAt ? Math.max(0, Math.round((live.restEndsAt - now) / 1000)) : 0;
+  const pProg = (live?.progress ?? 0) / 100;
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
@@ -444,6 +451,7 @@ function TogetherCard({
         </h3>
         <Toggle
           checked={a.together}
+          disabled={mutuals.length === 0}
           onChange={(v) =>
             update((d) => {
               d.active!.together = v;
@@ -453,8 +461,16 @@ function TogetherCard({
           label="Workout together"
         />
       </div>
-      {!a.together ? (
-        <p className="mt-2 text-sm text-muted">Train live with a mutual. Set progress and rest countdowns sync on both screens.</p>
+      {mutuals.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">
+          Train live with a mutual. Add one first in{' '}
+          <Link href="/feed#mutuals" className="text-lime underline-offset-2 hover:underline">
+            Mutuals & Partners
+          </Link>
+          , then both of you turn this on.
+        </p>
+      ) : !a.together ? (
+        <p className="mt-2 text-sm text-muted">Train live with a mutual. Set progress and rest countdowns show on both screens.</p>
       ) : (
         <div className="mt-3 grid gap-3">
           <select className="input" value={a.partnerId ?? ''} onChange={(e) => update((d) => (d.active!.partnerId = e.target.value))} aria-label="Partner">
@@ -467,12 +483,12 @@ function TogetherCard({
           {partner && (
             <div className="rounded-2xl border border-line bg-raised p-3">
               <div className="flex items-center gap-3">
-                <Avatar name={partner.name} hue={partner.hue} size={40} online={partner.online} />
+                <Avatar name={partner.name} hue={partner.hue} size={40} online={!!live || partner.online} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{partner.name}</div>
-                  <div className="truncate text-xs text-muted">{partnerResting ? 'Resting · synced timer' : partner.activity}</div>
+                  <div className="truncate text-xs text-muted">{!live ? 'Not training right now' : partnerRestLeft > 0 ? `Resting · ${fmtClock(partnerRestLeft)}` : live.activity}</div>
                 </div>
-                <div className="tnum text-xl font-bold text-lime">{Math.round(pProg * 100)}%</div>
+                <div className="num text-2xl text-lime">{live ? `${Math.round(pProg * 100)}%` : '--'}</div>
               </div>
               <Progress className="mt-3" value={pProg * 100} />
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
@@ -481,17 +497,19 @@ function TogetherCard({
                   <div className="tnum font-bold">{Math.round(progress * 100)}%</div>
                 </div>
                 <div className="rounded-xl bg-surface p-2">
-                  <div className="text-[10px] uppercase tracking-wide text-muted">Shared rest</div>
-                  <div className="tnum font-bold text-cyan">{rest.active ? fmtClock(rest.remaining) : '--:--'}</div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted">Their rest</div>
+                  <div className="tnum font-bold text-cyan">{partnerRestLeft > 0 ? fmtClock(partnerRestLeft) : '--'}</div>
                 </div>
               </div>
-              {rest.active && (
-                <div className="mt-3 flex justify-center">
-                  <CircularTimer size={110} remaining={rest.remaining} duration={rest.duration} label="Live Timer" accent="#38BDF8" />
+              {(rest.active || partnerRestLeft > 0) && (
+                <div className="mt-3 flex justify-center gap-3">
+                  {rest.active && <CircularTimer size={96} remaining={rest.remaining} duration={rest.duration} label="You" accent="#A3E635" />}
+                  {partnerRestLeft > 0 && <CircularTimer size={96} remaining={partnerRestLeft} duration={Math.max(partnerRestLeft, state.settings.restDefault)} label={partner.name.split(' ')[0]} accent="#38BDF8" />}
                 </div>
               )}
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-lime">
-                <Radio size={12} /> Real-time sync (demo partner)
+              <div className={cx('mt-2 flex items-center gap-1.5 text-[11px]', linked ? 'text-lime' : 'text-muted')}>
+                <Radio size={12} className={cx(linked && 'animate-pulse')} />
+                {linked ? 'Linked, you are training together' : live ? `${partner.name.split(' ')[0]} is training, ask them to pick you as partner` : 'Waiting for them to start a session'}
               </div>
             </div>
           )}

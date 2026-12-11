@@ -1,12 +1,13 @@
 'use client';
 
-import { CalendarCheck, Flame, Globe2, MapPin, Medal, Share2, Timer, Users, Weight } from 'lucide-react';
+import { CalendarCheck, Flame, Globe2, Loader2, MapPin, Medal, Share2, Timer, Users, Weight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { findExercise } from '@/lib/exercises';
+import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
-import { fmtDuration, fmtNum, uid, workoutDistance, workoutKind } from '@/lib/utils';
+import { fmtDuration, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
 import { RouteMap, SceneArt } from './Art';
 import { Modal, Toggle, useToast } from './ui';
 
@@ -27,41 +28,46 @@ export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeo
 }
 
 export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; open: boolean; onClose: () => void }) {
-  const { state, update } = useStore();
+  const { state, update, refreshSocial } = useStore();
   const toast = useToast();
   const [caption, setCaption] = useState('');
-  const [location, setLocation] = useState('Gold’s Gym Denpasar');
+  const [location, setLocation] = useState(state.user.gym);
+  const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState<'mutuals' | 'public'>('mutuals');
   if (!log) return null;
   const kind = workoutKind(log, state.customExercises);
   const dist = workoutDistance(log);
   const scene: Post['scene'] = kind === 'gym' ? 'gym' : log.entries.some((e) => e.racket) ? 'padel' : log.entries.some((e) => e.court) ? 'court' : 'run';
 
-  const share = () => {
-    update((d) => {
-      d.posts.unshift({
-        id: uid('p'),
-        author: 'me',
-        at: new Date().toISOString(),
+  const share = async () => {
+    if (busy) return;
+    setBusy(true);
+    const sportish = log.entries.some((e) => e.racket || e.court || e.golf);
+    try {
+      await api('POST', '/api/posts', {
         title: log.title,
-        caption: caption.trim() || `${log.title} done 💪`,
-        kind: kind === 'gym' ? 'gym' : kind === 'cardio' ? (log.entries.some((e) => e.racket || e.court || e.golf) ? 'sports' : 'cardio') : 'gym',
+        caption: caption.trim() || `${log.title} done`,
+        kind: kind === 'gym' || kind === 'both' ? 'gym' : sportish ? 'sports' : 'cardio',
         durationMin: Math.round(log.durationSec / 60),
         volume: log.volume,
         distanceKm: dist || undefined,
-        exercises: describeEntries(log, d.customExercises),
-        claps: 0,
-        clapped: false,
-        comments: [],
+        exercises: describeEntries(log, state.customExercises),
         privacy,
         location: location.trim(),
         scene,
         pr: log.prs[0],
       });
-      d.xp += 10;
-    });
-    toast('Shared to your Social Feed', 'cyan');
-    onClose();
+      update((d) => {
+        d.xp += 10;
+      });
+      await refreshSocial();
+      toast('Shared to your Social Feed', 'cyan');
+      onClose();
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -71,8 +77,8 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
       title="Share Workout"
       subtitle="Post to your mutuals’ feed"
       footer={
-        <button className="btn-primary h-12 w-full text-base" onClick={share}>
-          <Share2 size={18} /> Share Workout
+        <button className="btn-primary h-12 w-full text-base" onClick={() => void share()} disabled={busy}>
+          {busy ? <Loader2 size={18} className="animate-spin" /> : <Share2 size={18} />} {busy ? 'Sharing' : 'Share Workout'}
         </button>
       }
     >
@@ -99,15 +105,15 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
           <label className="label" htmlFor="cap">
             Caption
           </label>
-          <textarea id="cap" className="input min-h-[84px] resize-none" placeholder="What’s on your mind?" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={280} />
+          <textarea id="cap" className="input min-h-[84px] resize-none" placeholder="How did it go?" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={280} />
         </div>
         <div>
           <label className="label" htmlFor="loc">
-            Gym / court location
+            Gym or court
           </label>
           <div className="relative">
             <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-lime" />
-            <input id="loc" className="input pl-9" value={location} onChange={(e) => setLocation(e.target.value)} />
+            <input id="loc" className="input pl-9" placeholder="Where did you train?" value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
         </div>
         <div className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">

@@ -11,6 +11,7 @@ import { BodyPair } from '../BodyMap';
 import { BarChart, Donut, LineChart, Radar } from '../charts';
 import { DeloadPlanner } from '../RoutineModals';
 import { CardHead, Modal, Progress, Segmented, useToast } from '../ui';
+import { SplitText } from '../motion';
 
 export function AnalyticsView() {
   const { state } = useStore();
@@ -107,8 +108,10 @@ export function AnalyticsView() {
     <div className="grid gap-5 animate-fade-up">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Analytics</h1>
-          <p className="text-sm text-muted">Gym, cardio and sports performance in one place</p>
+          <div className="eyebrow">Gym, cardio and sports performance in one place</div>
+          <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+            <SplitText text="Analytics" />
+          </h1>
         </div>
         <Segmented options={['7D', '1M', '3M', '1Y'] as const} value={range} onChange={setRange} />
       </div>
@@ -168,9 +171,9 @@ export function AnalyticsView() {
           </div>
           <div className="mt-4 grid gap-2">
             {[
-              { l: 'Fatigued', r: '0–40%', n: counts.f, c: '#EF4444' },
-              { l: 'Recovering', r: '41–79%', n: counts.r, c: '#F59E0B' },
-              { l: 'Fresh', r: '80–100%', n: counts.g, c: '#A3E635' },
+              { l: 'Fatigued', r: '0 to 40%', n: counts.f, c: '#EF4444' },
+              { l: 'Recovering', r: '41 to 79%', n: counts.r, c: '#F59E0B' },
+              { l: 'Fresh', r: '80 to 100%', n: counts.g, c: '#A3E635' },
             ].map((x) => (
               <div key={x.l} className="grid grid-cols-[110px_1fr_70px] items-center gap-3 text-sm">
                 <span className="flex items-center gap-2">
@@ -229,7 +232,7 @@ export function AnalyticsView() {
             { a: 'Upper', av: pp.upper, b: 'Lower', bv: pp.lower },
           ].map((x) => {
             const tot = x.av + x.bv || 1;
-            const ratioTxt = x.bv ? (x.av / x.bv).toFixed(2) : '–';
+            const ratioTxt = x.bv ? (x.av / x.bv).toFixed(2) : '-';
             return (
               <div key={x.a} className="mb-5">
                 <div className="mb-1.5 flex justify-between text-sm">
@@ -325,7 +328,7 @@ export function AnalyticsView() {
         <div className="card p-5">
           <CardHead title={<span className="flex items-center gap-2"><HeartPulse size={16} className="text-alert" /> VO₂ Max score</span>} sub="Estimated from your best recent run" />
           <div className="flex items-end gap-3">
-            <div className="tnum text-6xl font-black">{vo2 || '–'}</div>
+            <div className="tnum text-6xl font-black">{vo2 || '-'}</div>
             <div className="pb-2 text-sm text-muted">ml/kg/min</div>
           </div>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full">
@@ -342,7 +345,7 @@ export function AnalyticsView() {
             <span>60 Elite</span>
           </div>
           <div className="mt-5">
-            <div className="mb-2 text-sm font-semibold">Heart Rate Zones 1–5</div>
+            <div className="mb-2 text-sm font-semibold">Heart Rate Zones 1 to 5</div>
             <BarChart
               height={140}
               data={zones.map((m, i) => ({ label: `Z${i + 1}`, value: m, color: ['#38BDF8', '#A3E635', '#F59E0B', '#EF4444', '#71717a'][i] }))}
@@ -402,7 +405,7 @@ export function AnalyticsView() {
               <div className={cx('font-semibold', over ? 'text-alert' : 'text-lime')}>{over ? 'Overtraining alert' : under ? 'Detraining risk' : 'Load in the sweet spot'}</div>
               <p className="text-muted">
                 {over
-                  ? 'This week’s load is more than 30% above your 4-week average. Plan a deload week: halve your volume or drop intensity by 20%.'
+                  ? 'This week’s load is more than 30% above your 4-week average. Plan a deload week, halve your volume or drop intensity by 20%.'
                   : under
                     ? 'Load is well below your 4-week average. Add a session to keep adaptations going.'
                     : 'Acute to chronic ratio between 0.8 and 1.3. Keep progressing gradually.'}
@@ -431,7 +434,7 @@ function SorenessModal({ open, onClose }: { open: boolean; onClose: () => void }
       open={open}
       onClose={onClose}
       title="Soreness & Joint Pain Check-In"
-      subtitle="Tap a muscle, then rate soreness 1–5"
+      subtitle="Tap a muscle, then rate soreness 1 to 5"
       size="lg"
       footer={
         <button

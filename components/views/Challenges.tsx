@@ -1,26 +1,34 @@
 'use client';
 
-import { Award, CalendarClock, Crown, Dumbbell, Flame, Footprints, Medal, MessageSquare, Mountain, Send, Star, Sunrise, Target, Trophy, Users, Zap } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Award, CalendarClock, CalendarPlus, Crown, Dumbbell, Flame, Footprints, Loader2, LogOut, Medal, MessageSquare, Mountain, Plus, Send, Star, Sunrise, Target, Trophy, Users, Zap } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, errorText } from '@/lib/api';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
-import type { Club } from '@/lib/types';
-import { cx, fmtNum, MONTHS_LONG, timeAgo, uid, weeklyStreaks } from '@/lib/utils';
-import { Avatar, CardHead, Modal, Progress, Toggle, useToast } from '../ui';
+import type { ChatMessage, Club, Person } from '@/lib/types';
+import { cx, fmtNum, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
+import { CountUp, Reveal, SectionHead, SplitText } from '../motion';
+import { Avatar, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
 export function ChallengesView() {
-  const { state, update } = useStore();
+  const { state, update, refreshSocial } = useStore();
   const toast = useToast();
   const now = useMemo(() => new Date(), []);
   const [chat, setChat] = useState<Club | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
+  const [newClub, setNewClub] = useState(false);
+  const [newEvent, setNewEvent] = useState<Club | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
+    void refreshSocial();
     if (window.location.hash === '#clubs') {
-      const el = document.getElementById('clubs');
-      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' });
+      window.setTimeout(() => {
+        const el = document.getElementById('clubs');
+        if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' });
+      }, 200);
     }
-  }, []);
+  }, [refreshSocial]);
 
   const monthWs = state.workouts.filter((w) => {
     const d = new Date(w.date);
@@ -39,7 +47,7 @@ export function ChallengesView() {
   const level = Math.floor(state.xp / 1000) + 1;
   const xpIn = state.xp % 1000;
 
-  const board = [...state.friends.filter((f) => f.status === 'mutual').map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false })), { id: 'me', name: state.user?.name ?? 'You', hue: 90, xp: state.xp, me: true }].sort((a, b) => b.xp - a.xp);
+  const board = [...state.friends.filter((f) => f.status === 'mutual').map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true }].sort((a, b) => b.xp - a.xp);
   const myRank = board.findIndex((b) => b.me) + 1;
 
   const totalKm = state.workouts.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0);
@@ -48,56 +56,85 @@ export function ChallengesView() {
   const bigSession = Math.max(0, ...state.workouts.map((w) => w.volume));
   const prCount = state.workouts.reduce((a, w) => a + w.prs.length, 0);
   const streak = weeklyStreaks(state.workouts, now).longest;
+  const myPosts = state.posts.filter((p) => p.author === 'me' && p.exercises.length > 0).length;
   const badges = [
-    { id: 'first', name: 'First Rep', desc: 'Log your first workout', icon: Star, got: state.workouts.length >= 1, color: '#A3E635' },
+    { id: 'first', name: 'First Rep', desc: 'Log your first workout', icon: Star, got: state.workouts.length >= 1, color: '#A3E635', prog: state.workouts.length },
     { id: 'fifty', name: 'Half Century', desc: '50 workouts logged', icon: Dumbbell, got: state.workouts.length >= 50, color: '#A3E635', prog: state.workouts.length / 50 },
     { id: 'km', name: '100 km Club', desc: 'Run or ride 100 km total', icon: Footprints, got: totalKm >= 100, color: '#38BDF8', prog: totalKm / 100 },
     { id: 'padel', name: 'Padel Regular', desc: '5 padel matches', icon: Target, got: padel >= 5, color: '#38BDF8', prog: padel / 5 },
-    { id: 'early', name: 'Early Bird', desc: 'Train before 7 AM', icon: Sunrise, got: early, color: '#F59E0B' },
+    { id: 'early', name: 'Early Bird', desc: 'Train before 7 AM', icon: Sunrise, got: early, color: '#F59E0B', prog: early ? 1 : 0 },
     { id: 'ton', name: '10-Ton Session', desc: '10,000 kg in one session', icon: Mountain, got: bigSession >= 10000, color: '#F59E0B', prog: bigSession / 10000 },
     { id: 'pr', name: 'PR Hunter', desc: 'Set 10 personal records', icon: Trophy, got: prCount >= 10, color: '#EF4444', prog: prCount / 10 },
-    { id: 'streak', name: 'Iron Habit', desc: '8-week streak', icon: Flame, got: streak >= 8, color: '#EF4444', prog: streak / 8 },
-    { id: 'community', name: 'Community Contributor', desc: 'Share 3 workouts', icon: Users, got: state.posts.filter((p) => p.author === 'me').length >= 3, color: '#A3E635', prog: state.posts.filter((p) => p.author === 'me').length / 3 },
+    { id: 'streak', name: 'Iron Habit', desc: '8 week streak', icon: Flame, got: streak >= 8, color: '#EF4444', prog: streak / 8 },
+    { id: 'community', name: 'Community Contributor', desc: 'Share 3 workouts', icon: Users, got: myPosts >= 3, color: '#A3E635', prog: myPosts / 3 },
   ];
   const ev = state.events.find((e) => e.id === eventId) ?? null;
+  const evClub = ev ? state.clubs.find((c) => c.id === ev.clubId) : null;
+
+  const joinClub = async (c: Club, join: boolean) => {
+    setBusy(c.id);
+    try {
+      await api(join ? 'POST' : 'DELETE', `/api/clubs/${c.id}/join`);
+      await refreshSocial();
+      toast(join ? `Welcome to ${c.name}` : `You left ${c.name}`, join ? 'lime' : 'red');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const register = async (id: string, wasRegistered: boolean) => {
+    setBusy(id);
+    try {
+      const r = await api<{ registered: boolean }>('POST', `/api/events/${id}/register`);
+      if (r.registered && !wasRegistered) update((d) => void (d.xp += 20));
+      await refreshSocial();
+      toast(r.registered ? 'You are registered, +20 XP' : 'Registration cancelled', r.registered ? 'lime' : 'red');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
-    <div className="grid gap-5 animate-fade-up">
+    <div className="grid gap-7">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Challenges & Community</h1>
-        <p className="text-sm text-muted">Monthly challenges, leaderboard, badges, clubs and squads</p>
+        <div className="eyebrow">Monthly challenges, leaderboard and squads</div>
+        <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+          <SplitText text="Challenges" />
+        </h1>
       </div>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="relative overflow-hidden rounded-3xl border border-lime/30 bg-gradient-to-br from-lime/[0.14] via-surface to-surface p-6">
+        <Reveal className="relative overflow-hidden rounded-[28px] border border-lime/30 bg-gradient-to-br from-lime/[0.14] via-surface to-surface p-6">
           <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-lime/15 blur-3xl" />
           <div className="relative">
             <div className="flex items-center justify-between gap-3">
               <span className="eyebrow text-lime">Monthly Community Challenge</span>
               <div className="flex items-center gap-2 text-xs text-muted">
-                Joined <Toggle checked={state.challengeJoined} onChange={(v) => update((d) => (d.challengeJoined = v))} label="Join challenge" />
+                {state.challengeJoined ? 'Joined' : 'Join'}
+                <Toggle checked={state.challengeJoined} onChange={(v) => update((d) => void (d.challengeJoined = v))} label="Join challenge" />
               </div>
             </div>
-            <h2 className="mt-2 text-2xl font-bold">
+            <h2 className="display mt-2 text-[38px]">
               {MONTHS_LONG[now.getMonth()]} Grind · {target} sessions
             </h2>
             <p className="text-sm text-muted">Any mix of gym, cardio and sports counts. {daysLeft} days left.</p>
-            <div className="tnum mt-5 flex items-end justify-between">
-              <span className="text-4xl font-black">
-                {Math.min(monthWs.length, target)}
-                <span className="text-lg text-muted">/{target}</span>
+            <div className="mt-5 flex items-end justify-between">
+              <span className="num text-6xl">
+                <CountUp value={Math.min(monthWs.length, target)} />
+                <span className="text-2xl text-muted">/{target}</span>
               </span>
-              <span className="text-sm font-semibold text-lime">{Math.min(100, Math.round((monthWs.length / target) * 100))}%</span>
+              <span className="num text-2xl text-lime">{Math.min(100, Math.round((monthWs.length / target) * 100))}%</span>
             </div>
             <Progress className="mt-2" value={(monthWs.length / target) * 100} height={10} />
             <div className="mt-5 flex items-center gap-4 rounded-2xl border border-line bg-obsidian/50 p-3">
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-lime text-lg font-black text-obsidian">L{level}</span>
+              <span className="num grid h-12 w-12 place-items-center rounded-xl bg-lime text-2xl text-obsidian">L{level}</span>
               <div className="flex-1">
                 <div className="tnum flex justify-between text-sm">
                   <span className="font-semibold">Live XP</span>
-                  <span className="text-muted">
-                    {fmtNum(xpIn)} / 1,000 XP
-                  </span>
+                  <span className="text-muted">{fmtNum(xpIn)} of 1,000 XP</span>
                 </div>
                 <Progress className="mt-1.5" value={xpIn / 10} color="#38BDF8" />
               </div>
@@ -113,7 +150,8 @@ export function ChallengesView() {
                     <span
                       key={day}
                       title={`${day} ${MONTHS_LONG[now.getMonth()]}`}
-                      className={cx('tnum grid aspect-square place-items-center rounded-md text-[10px] font-semibold', has ? 'bg-lime text-obsidian' : future ? 'border border-dashed border-zinc-700 text-dim' : 'bg-raised text-zinc-500')}
+                      style={{ animationDelay: `${i * 18}ms` }}
+                      className={cx('tnum grid aspect-square place-items-center rounded-md text-[10px] font-semibold animate-scale-in', has ? 'bg-lime text-obsidian' : future ? 'border border-dashed border-zinc-700 text-dim' : 'bg-raised text-zinc-500')}
                     >
                       {day}
                     </span>
@@ -125,89 +163,98 @@ export function ChallengesView() {
               {[
                 { l: 'Reward', v: '+500 XP', c: 'text-lime' },
                 { l: 'Badge', v: 'Grinder', c: 'text-amber' },
-                { l: 'Needed / week', v: daysLeft > 0 ? Math.max(0, Math.ceil(((target - monthWs.length) / daysLeft) * 7)) : 0, c: 'text-cyan' },
+                { l: 'Needed per week', v: daysLeft > 0 ? Math.max(0, Math.ceil(((target - monthWs.length) / daysLeft) * 7)) : 0, c: 'text-cyan' },
               ].map((x) => (
                 <div key={x.l} className="rounded-xl border border-line bg-obsidian/40 py-2.5">
-                  <div className={cx('tnum font-bold', x.c)}>{x.v}</div>
+                  <div className={cx('num text-2xl', x.c)}>{x.v}</div>
                   <div className="text-[11px] text-muted">{x.l}</div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
+        </Reveal>
 
-        <div className="card p-5">
-          <CardHead title="Weekly Leaderboard" sub={`You’re #${myRank} among ${board.length} mutuals`} action={<Crown size={18} className="text-amber" />} />
+        <Reveal delay={1} className="card p-5">
+          <CardHead title="Weekly Leaderboard" sub={board.length > 1 ? `You are #${myRank} among ${board.length} athletes` : 'Become mutuals to compete'} action={<Crown size={18} className="text-amber" />} />
           <div className="mb-4 grid grid-cols-3 items-end gap-2 text-center">
             {[board[1], board[0], board[2]].map((b, i) =>
               b ? (
                 <div key={b.id} className="flex flex-col items-center">
                   <Avatar name={b.name} hue={b.hue} me={b.me} size={i === 1 ? 56 : 44} />
                   <div className="mt-1 w-full truncate text-xs font-semibold">{b.me ? 'You' : b.name}</div>
-                  <div className={cx('tnum mt-1 w-full rounded-t-xl pt-2 font-black', i === 1 ? 'h-20 bg-amber/20 text-amber' : i === 0 ? 'h-14 bg-zinc-500/20 text-zinc-300' : 'h-10 bg-orange-800/30 text-orange-300')}>
+                  <div
+                    style={{ animationDelay: `${300 + i * 120}ms` }}
+                    className={cx('num mt-1 w-full origin-bottom rounded-t-xl pt-2 text-2xl animate-scale-in', i === 1 ? 'h-20 bg-amber/20 text-amber' : i === 0 ? 'h-14 bg-zinc-500/20 text-zinc-300' : 'h-10 bg-orange-800/30 text-orange-300')}
+                  >
                     {i === 1 ? 1 : i === 0 ? 2 : 3}
                   </div>
                 </div>
-              ) : null,
+              ) : (
+                <div key={i} className="flex flex-col items-center opacity-40">
+                  <span className="grid h-11 w-11 place-items-center rounded-full border border-dashed border-zinc-600 text-zinc-600">?</span>
+                  <div className={cx('mt-6 w-full rounded-t-xl border border-dashed border-zinc-700', i === 0 ? 'h-14' : 'h-10')} />
+                </div>
+              ),
             )}
           </div>
           <ol className="grid gap-1.5">
             {board.slice(3).map((b, i) => (
               <li key={b.id} className={cx('flex items-center gap-3 rounded-xl px-2 py-1.5', b.me && 'bg-lime/10')}>
-                <span className="tnum w-5 text-center text-sm text-muted">{i + 4}</span>
+                <span className="num w-5 text-center text-lg text-muted">{i + 4}</span>
                 <Avatar name={b.name} hue={b.hue} me={b.me} size={28} />
                 <span className="min-w-0 flex-1 truncate text-sm">{b.me ? 'You' : b.name}</span>
-                <span className="tnum text-sm font-semibold">{fmtNum(b.xp)} XP</span>
+                <span className="num text-lg">{fmtNum(b.xp)} XP</span>
               </li>
             ))}
           </ol>
-        </div>
+          {board.length === 1 && <p className="text-sm text-muted">Earn XP by finishing workouts, sharing them and joining events. Your mutuals appear here.</p>}
+        </Reveal>
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="card p-5">
+        <Reveal className="card p-5">
           <CardHead title="Achievement Badges" sub={`${badges.filter((b) => b.got).length} of ${badges.length} unlocked`} action={<Award size={18} className="text-lime" />} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {badges.map((b) => (
-              <div key={b.id} className={cx('rounded-2xl border p-3 text-center', b.got ? 'border-line bg-raised' : 'border-dashed border-line opacity-70')}>
+            {badges.map((b, i) => (
+              <div key={b.id} style={{ animationDelay: `${i * 50}ms` }} className={cx('group rounded-2xl border p-3 text-center animate-fade-up', b.got ? 'border-line bg-raised' : 'border-dashed border-line')}>
                 <span
-                  className="mx-auto grid h-14 w-14 place-items-center rounded-2xl"
+                  className={cx('mx-auto grid h-14 w-14 place-items-center transition-transform duration-500', b.got && 'group-hover:rotate-[360deg]')}
                   style={{ background: b.got ? `${b.color}22` : '#1f1f23', color: b.got ? b.color : '#52525b', clipPath: 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)' }}
                 >
                   <b.icon size={24} />
                 </span>
-                <div className="mt-2 text-sm font-semibold">{b.name}</div>
+                <div className={cx('mt-2 text-sm font-semibold', !b.got && 'text-zinc-400')}>{b.name}</div>
                 <div className="text-[11px] text-muted">{b.desc}</div>
-                {!b.got && b.prog !== undefined && <Progress className="mt-2" value={b.prog * 100} color={b.color} height={4} />}
+                {!b.got && <Progress className="mt-2" value={Math.min(1, b.prog) * 100} color={b.color} height={4} />}
               </div>
             ))}
           </div>
-        </div>
-        <div className="card p-5">
+        </Reveal>
+        <Reveal delay={1} className="card p-5">
           <CardHead title={`${MONTHS_LONG[now.getMonth()]} Recap`} sub="Your monthly summary card" action={<Medal size={18} className="text-amber" />} />
           <div className="rounded-2xl bg-gradient-to-br from-zinc-800/80 to-surface p-4">
-            <div className="tnum grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="text-3xl font-black">{monthWs.length}</div>
+                <CountUp value={monthWs.length} className="num block text-5xl" />
                 <div className="text-xs text-muted">Sessions</div>
               </div>
               <div>
-                <div className="text-3xl font-black text-lime">{fmtNum(monthVol / 1000, 1)}t</div>
+                <CountUp value={monthVol / 1000} format={(n) => `${n.toFixed(1)}t`} className="num block text-5xl text-lime" />
                 <div className="text-xs text-muted">Volume lifted</div>
               </div>
               <div>
-                <div className="text-3xl font-black text-cyan">{monthKm.toFixed(1)}</div>
+                <CountUp value={monthKm} format={(n) => n.toFixed(1)} className="num block text-5xl text-cyan" />
                 <div className="text-xs text-muted">km covered</div>
               </div>
               <div>
-                <div className="text-3xl font-black text-amber">{fmtNum(monthKcal)}</div>
+                <CountUp value={monthKcal} className="num block text-5xl text-amber" />
                 <div className="text-xs text-muted">kcal burned</div>
               </div>
             </div>
             <div className="mt-4 grid gap-2 border-t border-line pt-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted">Most logged</span>
-                <span className="font-semibold">{topEx ? findExercise(topEx[0], state.customExercises).name : '–'}</span>
+                <span className="font-semibold">{topEx ? findExercise(topEx[0], state.customExercises).name : 'Nothing yet'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">New PRs</span>
@@ -219,77 +266,100 @@ export function ChallengesView() {
               </div>
             </div>
           </div>
-        </div>
+        </Reveal>
       </section>
 
-      <section id="clubs" className="grid gap-5 lg:grid-cols-2">
-        <div className="card p-5">
-          <CardHead title="Community Hub" sub="Clubs, squads and gyms near you" />
-          <ul className="grid gap-2">
-            {state.clubs.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-3">
-                <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', c.kind === 'run' ? 'bg-cyan/15 text-cyan' : c.kind === 'padel' ? 'bg-lime/15 text-lime' : 'bg-amber/15 text-amber')}>
-                  {c.kind === 'run' ? <Footprints size={20} /> : c.kind === 'padel' ? <Target size={20} /> : <Dumbbell size={20} />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{c.name}</div>
-                  <div className="tnum truncate text-xs text-muted">
-                    {c.members} members · {c.place}
-                  </div>
-                </div>
-                {c.joined ? (
-                  <button className="btn-ghost px-3 py-2 text-xs" onClick={() => setChat(c)}>
-                    <MessageSquare size={14} /> Chat
-                  </button>
-                ) : (
-                  <button
-                    className="btn-outline px-3 py-2 text-xs"
-                    onClick={() => {
-                      update((d) => {
-                        const x = d.clubs.find((y) => y.id === c.id);
-                        if (x) {
-                          x.joined = true;
-                          x.members += 1;
-                        }
-                      });
-                      toast(`Welcome to ${c.name}!`);
-                    }}
-                  >
-                    Join
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card p-5">
-          <CardHead title="Upcoming Events" sub="Weekend matches and group training" action={<CalendarClock size={18} className="text-cyan" />} />
-          <ul className="grid gap-2">
-            {[...state.events]
-              .sort((a, b) => a.when.localeCompare(b.when))
-              .map((e) => {
-                const club = state.clubs.find((c) => c.id === e.clubId);
-                return (
-                  <li key={e.id}>
-                    <button onClick={() => setEventId(e.id)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-left hover:border-zinc-600">
-                      <span className="tnum grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface text-center leading-tight">
-                        <span>
-                          <span className="block text-[10px] uppercase text-muted">{new Date(e.when).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-                          <span className="block text-lg font-bold">{new Date(e.when).getDate()}</span>
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{e.title}</span>
-                        <span className="block truncate text-xs text-muted">
-                          {club?.name} · {new Date(e.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </span>
-                      {e.registered ? <span className="rounded-full bg-lime/15 px-2 py-1 text-[11px] font-semibold text-lime">Going</span> : <span className="tnum text-xs text-muted">{e.slots - e.taken} left</span>}
-                    </button>
+      <section id="clubs">
+        <SectionHead
+          index="04"
+          title="Clubs & Events"
+          sub="Run clubs, padel squads and gyms created by TRAAX athletes"
+          action={
+            <button className="btn-outline px-3 py-2 text-xs" onClick={() => setNewClub(true)}>
+              <Plus size={14} /> New club
+            </button>
+          }
+        />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Reveal className="card p-5">
+            <CardHead title="Community Hub" sub={`${state.clubs.length} clubs`} />
+            {state.clubs.length === 0 ? (
+              <button onClick={() => setNewClub(true)} className="flex w-full flex-col items-center rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted hover:border-lime/50 hover:text-zinc-200">
+                <Users className="mb-2 text-zinc-700" size={28} />
+                No clubs yet. Start the first one for your gym, run crew or padel squad.
+              </button>
+            ) : (
+              <ul className="grid gap-2">
+                {state.clubs.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-3">
+                    <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', c.kind === 'run' ? 'bg-cyan/15 text-cyan' : c.kind === 'padel' ? 'bg-lime/15 text-lime' : 'bg-amber/15 text-amber')}>
+                      {c.kind === 'run' ? <Footprints size={20} /> : c.kind === 'padel' ? <Target size={20} /> : <Dumbbell size={20} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{c.name}</div>
+                      <div className="tnum truncate text-xs text-muted">
+                        {c.members} member{c.members === 1 ? '' : 's'}
+                        {c.place ? ` · ${c.place}` : ''}
+                      </div>
+                    </div>
+                    {c.joined ? (
+                      <div className="flex gap-1.5">
+                        <button className="btn-ghost px-2.5 py-2 text-xs" onClick={() => setNewEvent(c)} title="New event" aria-label={`New event for ${c.name}`}>
+                          <CalendarPlus size={14} />
+                        </button>
+                        <button className="btn-ghost px-3 py-2 text-xs" onClick={() => setChat(c)}>
+                          <MessageSquare size={14} /> Chat
+                        </button>
+                        <button className="btn-ghost px-2.5 py-2 text-xs" disabled={busy === c.id} onClick={() => void joinClub(c, false)} title="Leave club" aria-label={`Leave ${c.name}`}>
+                          <LogOut size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button className="btn-outline px-3 py-2 text-xs" disabled={busy === c.id} onClick={() => void joinClub(c, true)}>
+                        {busy === c.id ? <Loader2 size={14} className="animate-spin" /> : null} Join
+                      </button>
+                    )}
                   </li>
-                );
-              })}
-          </ul>
+                ))}
+              </ul>
+            )}
+          </Reveal>
+          <Reveal delay={1} className="card p-5">
+            <CardHead title="Upcoming Events" sub="Weekend matches and group training" action={<CalendarClock size={18} className="text-cyan" />} />
+            {state.events.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+                <CalendarPlus className="mx-auto mb-2 text-zinc-700" size={28} />
+                No events yet. Join a club and tap the calendar icon to schedule one.
+              </div>
+            ) : (
+              <ul className="grid gap-2">
+                {[...state.events]
+                  .sort((a, b) => a.when.localeCompare(b.when))
+                  .map((e) => {
+                    const club = state.clubs.find((c) => c.id === e.clubId);
+                    return (
+                      <li key={e.id}>
+                        <button onClick={() => setEventId(e.id)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-left transition-colors hover:border-zinc-600">
+                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface text-center leading-tight">
+                            <span>
+                              <span className="block text-[10px] uppercase text-muted">{new Date(e.when).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                              <span className="num block text-2xl">{new Date(e.when).getDate()}</span>
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{e.title}</span>
+                            <span className="block truncate text-xs text-muted">
+                              {club?.name ?? 'Club'} · {new Date(e.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </span>
+                          {e.registered ? <span className="rounded-full bg-lime/15 px-2 py-1 text-[11px] font-semibold text-lime">Going</span> : <span className="tnum text-xs text-muted">{Math.max(0, e.slots - e.taken)} left</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
+          </Reveal>
         </div>
       </section>
 
@@ -305,29 +375,16 @@ export function ChallengesView() {
               <button
                 className="btn-ghost"
                 onClick={() => {
-                  const c = state.clubs.find((x) => x.id === ev.clubId) ?? null;
                   setEventId(null);
-                  if (c?.joined) setChat(c);
+                  if (evClub?.joined) setChat(evClub);
                   else toast('Join the club to chat with the team', 'red');
                 }}
               >
                 <MessageSquare size={15} /> Chat with Team
               </button>
-              <button
-                className={ev.registered ? 'btn-danger' : 'btn-primary'}
-                disabled={!ev.registered && ev.taken >= ev.slots}
-                onClick={() => {
-                  update((d) => {
-                    const x = d.events.find((y) => y.id === ev.id);
-                    if (!x) return;
-                    x.registered = !x.registered;
-                    x.taken += x.registered ? 1 : -1;
-                    if (x.registered) d.xp += 20;
-                  });
-                  toast(ev.registered ? 'Registration cancelled' : 'You’re registered! +20 XP', ev.registered ? 'red' : 'lime');
-                }}
-              >
-                {ev.registered ? 'Cancel' : 'Register'}
+              <button className={ev.registered ? 'btn-danger' : 'btn-primary'} disabled={busy === ev.id || (!ev.registered && ev.taken >= ev.slots)} onClick={() => void register(ev.id, ev.registered)}>
+                {busy === ev.id ? <Loader2 size={15} className="animate-spin" /> : null}
+                {ev.registered ? 'Cancel' : ev.taken >= ev.slots ? 'Full' : 'Register'}
               </button>
             </div>
           )
@@ -336,14 +393,14 @@ export function ChallengesView() {
         {ev && (
           <div className="grid gap-3 p-5 text-sm">
             <div className="flex items-center gap-2 text-muted">
-              <Zap size={14} className="text-lime" /> {ev.place}
+              <Zap size={14} className="text-lime" /> {ev.place || 'Place to be announced'} · {evClub?.name}
             </div>
-            <p className="text-zinc-300">{ev.details}</p>
+            {ev.details && <p className="text-zinc-300">{ev.details}</p>}
             <div>
               <div className="tnum mb-1 flex justify-between text-xs text-muted">
                 <span>Spots taken</span>
                 <span>
-                  {ev.taken}/{ev.slots}
+                  {ev.taken} of {ev.slots}
                 </span>
               </div>
               <Progress value={(ev.taken / ev.slots) * 100} color="#38BDF8" />
@@ -352,55 +409,231 @@ export function ChallengesView() {
         )}
       </Modal>
       <SquadChat club={chat} onClose={() => setChat(null)} />
+      <NewClubModal open={newClub} onClose={() => setNewClub(false)} />
+      <NewEventModal key={newEvent?.id ?? 'none'} club={newEvent} onClose={() => setNewEvent(null)} />
     </div>
   );
 }
 
-function SquadChat({ club, onClose }: { club: Club | null; onClose: () => void }) {
-  const { state, update } = useStore();
-  const [text, setText] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
-  const msgs = club ? state.chats.filter((m) => m.clubId === club.id).sort((a, b) => a.at.localeCompare(b.at)) : [];
-  useEffect(() => {
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs.length, club]);
-  const send = () => {
-    if (!club || !text.trim()) return;
-    const clubId = club.id;
-    update((d) => d.chats.push({ id: uid('m'), clubId, author: 'me', text: text.trim(), at: new Date().toISOString() }));
-    setText('');
-    const replier = state.friends.filter((f) => f.status === 'mutual')[Math.floor(Math.random() * 5)];
-    const replies = ['On it! 💪', 'See you there!', 'Count me in', 'Nice, let’s go', 'Bringing extra water'];
-    window.setTimeout(() => {
-      update((d) => d.chats.push({ id: uid('m'), clubId, author: replier?.id ?? 'f_benk', text: replies[Math.floor(Math.random() * replies.length)], at: new Date().toISOString() }));
-    }, 1600);
+function NewClubModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { refreshSocial } = useStore();
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<'run' | 'padel' | 'gym'>('gym');
+  const [place, setPlace] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api('POST', '/api/clubs', { name, kind, place });
+      await refreshSocial();
+      toast(`${name.trim()} is live`);
+      setName('');
+      setPlace('');
+      onClose();
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New club"
+      subtitle="Anyone on TRAAX can find and join it"
+      size="sm"
+      footer={
+        <button className="btn-primary w-full" disabled={busy || name.trim().length < 3} onClick={() => void save()}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Create club
+        </button>
+      }
+    >
+      <div className="grid gap-3 p-5">
+        <div>
+          <label className="label" htmlFor="club-name">
+            Club name
+          </label>
+          <input id="club-name" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Renon Sunday Runners" />
+        </div>
+        <div>
+          <span className="label">Type</span>
+          <Segmented
+            className="w-full"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'gym', label: 'Gym' },
+              { value: 'run', label: 'Run' },
+              { value: 'padel', label: 'Padel' },
+            ]}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="club-place">
+            Home base
+          </label>
+          <input id="club-place" className="input" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={100} placeholder="Gym, park or court" />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NewEventModal({ club, onClose }: { club: Club | null; onClose: () => void }) {
+  const { refreshSocial } = useStore();
+  const toast = useToast();
+  const defaultWhen = useMemo(() => {
+    const d = new Date(Date.now() + 2 * 86400000);
+    d.setHours(7, 0, 0, 0);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }, []);
+  const [title, setTitle] = useState('');
+  const [when, setWhen] = useState(defaultWhen);
+  const [place, setPlace] = useState(club?.place ?? '');
+  const [slots, setSlots] = useState(12);
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!club) return;
+    setBusy(true);
+    try {
+      await api('POST', `/api/clubs/${club.id}/events`, { title, when: new Date(when).toISOString(), place, slots, details });
+      await refreshSocial();
+      toast('Event scheduled, you are registered');
+      onClose();
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Modal
       open={!!club}
       onClose={onClose}
-      title={club ? `${club.name} · Squad Chat` : ''}
-      subtitle={club ? `${club.members} members` : undefined}
+      title="New event"
+      subtitle={club?.name}
+      size="sm"
+      footer={
+        <button className="btn-primary w-full" disabled={busy || title.trim().length < 3 || !when} onClick={() => void save()}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarPlus size={16} />} Schedule event
+        </button>
+      }
+    >
+      <div className="grid gap-3 p-5">
+        <div>
+          <label className="label" htmlFor="ev-title">
+            Title
+          </label>
+          <input id="ev-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="e.g. Padel Sunday Smash" />
+        </div>
+        <div className="grid grid-cols-[1fr_110px] gap-2">
+          <div>
+            <label className="label" htmlFor="ev-when">
+              Date and time
+            </label>
+            <input id="ev-when" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} />
+          </div>
+          <label className="text-xs text-muted">
+            <span className="label">Spots</span>
+            <NumberStepper value={slots} min={1} max={500} onChange={(v) => setSlots(Math.round(v))} />
+          </label>
+        </div>
+        <div>
+          <label className="label" htmlFor="ev-place">
+            Place
+          </label>
+          <input id="ev-place" className="input" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={100} />
+        </div>
+        <div>
+          <label className="label" htmlFor="ev-details">
+            Details
+          </label>
+          <textarea id="ev-details" className="input min-h-[80px] resize-none" value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} placeholder="Format, level, what to bring" />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function SquadChat({ club, onClose }: { club: Club | null; onClose: () => void }) {
+  const { state } = useStore();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [people, setPeople] = useState<Record<string, Person>>({});
+  const [loading, setLoading] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const meIdRef = useRef<string>(state.user.id);
+
+  const load = useCallback(async () => {
+    if (!club) return;
+    try {
+      const r = await api<{ messages: ChatMessage[]; people: Record<string, Person> }>('GET', `/api/clubs/${club.id}/messages`);
+      setMessages(r.messages);
+      setPeople(r.people);
+    } catch (e) {
+      toast(errorText(e), 'red');
+    }
+  }, [club, toast]);
+
+  useEffect(() => {
+    setMessages([]);
+    if (!club) return;
+    setLoading(true);
+    void load().finally(() => setLoading(false));
+    const t = window.setInterval(() => void load(), 4000);
+    return () => window.clearInterval(t);
+  }, [club, load]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  const send = async () => {
+    if (!club || !text.trim()) return;
+    const t = text.trim();
+    setText('');
+    try {
+      const m = await api<ChatMessage>('POST', `/api/clubs/${club.id}/messages`, { text: t });
+      setMessages((s) => [...s, m]);
+    } catch (e) {
+      setText(t);
+      toast(errorText(e), 'red');
+    }
+  };
+
+  return (
+    <Modal
+      open={!!club}
+      onClose={onClose}
+      title={club ? `${club.name}` : ''}
+      subtitle={club ? `Squad chat · ${club.members} member${club.members === 1 ? '' : 's'}` : undefined}
       size="sm"
       footer={
         <div className="flex gap-2">
-          <input className="input" placeholder="Message the squad…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} />
-          <button className="btn-primary px-4" onClick={send} disabled={!text.trim()} aria-label="Send">
+          <input className="input" placeholder="Message the squad" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void send()} maxLength={500} />
+          <button className="btn-primary px-4" onClick={() => void send()} disabled={!text.trim()} aria-label="Send">
             <Send size={16} />
           </button>
         </div>
       }
     >
-      <div ref={listRef} className="grid max-h-[50dvh] gap-3 overflow-y-auto p-4">
-        {msgs.map((m) => {
-          const me = m.author === 'me';
-          const f = state.friends.find((x) => x.id === m.author);
+      <div ref={listRef} className="grid max-h-[50dvh] min-h-[200px] content-start gap-3 overflow-y-auto p-4">
+        {loading && messages.length === 0 && <Loader2 className="mx-auto mt-10 animate-spin text-muted" />}
+        {!loading && messages.length === 0 && <p className="py-10 text-center text-sm text-muted">No messages yet. Say hi to the squad.</p>}
+        {messages.map((m) => {
+          const me = m.author === meIdRef.current;
+          const p = people[m.author];
           return (
-            <div key={m.id} className={cx('flex items-end gap-2', me && 'flex-row-reverse')}>
-              <Avatar name={me ? state.user?.name ?? 'Me' : f?.name ?? 'Member'} hue={f?.hue ?? 90} me={me} size={28} />
+            <div key={m.id} className={cx('flex items-end gap-2 animate-fade-up', me && 'flex-row-reverse')}>
+              <Avatar name={me ? state.user.name : p?.name ?? 'Member'} hue={p?.hue ?? 90} me={me} size={28} />
               <div className={cx('max-w-[75%] rounded-2xl px-3 py-2 text-sm', me ? 'rounded-br-md bg-lime text-obsidian' : 'rounded-bl-md bg-raised')}>
-                {!me && <div className="text-[11px] font-semibold text-lime">{f?.name}</div>}
+                {!me && <div className="text-[11px] font-semibold text-lime">{p?.name}</div>}
                 {m.text}
                 <div className={cx('mt-0.5 text-[10px]', me ? 'text-obsidian/60' : 'text-muted')}>{timeAgo(m.at)}</div>
               </div>

@@ -1,12 +1,14 @@
 'use client';
 
-import { BadgeCheck, Check, MapPin, Plus, Search, Shuffle, Vote, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { BadgeCheck, Check, Loader2, MapPin, Plus, Search, Shuffle, Vote, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, errorText } from '@/lib/api';
 import { AREAS, RESTAURANT_MAP, RESTAURANTS } from '@/lib/restaurants';
 import { useStore } from '@/lib/store';
 import type { Area, FoodLog, FoodTag, MenuItem, Restaurant } from '@/lib/types';
 import { cx, uid } from '@/lib/utils';
 import { FoodArt } from '../Art';
+import { Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, Pill, Progress, useToast } from '../ui';
 
 const TAGS: FoodTag[] = ['High Protein', 'Clean Eating', 'Balinese', 'Cafe'];
@@ -35,8 +37,39 @@ function bestPick(r: Restaurant): MenuItem {
   return [...r.menu].sort((a, b) => b.protein / Math.max(1, b.kcal) - a.protein / Math.max(1, a.kcal))[0];
 }
 
+/** Adds a place to my open poll, or starts a new one with it. */
+function useAddToPoll() {
+  const { state, refreshSocial } = useStore();
+  const toast = useToast();
+  return useCallback(
+    async (r: Restaurant) => {
+      const mine = state.polls.find((p) => !p.closed && p.owner === 'me');
+      try {
+        if (mine) {
+          if (mine.options.some((o) => o.restaurantId === r.id)) {
+            toast(`${r.name} is already in your poll`, 'cyan');
+            return;
+          }
+          await api('POST', `/api/polls/${mine.id}/options`, { restaurantId: r.id });
+          toast(`${r.name} added to your squad poll`, 'cyan');
+        } else {
+          await api('POST', '/api/polls', { restaurantIds: [r.id] });
+          toast('New squad poll started, add more places or let mutuals vote', 'cyan');
+        }
+        await refreshSocial();
+      } catch (e) {
+        toast(errorText(e), 'red');
+      }
+    },
+    [state.polls, refreshSocial, toast],
+  );
+}
+
 export function EatsView() {
-  const { state } = useStore();
+  const { refreshSocial } = useStore();
+  useEffect(() => {
+    void refreshSocial();
+  }, [refreshSocial]);
   const [area, setArea] = useState<'All' | Area>('All');
   const [tags, setTags] = useState<FoodTag[]>([]);
   const [q, setQ] = useState('');
@@ -49,15 +82,14 @@ export function EatsView() {
       tags.every((t) => r.tags.includes(t)) &&
       (!q.trim() || `${r.name} ${r.locality} ${r.menu.map((m) => m.name).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())),
   );
-  const poll = state.polls.find((p) => !p.closed) ?? null;
 
   return (
-    <div className="animate-fade-up">
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-          TRAAX <span className="text-lime">Bali Eats</span>
+    <div>
+      <div className="mb-6">
+        <div className="eyebrow">30 post-workout spots across Denpasar, Badung, Jimbaran, Gianyar and Klungkung</div>
+        <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+          <SplitText text="Bali Eats" />
         </h1>
-        <p className="text-sm text-muted">30 real post-workout spots across Denpasar, Badung, Jimbaran, Gianyar & Klungkung</p>
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
@@ -92,14 +124,14 @@ export function EatsView() {
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((r) => (
-              <article key={r.id} className="card flex flex-col overflow-hidden">
-                <button onClick={() => setOpen(r)} className="relative block" aria-label={`Open ${r.name}`}>
-                  <FoodArt r={r} className="h-32 w-full" />
+            {list.map((r, i) => (
+              <Reveal key={r.id} delay={i % 3} className="card group flex flex-col overflow-hidden">
+                <button onClick={() => setOpen(r)} className="relative block overflow-hidden" aria-label={`Open ${r.name}`}>
+                  <FoodArt r={r} className="h-36 w-full transition-transform duration-700 group-hover:scale-[1.06]" />
                   <span className="absolute left-2 top-2 rounded-full bg-obsidian/80 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">{r.area}</span>
                 </button>
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="font-semibold">{r.name}</h3>
+                  <h3 className="display text-[22px] leading-tight">{r.name}</h3>
                   <p className="flex items-center gap-1 truncate text-xs text-muted">
                     <MapPin size={11} /> {r.locality}
                   </p>
@@ -117,7 +149,7 @@ export function EatsView() {
                     </button>
                   </div>
                 </div>
-              </article>
+              </Reveal>
             ))}
             {list.length === 0 && <p className="col-span-full py-12 text-center text-muted">No places match these filters.</p>}
           </div>
@@ -135,7 +167,7 @@ export function EatsView() {
         </aside>
       </div>
 
-      <RestaurantModal r={open} onClose={() => setOpen(null)} hasPoll={!!poll} />
+      <RestaurantModal r={open} onClose={() => setOpen(null)} />
       <Roulette open={spin} onClose={() => setSpin(false)} />
       <Modal open={pollOpen} onClose={() => setPollOpen(false)} title="Mutual Squad Food Poll" subtitle="Decide where to eat after the session" size="sm">
         <div className="p-4">
@@ -146,10 +178,9 @@ export function EatsView() {
   );
 }
 
-function RestaurantModal({ r, onClose, hasPoll }: { r: Restaurant | null; onClose: () => void; hasPoll: boolean }) {
-  const { update } = useStore();
-  const toast = useToast();
+function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => void }) {
   const log = useLogMacro();
+  const addToPoll = useAddToPoll();
   return (
     <Modal open={!!r} onClose={onClose} bare size="md">
       {r && (
@@ -189,20 +220,7 @@ function RestaurantModal({ r, onClose, hasPoll }: { r: Restaurant | null; onClos
               ))}
             </ul>
             <p className="mt-3 text-[11px] text-dim">Menu items are from each venue’s menu. Macro values are TRAAX estimates per standard portion.</p>
-            <button
-              className="btn-ghost mt-3 w-full"
-              onClick={() => {
-                update((d) => {
-                  let p = d.polls.find((x) => !x.closed);
-                  if (!p) {
-                    p = { id: uid('poll'), question: 'Where should we eat post-workout?', createdAt: new Date().toISOString(), closed: false, options: [] };
-                    d.polls.push(p);
-                  }
-                  if (!p.options.some((o) => o.restaurantId === r.id)) p.options.push({ id: uid('o'), restaurantId: r.id, voters: [] });
-                });
-                toast(hasPoll ? `${r.name} added to the squad poll` : 'New squad poll started', 'cyan');
-              }}
-            >
+            <button className="btn-ghost mt-3 w-full" onClick={() => void addToPoll(r)}>
               <Vote size={15} /> Add to Squad Food Poll
             </button>
           </div>
@@ -220,8 +238,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ r: Restaurant; m: MenuItem } | null>(null);
   const log = useLogMacro();
-  const { update } = useStore();
-  const toast = useToast();
+  const addToPoll = useAddToPoll();
   const pool = useMemo(() => {
     const base = RESTAURANTS.filter((r) => area === 'All' || r.area === area);
     // keep the wheel readable: max 8 segments, sampled deterministically by area
@@ -302,7 +319,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
             <div className="text-lg font-bold">{result.r.name}</div>
             <div className="mt-2 text-sm">
-              Order: <span className="font-semibold text-lime">{result.m.name}</span>
+              Order the <span className="font-semibold text-lime">{result.m.name}</span>
             </div>
             <div className="tnum mt-3 grid grid-cols-4 gap-2 text-center">
               {[
@@ -321,27 +338,14 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
               <button className="btn-outline py-2 text-xs" onClick={() => log(result.r, result.m)}>
                 <Plus size={13} /> Log to Macros
               </button>
-              <button
-                className="btn-ghost py-2 text-xs"
-                onClick={() => {
-                  update((d) => {
-                    let p = d.polls.find((x) => !x.closed);
-                    if (!p) {
-                      p = { id: uid('poll'), question: 'Where should we eat post-workout?', createdAt: new Date().toISOString(), closed: false, options: [] };
-                      d.polls.push(p);
-                    }
-                    if (!p.options.some((o) => o.restaurantId === result.r.id)) p.options.push({ id: uid('o'), restaurantId: result.r.id, voters: [] });
-                  });
-                  toast('Added to squad poll', 'cyan');
-                }}
-              >
+              <button className="btn-ghost py-2 text-xs" onClick={() => void addToPoll(result.r)}>
                 <Vote size={13} /> Add to Poll
               </button>
             </div>
           </div>
         ) : null}
         <button className="btn-primary mt-5 h-12 w-full text-base font-bold" onClick={go} disabled={spinning || pool.length === 0}>
-          {spinning ? 'Spinning…' : result ? 'SPIN AGAIN' : 'SPIN'}
+          {spinning ? 'Spinning' : result ? 'SPIN AGAIN' : 'SPIN'}
         </button>
       </div>
     </Modal>
@@ -349,56 +353,58 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function PollCard({ compact = false }: { compact?: boolean }) {
-  const { state, update } = useStore();
+  const { state, refreshSocial } = useStore();
   const toast = useToast();
+  const person = useCallback(
+    (id: string) => {
+      if (id === 'me') return { name: state.user.name, hue: state.user.hue };
+      const f = state.friends.find((x) => x.id === id);
+      return { name: f?.name ?? state.people[id]?.name ?? 'Mutual', hue: f?.hue ?? state.people[id]?.hue ?? 200 };
+    },
+    [state.user, state.friends, state.people],
+  );
   const [creating, setCreating] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
-  const poll = state.polls.find((p) => !p.closed) ?? null;
+  const [busy, setBusy] = useState(false);
+  const open = state.polls.filter((p) => !p.closed);
+  const [sel, setSel] = useState<string | null>(null);
+  const poll = open.find((p) => p.id === sel) ?? open.find((p) => p.owner === 'me') ?? open[0] ?? null;
   const total = poll ? poll.options.reduce((a, o) => a + o.voters.length, 0) : 0;
   const mutuals = state.friends.filter((f) => f.status === 'mutual');
+  const owner = poll ? person(poll.owner) : null;
 
-  const vote = (oid: string) =>
-    update((d) => {
-      const p = d.polls.find((x) => x.id === poll?.id);
-      if (!p) return;
-      const already = p.options.find((o) => o.id === oid)?.voters.includes('me');
-      p.options.forEach((o) => (o.voters = o.voters.filter((v) => v !== 'me')));
-      if (!already) p.options.find((o) => o.id === oid)?.voters.push('me');
-    });
-
-  const create = () => {
-    if (picks.length < 2) return;
-    const pid = uid('poll');
-    update((d) => {
-      d.polls.forEach((p) => (p.closed = true));
-      d.polls.push({ id: pid, question: 'Where should we eat post-workout?', createdAt: new Date().toISOString(), closed: false, options: picks.map((r) => ({ id: uid('o'), restaurantId: r, voters: [] })) });
-    });
-    setCreating(false);
-    setPicks([]);
-    toast('Poll sent to your squad', 'cyan');
-    // mutuals respond over the next few seconds
-    mutuals.slice(0, 5).forEach((m, i) => {
-      window.setTimeout(() => {
-        update((d) => {
-          const p = d.polls.find((x) => x.id === pid);
-          if (!p || p.closed) return;
-          const o = p.options[(i * 7 + m.hue) % p.options.length];
-          if (!o.voters.includes(m.id)) o.voters.push(m.id);
-        });
-      }, 1200 + i * 900);
-    });
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      await refreshSocial();
+      if (ok) toast(ok, 'cyan');
+    } catch (e) {
+      toast(errorText(e), 'red');
+      void refreshSocial();
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const create = () =>
+    run(async () => {
+      await api('POST', '/api/polls', { restaurantIds: picks });
+      setCreating(false);
+      setPicks([]);
+      setSel(null);
+    }, mutuals.length ? 'Poll sent to your mutuals' : 'Poll created, mutuals you add later can vote too');
 
   if (creating) {
     return (
-      <div className={cx(!compact && 'grid gap-3')}>
-        <div className="mb-2 text-sm font-semibold">Pick 2–4 places</div>
+      <div className={cx(compact && 'card p-5')}>
+        <div className="mb-2 text-sm font-semibold">Pick 2 to 6 places</div>
         <ul className="grid max-h-72 gap-1 overflow-y-auto">
           {RESTAURANTS.map((r) => (
             <li key={r.id}>
               <button
-                onClick={() => setPicks((s) => (s.includes(r.id) ? s.filter((x) => x !== r.id) : s.length < 4 ? [...s, r.id] : s))}
-                className={cx('flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm', picks.includes(r.id) ? 'border-lime/60 bg-lime/10' : 'border-line')}
+                onClick={() => setPicks((s) => (s.includes(r.id) ? s.filter((x) => x !== r.id) : s.length < 6 ? [...s, r.id] : s))}
+                className={cx('flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition-colors', picks.includes(r.id) ? 'border-lime/60 bg-lime/10' : 'border-line hover:border-zinc-600')}
               >
                 <span>
                   {r.name} <span className="text-xs text-muted">· {r.area}</span>
@@ -412,8 +418,8 @@ function PollCard({ compact = false }: { compact?: boolean }) {
           <button className="btn-ghost" onClick={() => setCreating(false)}>
             Cancel
           </button>
-          <button className="btn-primary" disabled={picks.length < 2} onClick={create}>
-            Send Poll
+          <button className="btn-primary" disabled={picks.length < 2 || busy} onClick={() => void create()}>
+            {busy ? <Loader2 size={15} className="animate-spin" /> : null} Send Poll
           </button>
         </div>
       </div>
@@ -422,9 +428,18 @@ function PollCard({ compact = false }: { compact?: boolean }) {
 
   return (
     <section className={cx(compact && 'card p-5')}>
-      {compact && <CardHead title="Post-Workout Squad Food Poll" sub={poll ? `${total} votes · ${mutuals.length} mutuals` : 'No active poll'} />}
+      {compact && <CardHead title="Squad Food Poll" sub={poll ? `${total} vote${total === 1 ? '' : 's'} · by ${poll.owner === 'me' ? 'you' : owner?.name}` : 'No active poll'} />}
+      {open.length > 1 && (
+        <div className="mb-3 flex gap-1.5 overflow-x-auto no-scrollbar">
+          {open.map((p) => (
+            <button key={p.id} className={cx('chip shrink-0 text-xs', poll?.id === p.id && 'chip-on')} onClick={() => setSel(p.id)}>
+              {p.owner === 'me' ? 'Yours' : person(p.owner).name.split(' ')[0]}
+            </button>
+          ))}
+        </div>
+      )}
       {!poll ? (
-        <p className="text-sm text-muted">Start a poll and let your squad vote on where to eat.</p>
+        <p className="text-sm text-muted">Start a poll and let your mutuals vote on where to eat after training.</p>
       ) : (
         <ul className="grid gap-3">
           {poll.options.map((o) => {
@@ -432,23 +447,27 @@ function PollCard({ compact = false }: { compact?: boolean }) {
             const pct = total ? Math.round((o.voters.length / total) * 100) : 0;
             const mine = o.voters.includes('me');
             return (
-              <li key={o.id} className={cx('rounded-2xl border p-3', mine ? 'border-lime/50 bg-lime/[0.05]' : 'border-line bg-raised')}>
+              <li key={o.id} className={cx('rounded-2xl border p-3 transition-colors', mine ? 'border-lime/50 bg-lime/[0.05]' : 'border-line bg-raised')}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{r?.name}</div>
+                    <div className="truncate text-sm font-semibold">{r?.name ?? o.restaurantId}</div>
                     <div className="text-xs text-muted">{r?.area}</div>
                   </div>
-                  <span className="tnum text-sm font-bold">{pct}%</span>
+                  <span className="num text-xl">{pct}%</span>
                 </div>
                 <Progress className="mt-2" value={pct} color={mine ? '#A3E635' : '#38BDF8'} height={7} />
                 <div className="mt-2 flex items-center justify-between">
                   <div className="flex -space-x-2">
                     {o.voters.slice(0, 5).map((v) => {
-                      const f = state.friends.find((x) => x.id === v);
-                      return <Avatar key={v} name={v === 'me' ? state.user?.name ?? 'Me' : f?.name ?? '?'} hue={f?.hue} me={v === 'me'} size={24} />;
+                      const pp = person(v);
+                      return <Avatar key={v} name={pp.name} hue={pp.hue} me={v === 'me'} size={24} />;
                     })}
                   </div>
-                  <button onClick={() => vote(o.id)} className={cx('rounded-full px-3 py-1 text-xs font-semibold', mine ? 'border border-lime text-lime' : 'bg-cyan text-obsidian')}>
+                  <button
+                    disabled={busy}
+                    onClick={() => void run(() => api('POST', `/api/polls/${poll.id}/vote`, { optionId: o.id }))}
+                    className={cx('rounded-full px-3 py-1 text-xs font-semibold transition-colors', mine ? 'border border-lime text-lime' : 'bg-cyan text-obsidian')}
+                  >
                     {mine ? 'Voted' : 'Vote'}
                   </button>
                 </div>
@@ -458,19 +477,16 @@ function PollCard({ compact = false }: { compact?: boolean }) {
         </ul>
       )}
       <div className="mt-3 grid gap-2">
-        {poll && poll.options.length > 0 && (
+        {poll && poll.owner === 'me' && poll.options.length > 0 && (
           <button
             className="btn-ghost w-full py-2 text-xs"
+            disabled={busy}
             onClick={() => {
               const win = [...poll.options].sort((a, b) => b.voters.length - a.voters.length)[0];
-              update((d) => {
-                const p = d.polls.find((x) => x.id === poll.id);
-                if (p) p.closed = true;
-              });
-              toast(`Squad decided: ${RESTAURANT_MAP[win.restaurantId]?.name}`, 'lime');
+              void run(() => api('POST', `/api/polls/${poll.id}/close`), `Squad decided, ${RESTAURANT_MAP[win.restaurantId]?.name ?? 'done'}`);
             }}
           >
-            Close poll & decide
+            Close poll and decide
           </button>
         )}
         <button className="btn-cyan w-full py-2" onClick={() => setCreating(true)}>

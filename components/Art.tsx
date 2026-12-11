@@ -125,6 +125,11 @@ export function FoodArt({ r, className }: { r: Restaurant; className?: string })
       );
   }
 
+  const grain = Array.from({ length: 9 }, (_, i) => {
+    const y = 6 + i * 11 + rand() * 4;
+    return <path key={i} d={`M0,${y} C40,${y + (rand() - 0.5) * 6} 110,${y + (rand() - 0.5) * 8} 160,${y + (rand() - 0.5) * 6}`} stroke="#000" strokeOpacity={0.18 + rand() * 0.12} strokeWidth={0.6 + rand() * 1.2} fill="none" />;
+  });
+
   return (
     <svg viewBox="0 0 160 100" className={className} preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${r.name} dish illustration`}>
       <defs>
@@ -132,9 +137,24 @@ export function FoodArt({ r, className }: { r: Restaurant; className?: string })
           <stop offset="0%" stopColor={c1} />
           <stop offset="100%" stopColor={c2} />
         </radialGradient>
+        <radialGradient id={`${gid}l`} cx="30%" cy="20%" r="80%">
+          <stop offset="0%" stopColor="#fff" stopOpacity=".16" />
+          <stop offset="55%" stopColor="#fff" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000" stopOpacity=".55" />
+        </radialGradient>
+        <filter id={`${gid}s`} x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="3" dy="5" stdDeviation="4" floodColor="#000" floodOpacity=".55" />
+        </filter>
+        <filter id={`${gid}n`}>
+          <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" stitchTiles="stitch" />
+          <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0" />
+        </filter>
       </defs>
       <rect width="160" height="100" fill={`url(#${gid})`} />
-      {plate}
+      <g>{grain}</g>
+      <g filter={`url(#${gid}s)`}>{plate}</g>
+      <rect width="160" height="100" fill={`url(#${gid}l)`} />
+      <rect width="160" height="100" filter={`url(#${gid}n)`} opacity=".09" style={{ mixBlendMode: 'overlay' }} />
     </svg>
   );
 }

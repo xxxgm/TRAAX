@@ -9,6 +9,7 @@ import { cx } from '@/lib/utils';
 import { BodyFigure, BodyPair } from '../BodyMap';
 import { ExerciseModal } from '../ExerciseModal';
 import { Modal, Pill, Segmented, useToast } from '../ui';
+import { SplitText } from '../motion';
 
 const CATS: { id: 'All' | Category; label: string }[] = [
   { id: 'All', label: 'All' },
@@ -79,10 +80,10 @@ export function ExercisesView() {
     <div className="animate-fade-up">
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Exercises A–Z</h1>
-          <p className="tnum text-sm text-muted">
-            {all.length} gym moves, cardio sessions and sports, each with an HD anatomy tutorial
-          </p>
+          <div className="eyebrow tnum">{all.length} gym moves, cardio sessions and sports, each with an anatomy tutorial</div>
+          <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+            <SplitText text="Exercises A to Z" />
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           <Segmented
@@ -203,7 +204,7 @@ export function ExercisesView() {
               )}
             </div>
           ))}
-          {/* Quick-jump A–Z */}
+          {/* Quick-jump A to Z */}
           <nav className="fixed bottom-[96px] right-1 z-30 flex flex-col items-center rounded-full border border-line bg-surface/90 px-0.5 py-1.5 backdrop-blur md:bottom-auto md:right-3 md:top-1/2 md:-translate-y-1/2" aria-label="Jump to letter">
             {LETTERS.map((L) => {
               const has = byLetter.has(L);

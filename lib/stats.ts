@@ -1,7 +1,7 @@
 import type { HeatCell } from '@/components/charts';
 import { findExercise, GROUP_MUSCLES, groupOfMuscle } from './exercises';
 import type { Exercise, MuscleGroup, WorkoutLog } from './types';
-import { addDays, dayKey, DAY_MS, entryMinutes, fmtDate, startOfDay, startOfWeek } from './utils';
+import { addDays, dayKey, DAY_MS, entryMinutes, fmtDate, startOfDay, startOfWeek, weeklyStreaks } from './utils';
 
 export function buildHeat(workouts: WorkoutLog[], now: Date, weeks = 12, custom: Exercise[] = []): HeatCell[] {
   const start = addDays(startOfWeek(now), -(weeks - 1) * 7);
@@ -127,7 +127,7 @@ export function hrZones(workouts: WorkoutLog[]) {
   return z.map((m) => Math.round(m));
 }
 
-/** VO2max estimate from the best recent run using the Daniels–Gilbert equations. */
+/** VO2max estimate from the best recent run using the Daniels and Gilbert equations. */
 export function vo2max(workouts: WorkoutLog[]): number {
   let best = 0;
   for (const w of workouts)
@@ -142,4 +142,13 @@ export function vo2max(workouts: WorkoutLog[]): number {
       best = Math.max(best, cost / pctMax);
     }
   return Math.round(best);
+}
+
+/** Compact public stats shared with mutuals (leaderboard, profile heatmap). */
+export function publicStats(workouts: WorkoutLog[], now: Date): { streak: number; weeklyVolume: number; workouts: number; heat: number[]; lastWorkoutAt: string | null } {
+  const heat = buildHeat(workouts, now, 12).map((c) => (c.future ? 0 : Math.max(c.gym, c.cardio)));
+  const weekAgo = now.getTime() - 7 * DAY_MS;
+  const weeklyVolume = Math.round(workouts.filter((w) => new Date(w.date).getTime() >= weekAgo).reduce((a, w) => a + w.volume, 0));
+  const last = workouts.reduce<string | null>((m, w) => (!m || w.date > m ? w.date : m), null);
+  return { streak: weeklyStreaks(workouts, now).current, weeklyVolume, workouts: workouts.length, heat, lastWorkoutAt: last };
 }

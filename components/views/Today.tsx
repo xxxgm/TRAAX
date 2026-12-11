@@ -1,16 +1,18 @@
 'use client';
 
-import { Activity, ArrowUpRight, Droplets, Dumbbell, Flame, MoreHorizontal, Pencil, Play, Plus, Repeat2, Scale, Sparkles, Trash2, Weight, Zap } from 'lucide-react';
+import { Activity, ArrowUpRight, Droplets, Dumbbell, Flame, MoreHorizontal, Pencil, Play, Plus, Repeat2, Scale, Sparkles, Trash2, UserPlus, Weight, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { entriesFromLog, entriesFromRoutine, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
+import { ROUTINE_TEMPLATES } from '@/lib/seed';
 import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
 import type { Routine } from '@/lib/types';
-import { computeRecovery, cx, dayKey, daysBetween, fmtDuration, fmtNum, startOfWeek, timeAgo, weeklyStreaks, workoutKind } from '@/lib/utils';
+import { computeRecovery, cx, dayKey, daysBetween, fmtDuration, fmtNum, startOfWeek, timeAgo, uid, weeklyStreaks, workoutKind } from '@/lib/utils';
 import { Heatmap, Ring, Sparkline } from '../charts';
+import { CountUp, Marquee, PulseLine, Reveal, SectionHead, SplitText } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
 import { Avatar, CardHead, Progress, useToast } from '../ui';
 
@@ -29,7 +31,7 @@ export function TodayView() {
   const [smart, setSmart] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const now = useMemo(() => new Date(), []);
-  const first = state.user?.name.split(' ')[0] ?? 'Athlete';
+  const first = state.user.name.split(' ')[0];
 
   const heat = useMemo(() => buildHeat(state.workouts, now, 12, state.customExercises), [state.workouts, now, state.customExercises]);
   const rec = useMemo(() => computeRecovery(state.workouts, Date.now(), state.customExercises), [state.workouts, state.customExercises]);
@@ -53,17 +55,20 @@ export function TodayView() {
   const protein = foods.reduce((a, f) => a + f.protein, 0);
   const water = state.water[todayKey] ?? 0;
   const weights = state.body.map((b) => b.weight);
-  const wNow = weights[weights.length - 1] ?? 0;
-  const wDelta = weights.length > 1 ? wNow - weights[0] : 0;
+  const wNow = weights[weights.length - 1];
+  const wDelta = weights.length > 1 ? weights[weights.length - 1] - weights[0] : 0;
 
   const recent = [...state.workouts]
     .filter((w) => daysBetween(new Date(w.date), now) <= 7)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5);
   const last = [...state.workouts].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastAgo = last ? daysBetween(new Date(last.date), now) : null;
   const streak = weeklyStreaks(state.workouts, now);
-  const online = state.friends.filter((f) => f.status === 'mutual' && f.online).slice(0, 4);
+  const mutuals = state.friends.filter((f) => f.status === 'mutual');
+  const online = mutuals.filter((f) => f.online).slice(0, 5);
   const nextEvent = [...state.events].filter((e) => new Date(e.when).getTime() > Date.now()).sort((a, b) => a.when.localeCompare(b.when))[0];
+  const totalVolume = state.workouts.reduce((a, w) => a + w.volume, 0);
 
   const beginRoutine = (r: Routine) => {
     if (state.active) {
@@ -75,322 +80,404 @@ export function TodayView() {
     router.push('/workout');
   };
 
+  const ticker = state.workouts.length
+    ? [`${state.workouts.length} SESSIONS LOGGED`, `${fmtNum(totalVolume)} KG LIFTED`, `${streak.current} WEEK STREAK`, `${freshCount} OF 18 MUSCLES FRESH`, `${fmtNum(state.xp)} XP`]
+    : ['LOG YOUR FIRST SESSION', 'GYM', 'CARDIO', 'PADEL', 'GOLF', 'BASKETBALL', 'RECOVERY MAP', 'PERSONAL RECORDS'];
+
   return (
-    <div className="grid gap-5 animate-fade-up xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="grid min-w-0 content-start gap-5">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 content-start gap-7">
         {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 md:p-7">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-lime/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <section className="relative overflow-hidden rounded-[28px] border border-line bg-[#101111]">
+          <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-lime/[0.13] blur-[90px]" />
+          <PulseLine className="pointer-events-none absolute inset-x-0 bottom-14 h-28 w-full opacity-70" />
+          <div className="relative flex flex-col gap-6 p-6 md:flex-row md:items-end md:justify-between md:p-8">
             <div>
-              <div className="eyebrow">
-                {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-              </div>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">Today</h1>
-              <p className="mt-1 text-muted">
-                {greeting(now.getHours())}, {first}.{' '}
+              <div className="eyebrow">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+              <h1 className="display-i mt-2 text-[64px] leading-[0.85] md:text-[92px]">
+                <SplitText text="Today" />
+              </h1>
+              <p className="mt-3 max-w-md text-[15px] text-zinc-400">
+                {greeting(now.getHours())}, <span className="text-white">{first}</span>.{' '}
                 {last ? (
                   <>
-                    Last workout <span className="text-zinc-200">{daysBetween(new Date(last.date), now) === 0 ? 'today' : `${daysBetween(new Date(last.date), now)} day${daysBetween(new Date(last.date), now) > 1 ? 's' : ''} ago`}</span> · {freshCount} of 18 muscles fresh.
+                    Last workout {lastAgo === 0 ? 'was today' : `${lastAgo} day${lastAgo === 1 ? '' : 's'} ago`}, {freshCount} of 18 muscles are fresh.
                   </>
                 ) : (
-                  'Log your first session to unlock insights.'
+                  'Your log is empty. Start a session and TRAAX builds your recovery map, PRs and streaks from there.'
                 )}
               </p>
             </div>
-            <Link href="/workout" className="btn-primary h-14 shrink-0 whitespace-nowrap rounded-2xl px-7 text-base shadow-[0_8px_30px_rgba(163,230,53,.28)]">
-              {state.active ? 'Resume Workout' : 'Start Workout'} <ArrowUpRight size={20} />
+            <Link href="/workout" className="btn-primary group h-14 shrink-0 whitespace-nowrap rounded-2xl px-7 text-base">
+              {state.active ? 'Resume Workout' : 'Start Workout'}
+              <ArrowUpRight size={20} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
           </div>
+          <Marquee items={ticker} className="display-i relative border-t border-line bg-black/30 py-3 text-lg text-zinc-500" />
         </section>
 
         {/* KPI cards */}
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Link href="/analytics" className="card group p-4 transition-colors hover:border-zinc-600">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-medium">Training Volume</span>
-              <Weight size={16} className="text-lime" />
-            </div>
-            <div className="tnum mt-2 text-2xl font-bold">
-              {fmtNum(volThis)}
-              <span className="ml-1 text-sm font-medium text-muted">kg</span>
-            </div>
-            <div className={cx('tnum mt-1 text-xs', volDelta >= 0 ? 'text-lime' : 'text-alert')}>
-              {volDelta >= 0 ? '▲' : '▼'} {Math.abs(volDelta)}% vs last week
-            </div>
-          </Link>
-          <Link href="/analytics#recovery" className="card p-4 transition-colors hover:border-zinc-600">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-medium">Muscle Condition</span>
-              <Zap size={16} className="text-amber" />
-            </div>
-            <div className="mt-2 flex items-center gap-3">
-              <Ring value={freshCount} max={18} size={52} stroke={6}>
-                <span className="tnum text-xs font-bold">{Math.round((freshCount / 18) * 100)}%</span>
-              </Ring>
-              <div className="text-xs leading-relaxed">
-                <div className="text-lime">{freshCount} fresh</div>
-                <div className="text-amber">{18 - freshCount - fatigued} recovering</div>
-                <div className="text-alert">{fatigued} fatigued</div>
+          <Reveal delay={0}>
+            <Link href="/analytics" className="card group block h-full p-4 hover:border-zinc-600">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-xs font-medium">Training Volume</span>
+                <Weight size={16} className="text-lime" />
               </div>
-            </div>
-          </Link>
-          <Link href="/profile#nutrition" className="card p-4 transition-colors hover:border-zinc-600">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-medium">Nutrition</span>
-              <Flame size={16} className="text-amber" />
-            </div>
-            <div className="tnum mt-2 text-2xl font-bold">
-              {fmtNum(kcal)}
-              <span className="ml-1 text-sm font-medium text-muted">/ {fmtNum(state.targets.kcal)}</span>
-            </div>
-            <Progress className="mt-2" value={(kcal / state.targets.kcal) * 100} color="#F59E0B" />
-            <div className="tnum mt-1.5 text-xs text-muted">
-              Protein {protein}/{state.targets.protein} g · Water {water}/8
-            </div>
-          </Link>
-          <Link href="/profile#body" className="card p-4 transition-colors hover:border-zinc-600">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-medium">Body Measurements</span>
-              <Scale size={16} className="text-cyan" />
-            </div>
-            <div className="tnum mt-2 text-2xl font-bold">
-              {wNow.toFixed(1)}
-              <span className="ml-1 text-sm font-medium text-muted">kg</span>
-            </div>
-            <div className="mt-1 h-7">
-              <Sparkline values={weights} color="#38BDF8" height={28} />
-            </div>
-            <div className={cx('tnum text-xs', wDelta <= 0 ? 'text-cyan' : 'text-amber')}>
-              {wDelta > 0 ? '+' : ''}
-              {wDelta.toFixed(1)} kg in 12 weeks
-            </div>
-          </Link>
+              <div className="mt-2 flex items-baseline gap-1">
+                <CountUp value={volThis} className="num text-4xl" />
+                <span className="text-sm text-muted">kg</span>
+              </div>
+              <div className={cx('tnum mt-1 text-xs', volDelta >= 0 ? 'text-lime' : 'text-alert')}>{volLast ? `${volDelta >= 0 ? '▲' : '▼'} ${Math.abs(volDelta)}% vs last week` : 'This week so far'}</div>
+            </Link>
+          </Reveal>
+          <Reveal delay={1}>
+            <Link href="/analytics#recovery" className="card block h-full p-4 hover:border-zinc-600">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-xs font-medium">Muscle Condition</span>
+                <Zap size={16} className="text-amber" />
+              </div>
+              <div className="mt-2 flex items-center gap-3">
+                <Ring value={freshCount} max={18} size={56} stroke={6}>
+                  <span className="num text-sm">{Math.round((freshCount / 18) * 100)}%</span>
+                </Ring>
+                <div className="text-xs leading-relaxed">
+                  <div className="text-lime">{freshCount} fresh</div>
+                  <div className="text-amber">{18 - freshCount - fatigued} recovering</div>
+                  <div className="text-alert">{fatigued} fatigued</div>
+                </div>
+              </div>
+            </Link>
+          </Reveal>
+          <Reveal delay={2}>
+            <Link href="/profile#nutrition" className="card block h-full p-4 hover:border-zinc-600">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-xs font-medium">Nutrition</span>
+                <Flame size={16} className="text-amber" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <CountUp value={kcal} className="num text-4xl" />
+                <span className="text-sm text-muted">/ {fmtNum(state.targets.kcal)}</span>
+              </div>
+              <Progress className="mt-2" value={(kcal / state.targets.kcal) * 100} color="#F59E0B" />
+              <div className="tnum mt-1.5 text-xs text-muted">
+                Protein {protein}/{state.targets.protein} g · Water {water}/8
+              </div>
+            </Link>
+          </Reveal>
+          <Reveal delay={3}>
+            <Link href="/profile#body" className="card block h-full p-4 hover:border-zinc-600">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-xs font-medium">Body Weight</span>
+                <Scale size={16} className="text-cyan" />
+              </div>
+              {wNow !== undefined ? (
+                <>
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="num text-4xl">{wNow.toFixed(1)}</span>
+                    <span className="text-sm text-muted">kg</span>
+                  </div>
+                  <div className="mt-1 h-7">{weights.length > 1 ? <Sparkline values={weights} color="#38BDF8" height={28} /> : null}</div>
+                  <div className={cx('tnum text-xs', wDelta <= 0 ? 'text-cyan' : 'text-amber')}>{weights.length > 1 ? `${wDelta > 0 ? '+' : ''}${wDelta.toFixed(1)} kg since first check-in` : 'First check-in logged'}</div>
+                </>
+              ) : (
+                <>
+                  <div className="num mt-2 text-4xl text-zinc-600">--</div>
+                  <div className="mt-2 text-xs text-muted">Log your first weigh-in</div>
+                </>
+              )}
+            </Link>
+          </Reveal>
         </section>
 
         {/* Routines */}
         <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold tracking-tight">Routines</h2>
-            <button className="btn-outline px-3 py-2 text-xs" onClick={() => setCreating({ open: true, routine: null, key: Date.now() })}>
-              <Plus size={14} /> Create Routine
-            </button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-            {state.routines.map((r) => {
-              const accent = r.accent === 'lime' ? '#A3E635' : '#38BDF8';
-              const names = r.items.map((i) => findExercise(i.exerciseId, state.customExercises).name);
-              const sets = r.items.reduce((a, i) => a + i.sets, 0);
-              return (
-                <div key={r.id} className="card relative flex flex-col p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: accent }} />
-                        <h3 className="truncate font-semibold">{r.name}</h3>
-                      </div>
-                      <p className="tnum mt-0.5 text-xs text-muted">
-                        {r.items.length} exercises · {sets} sets{r.source ? ` · ${r.source}` : ''}
-                      </p>
-                    </div>
-                    <button className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-zinc-200" onClick={() => setMenu(menu === r.id ? null : r.id)} aria-label="Routine options">
-                      <MoreHorizontal size={18} />
-                    </button>
-                    {menu === r.id && (
-                      <div className="absolute right-3 top-12 z-10 w-40 overflow-hidden rounded-xl border border-line bg-raised shadow-2xl animate-scale-in">
-                        <button
-                          className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-white/5"
-                          onClick={() => {
-                            setMenu(null);
-                            setCreating({ open: true, routine: r, key: Date.now() });
-                          }}
-                        >
-                          <Pencil size={14} /> Edit
-                        </button>
-                        <button
-                          className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-alert hover:bg-alert/10"
-                          onClick={() => {
-                            setMenu(null);
-                            update((d) => {
-                              d.routines = d.routines.filter((x) => x.id !== r.id);
-                            });
-                            toast(`${r.name} deleted`, 'red');
-                          }}
-                        >
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <p className="mt-3 line-clamp-2 text-sm text-zinc-400">{names.join(' · ')}</p>
-                  <button className="btn mt-4 w-full border" style={{ borderColor: `${accent}66`, color: accent, background: `${accent}12` }} onClick={() => beginRoutine(r)}>
-                    <Play size={15} /> Start
-                  </button>
-                </div>
-              );
-            })}
-            <button onClick={() => setCreating({ open: true, routine: null, key: Date.now() })} className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm text-muted transition-colors hover:border-lime/50 hover:text-lime">
-              <Plus size={22} /> Create Routine
-            </button>
-          </div>
-        </section>
-
-        {/* Repeat */}
-        <section className="card p-4 md:p-5">
-          <CardHead title="Repeat a Workout" sub="Sessions from the last 7 days, one tap to go again" />
-          {recent.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">No workouts in the last 7 days.</p>
-          ) : (
-            <ul className="grid gap-2">
-              {recent.map((w) => {
-                const k = workoutKind(w, state.customExercises);
-                return (
-                  <li key={w.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">
-                    <span
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
-                      style={{
-                        background: k === 'gym' ? 'rgba(163,230,53,.12)' : k === 'cardio' ? 'rgba(56,189,248,.12)' : 'linear-gradient(135deg,rgba(163,230,53,.18) 50%,rgba(56,189,248,.18) 50%)',
-                        color: k === 'cardio' ? '#38BDF8' : '#A3E635',
-                      }}
-                    >
-                      {k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}
+          <SectionHead
+            index="01"
+            title="Routines"
+            sub={state.routines.length ? 'Your saved plans, one tap to start' : 'Add a template or build your own plan'}
+            action={
+              <button className="btn-outline px-3 py-2 text-xs" onClick={() => setCreating({ open: true, routine: null, key: Date.now() })}>
+                <Plus size={14} /> Create
+              </button>
+            }
+          />
+          {state.routines.length === 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {ROUTINE_TEMPLATES.map((t, i) => (
+                <Reveal key={t.id} delay={i}>
+                  <div className="card flex h-full items-center gap-4 border-dashed p-4">
+                    <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-2xl', t.accent === 'lime' ? 'bg-lime/10 text-lime' : 'bg-cyan/10 text-cyan')}>
+                      {t.accent === 'lime' ? <Dumbbell size={22} /> : <Activity size={22} />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{w.title}</div>
-                      <div className="tnum truncate text-xs text-muted">
-                        {timeAgo(w.date)} ago · {fmtDuration(w.durationSec)} · {w.entries.length} exercises
-                      </div>
+                      <div className="font-semibold">{t.name}</div>
+                      <div className="truncate text-xs text-muted">{t.items.map((it) => findExercise(it.exerciseId).name).join(', ')}</div>
                     </div>
                     <button
-                      className="btn-ghost px-3 py-2 text-xs"
+                      className="btn-ghost shrink-0 px-3 py-2 text-xs"
                       onClick={() => {
-                        if (state.active) {
-                          toast('Finish your active workout first', 'red');
-                          return;
-                        }
-                        update((d) => startWorkout(d, w.title, entriesFromLog(w)));
-                        router.push('/workout');
+                        update((d) => {
+                          d.routines.push({ ...structuredClone(t), id: uid('r') });
+                        });
+                        toast(`${t.name} added to your routines`);
                       }}
                     >
-                      <Repeat2 size={14} /> Repeat
+                      <Plus size={14} /> Add
                     </button>
-                  </li>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {state.routines.map((r, i) => {
+                const accent = r.accent === 'lime' ? '#A3E635' : '#38BDF8';
+                const names = r.items.map((it) => findExercise(it.exerciseId, state.customExercises).name);
+                const sets = r.items.reduce((a, it) => a + it.sets, 0);
+                return (
+                  <Reveal key={r.id} delay={i}>
+                    <div className="card group flex h-full flex-col p-5 hover:-translate-y-0.5 hover:border-zinc-600">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="display truncate text-2xl" style={{ color: accent }}>
+                            {r.name}
+                          </h3>
+                          <p className="tnum mt-0.5 text-xs text-muted">
+                            {r.items.length} exercises · {sets} sets{r.source ? ` · ${r.source}` : ''}
+                          </p>
+                        </div>
+                        <div className="relative">
+                          <button className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-zinc-200" onClick={() => setMenu(menu === r.id ? null : r.id)} aria-label="Routine options">
+                            <MoreHorizontal size={18} />
+                          </button>
+                          {menu === r.id && (
+                            <>
+                              <button className="fixed inset-0 z-10 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
+                              <div className="absolute right-0 top-9 z-20 w-40 overflow-hidden rounded-xl border border-line bg-raised shadow-2xl animate-scale-in">
+                                <button
+                                  className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-white/5"
+                                  onClick={() => {
+                                    setMenu(null);
+                                    setCreating({ open: true, routine: r, key: Date.now() });
+                                  }}
+                                >
+                                  <Pencil size={14} /> Edit
+                                </button>
+                                <button
+                                  className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-alert hover:bg-alert/10"
+                                  onClick={() => {
+                                    setMenu(null);
+                                    update((d) => {
+                                      d.routines = d.routines.filter((x) => x.id !== r.id);
+                                    });
+                                    toast(`${r.name} deleted`, 'red');
+                                  }}
+                                >
+                                  <Trash2 size={14} /> Delete
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-3 line-clamp-2 text-sm text-zinc-400">{names.join(' · ')}</p>
+                      <button className="btn mt-4 w-full border" style={{ borderColor: `${accent}55`, color: accent, background: `${accent}10` }} onClick={() => beginRoutine(r)}>
+                        <Play size={15} /> Start
+                      </button>
+                    </div>
+                  </Reveal>
                 );
               })}
-            </ul>
+            </div>
           )}
         </section>
 
+        {/* Repeat */}
+        <section>
+          <SectionHead index="02" title="Repeat a Workout" sub="Sessions from the last 7 days" />
+          <Reveal className="card p-3 md:p-4">
+            {recent.length === 0 ? (
+              <div className="flex flex-col items-center px-4 py-8 text-center">
+                <Repeat2 className="mb-3 text-zinc-700" size={30} />
+                <p className="text-sm text-muted">Workouts you finish this week show up here, ready to repeat with one tap.</p>
+              </div>
+            ) : (
+              <ul className="grid gap-2">
+                {recent.map((w) => {
+                  const k = workoutKind(w, state.customExercises);
+                  return (
+                    <li key={w.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5 transition-colors hover:border-zinc-600">
+                      <span
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                        style={{
+                          background: k === 'gym' ? 'rgba(163,230,53,.12)' : k === 'cardio' ? 'rgba(56,189,248,.12)' : 'linear-gradient(135deg,rgba(163,230,53,.18) 50%,rgba(56,189,248,.18) 50%)',
+                          color: k === 'cardio' ? '#38BDF8' : '#A3E635',
+                        }}
+                      >
+                        {k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold">{w.title}</div>
+                        <div className="tnum truncate text-xs text-muted">
+                          {timeAgo(w.date)} ago · {fmtDuration(w.durationSec)} · {w.entries.length} exercises
+                        </div>
+                      </div>
+                      <button
+                        className="btn-ghost px-3 py-2 text-xs"
+                        onClick={() => {
+                          if (state.active) {
+                            toast('Finish your active workout first', 'red');
+                            return;
+                          }
+                          update((d) => startWorkout(d, w.title, entriesFromLog(w)));
+                          router.push('/workout');
+                        }}
+                      >
+                        <Repeat2 size={14} /> Repeat
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Reveal>
+        </section>
+
         {/* Heatmap */}
-        <section className="card p-4 md:p-5">
-          <CardHead
-            title="3-Month Activity Heatmap"
-            sub={`${state.workouts.filter((w) => daysBetween(new Date(w.date), now) < 84).length} sessions in 12 weeks · ${streak.current} week streak`}
+        <section>
+          <SectionHead
+            index="03"
+            title="3-Month Activity"
+            sub={`${state.workouts.filter((w) => daysBetween(new Date(w.date), now) < 84).length} sessions in 12 weeks`}
             action={
               <Link href="/calendar" className="text-xs font-semibold text-lime">
                 Calendar →
               </Link>
             }
           />
-          <div className="grid gap-5 md:grid-cols-[minmax(0,460px)_minmax(0,1fr)] md:items-start">
-            <Heatmap cells={heat} onSelect={(k) => router.push(`/calendar#${k}`)} />
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { l: 'Gym days', v: heat.filter((c) => c.gym > 0).length, c: '#A3E635' },
-                { l: 'Cardio / sports days', v: heat.filter((c) => c.cardio > 0).length, c: '#38BDF8' },
-                { l: 'Rest days', v: heat.filter((c) => !c.future && c.gym === 0 && c.cardio === 0).length, c: '#a1a1aa' },
-                { l: 'Week streak', v: streak.current, c: '#F59E0B' },
-              ].map((x) => (
-                <div key={x.l} className="rounded-2xl border border-line bg-raised p-3">
-                  <div className="tnum text-2xl font-bold" style={{ color: x.c }}>
-                    {x.v}
+          <Reveal className="card p-4 md:p-5">
+            <div className="grid gap-5 md:grid-cols-[minmax(0,460px)_minmax(0,1fr)] md:items-start">
+              <Heatmap cells={heat} onSelect={(k) => router.push(`/calendar#${k}`)} />
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { l: 'Gym days', v: heat.filter((c) => c.gym > 0).length, c: '#A3E635' },
+                  { l: 'Cardio and sports days', v: heat.filter((c) => c.cardio > 0).length, c: '#38BDF8' },
+                  { l: 'Rest days', v: heat.filter((c) => !c.future && c.gym === 0 && c.cardio === 0).length, c: '#a1a1aa' },
+                  { l: 'Week streak', v: streak.current, c: '#F59E0B' },
+                ].map((x) => (
+                  <div key={x.l} className="rounded-2xl border border-line bg-raised p-3">
+                    <CountUp value={x.v} className="num block text-3xl" />
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: x.c }} /> {x.l}
+                    </div>
                   </div>
-                  <div className="text-xs text-muted">{x.l}</div>
-                </div>
-              ))}
-              <p className="col-span-2 text-xs text-muted">Tap any day to open it in the calendar.</p>
+                ))}
+                <p className="col-span-2 text-xs text-muted">Tap any day to open it in the calendar.</p>
+              </div>
             </div>
-          </div>
+          </Reveal>
         </section>
       </div>
 
       {/* Right rail */}
       <aside className="grid content-start gap-5">
-        <section className="relative overflow-hidden rounded-3xl border border-lime/25 bg-gradient-to-br from-lime/[0.12] to-transparent p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-lime">
-            <Sparkles size={16} /> Smart Routine Builder
-          </div>
-          <p className="mt-2 text-sm text-zinc-300">
-            {freshCount >= 10 ? 'Most of your body is fresh.' : 'Some muscle groups are still recovering.'} Let the coach build a session around your 100% muscles and plan your next deload.
-          </p>
-          <button className="btn-primary mt-4 w-full" onClick={() => setSmart(true)}>
-            Generate Plan
-          </button>
-        </section>
+        <Reveal>
+          <section className="relative overflow-hidden rounded-[24px] border border-lime/25 bg-gradient-to-br from-lime/[0.14] via-lime/[0.03] to-transparent p-5">
+            <div className="absolute -right-10 -top-10 h-32 w-32 animate-spin-slow rounded-full border border-dashed border-lime/30" />
+            <div className="relative flex items-center gap-2 text-sm font-semibold text-lime">
+              <Sparkles size={16} /> Smart Routine Builder
+            </div>
+            <p className="relative mt-2 text-sm text-zinc-300">
+              {state.workouts.length === 0 ? 'Every muscle is fresh right now.' : freshCount >= 10 ? 'Most of your body is fresh.' : 'Some muscle groups are still recovering.'} The coach builds a session around your 100% muscles and plans your next deload.
+            </p>
+            <button className="btn-primary relative mt-4 w-full" onClick={() => setSmart(true)}>
+              Generate Plan
+            </button>
+          </section>
+        </Reveal>
 
-        <section className="card p-5">
-          <CardHead
-            title={
-              <span className="flex items-center gap-2">
-                <Droplets size={16} className="text-cyan" /> Hydration Station
-              </span>
-            }
-            sub={`${(water * 0.25).toFixed(2)} L of 2 L`}
-          />
-          <div className="grid grid-cols-8 gap-1.5">
-            {Array.from({ length: 8 }, (_, i) => (
-              <button
-                key={i}
-                aria-label={`Glass ${i + 1}`}
-                onClick={() => update((d) => (d.water[todayKey] = (d.water[todayKey] ?? 0) === i + 1 ? i : i + 1))}
-                className={cx('relative h-11 overflow-hidden rounded-b-lg rounded-t-sm border-2 transition-colors', i < water ? 'border-cyan' : 'border-zinc-700')}
-              >
-                <span className="absolute inset-x-0 bottom-0 bg-cyan/80 transition-all" style={{ height: i < water ? '78%' : '0%' }} />
-              </button>
-            ))}
-          </div>
-          <button className="btn-cyan mt-3 w-full py-2" onClick={() => update((d) => (d.water[todayKey] = Math.min(12, (d.water[todayKey] ?? 0) + 1)))}>
-            Quick log 250 ml
-          </button>
-        </section>
+        <Reveal delay={1}>
+          <section className="card p-5">
+            <CardHead
+              title={
+                <span className="flex items-center gap-2">
+                  <Droplets size={16} className="text-cyan" /> Hydration Station
+                </span>
+              }
+              sub={`${(water * 0.25).toFixed(2)} L of 2 L`}
+            />
+            <div className="grid grid-cols-8 gap-1.5">
+              {Array.from({ length: 8 }, (_, i) => (
+                <button
+                  key={i}
+                  aria-label={`Glass ${i + 1}`}
+                  onClick={() => update((d) => (d.water[todayKey] = (d.water[todayKey] ?? 0) === i + 1 ? i : i + 1))}
+                  className={cx('relative h-11 overflow-hidden rounded-b-lg rounded-t-sm border-2 transition-colors', i < water ? 'border-cyan' : 'border-zinc-700 hover:border-zinc-500')}
+                >
+                  <span className="absolute inset-x-0 bottom-0 bg-cyan/80 transition-all duration-500" style={{ height: i < water ? '78%' : '0%' }} />
+                </button>
+              ))}
+            </div>
+            <button className="btn-cyan mt-3 w-full py-2" onClick={() => update((d) => (d.water[todayKey] = Math.min(12, (d.water[todayKey] ?? 0) + 1)))}>
+              Quick log 250 ml
+            </button>
+          </section>
+        </Reveal>
 
-        <section className="card p-5">
-          <CardHead
-            title="Online Mutuals"
-            sub={`${online.length} training now`}
-            action={
-              <Link href="/feed#mutuals" className="text-xs font-semibold text-lime">
-                All →
+        <Reveal delay={2}>
+          <section className="card p-5">
+            <CardHead
+              title="Mutuals"
+              sub={mutuals.length ? `${online.length} online now` : 'Train together with friends'}
+              action={
+                <Link href="/feed#mutuals" className="text-xs font-semibold text-lime">
+                  {mutuals.length ? 'All →' : 'Find →'}
+                </Link>
+              }
+            />
+            {mutuals.length === 0 ? (
+              <Link href="/feed#mutuals" className="flex items-center gap-3 rounded-2xl border border-dashed border-line p-3 text-sm text-muted hover:border-lime/50 hover:text-zinc-200">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-raised text-lime">
+                  <UserPlus size={16} />
+                </span>
+                Search a username and follow each other to become mutuals.
               </Link>
-            }
-          />
-          <ul className="grid gap-3">
-            {online.map((f) => (
-              <li key={f.id} className="flex items-center gap-3">
-                <Avatar name={f.name} hue={f.hue} size={36} online />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{f.name}</div>
-                  <div className="truncate text-xs text-muted">{f.activity}</div>
-                </div>
-                <span className="tnum flex items-center gap-1 text-xs text-lime"><Flame size={12} />{f.streak}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+            ) : (
+              <ul className="grid gap-3">
+                {(online.length ? online : mutuals.slice(0, 5)).map((f) => (
+                  <li key={f.id} className="flex items-center gap-3">
+                    <Avatar name={f.name} hue={f.hue} size={36} online={f.online} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{f.name}</div>
+                      <div className="truncate text-xs text-muted">{f.activity}</div>
+                    </div>
+                    <span className="tnum flex items-center gap-1 text-xs text-lime">
+                      <Flame size={12} />
+                      {f.streak}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </Reveal>
 
         {nextEvent && (
-          <Link href="/challenges#clubs" className="card block p-5 transition-colors hover:border-zinc-600">
-            <div className="eyebrow">Upcoming event</div>
-            <div className="mt-1 font-semibold">{nextEvent.title}</div>
-            <div className="mt-0.5 text-sm text-muted">
-              {new Date(nextEvent.when).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} · {new Date(nextEvent.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-            </div>
-            <div className="mt-0.5 text-xs text-muted">{nextEvent.place}</div>
-            <Progress className="mt-3" value={(nextEvent.taken / nextEvent.slots) * 100} color="#38BDF8" />
-            <div className="tnum mt-1 text-xs text-muted">
-              {nextEvent.taken}/{nextEvent.slots} spots · {nextEvent.registered ? 'You’re registered' : 'Tap to register'}
-            </div>
-          </Link>
+          <Reveal delay={3}>
+            <Link href="/challenges#clubs" className="card block p-5 hover:border-zinc-600">
+              <div className="eyebrow">Upcoming event</div>
+              <div className="display mt-1 text-2xl">{nextEvent.title}</div>
+              <div className="mt-0.5 text-sm text-muted">
+                {new Date(nextEvent.when).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} · {new Date(nextEvent.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+              </div>
+              <div className="mt-0.5 text-xs text-muted">{nextEvent.place}</div>
+              <Progress className="mt-3" value={(nextEvent.taken / nextEvent.slots) * 100} color="#38BDF8" />
+              <div className="tnum mt-1 text-xs text-muted">
+                {nextEvent.taken}/{nextEvent.slots} spots · {nextEvent.registered ? 'You are registered' : 'Tap to register'}
+              </div>
+            </Link>
+          </Reveal>
         )}
       </aside>
 

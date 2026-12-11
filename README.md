@@ -1,52 +1,52 @@
-# TRAAX · Workout, Cardio & Sports Tracker
+# TRAAX · Workout, Cardio and Sports Tracker
 
-Responsive web app (Desktop sidebar layout + Mobile iOS-style floating glass pill nav) built from the TRAAX design boards and master prompt.
+Responsive web app with a desktop sidebar layout and a mobile floating glass pill nav, built from the TRAAX design boards and master prompt. Accounts, training data and the social layer live in a Postgres database behind a Netlify Function.
 
-## Run it
+## How it works
 
-Requires **Node.js 18.18+** (Node 20 or 22 recommended).
+- Frontend, Next.js 15 static export in `out/`
+- Backend, one Netlify Function at `netlify/functions/api.mts` that serves every `/api/*` route from `server/routes.ts`
+- Database, Netlify Database (Postgres). The schema lives in `netlify/database/migrations` and is applied automatically on every deploy
+- Auth, email and password only. Passwords are hashed with bcrypt, sessions use an httpOnly cookie and only a SHA-256 hash of the token is stored. Logins are rate limited per email
+- New accounts start completely empty, no demo workouts, friends, posts or polls
+
+## Run it locally
+
+Requires Node.js 20 or 22 and a local Postgres.
 
 ```bash
 npm install
-npm run dev        # open http://localhost:3000
+createdb traax
+psql traax -f netlify/database/migrations/20261211120000_init_traax.sql
+npm run build
+NETLIFY_DB_URL=postgres://user:pass@localhost:5432/traax PORT=8899 npx tsx server/local-dev.ts
 ```
 
-Production build (static export, ready for Netlify / Vercel / any static host):
+Then open http://localhost:8899. With the Netlify CLI linked to the project you can also run `netlify dev`.
+
+Quality checks
 
 ```bash
-npm run build      # outputs the static site into ./out
-npm start          # serves ./out on http://localhost:3000
+npm run typecheck
+npm run lint
 ```
-
-To deploy on Netlify without Git: run `npm run build`, then drag the `out` folder into https://app.netlify.com/drop.
-
-Quality checks:
-
-```bash
-npm run typecheck  # tsc --noEmit (strict)
-npm run lint       # ESLint, zero warnings allowed
-```
-
-## Stack
-- Next.js 15 (App Router, static export) + TypeScript `strict: true` + Tailwind CSS 3
-- `lucide-react` icons, all charts / anatomy / maps / food art are hand-built SVG (no external images)
-- State persisted in `localStorage` under `traax_app_state_v1`, seeded with 3 months of demo data
-- Rest-timer alerts synthesised with the Web Audio API (3× beep / chime / whistle)
 
 ## Modules
-| Route | What's inside |
-|---|---|
-| `/` Today | Start Workout ↗, KPI cards, routines + Create Routine, Repeat a Workout, 3-month heatmap, Smart Routine Builder + Deload planner, hydration, online mutuals, next event |
-| `/workout` | Multi-category session (gym + cardio + sports), stopwatch, sets table, W/D/F tags, superset A1/A2, previous-set overlay, plate calculator, RPE 6–10, exercise swap, GPS run/ride tracker, padel score + court heatmap, golf 18-hole scorecard, basketball/futsal stats, circular rest timer, Workout Together mode, summary + share |
-| `/exercises` | 143 exercises & sports A–Z, sticky letters, quick-jump bar, category + muscle filters, muscle selector, anatomy tutorial modal (Animated / Start / Peak), warm-up & stretch guided timers, custom exercise builder |
-| `/calendar` | Monthly calendar with gym / cardio / both markers, day drill-down + Repeat This Workout, weekly streak tracker |
-| `/analytics` | 7D/1M/3M/1Y, KPIs, live muscle recovery map + countdown, soreness check-in, radar balance, push/pull, PRs, e1RM chart, cardio trend, HR zones, VO₂ max, training load / ACWR alert, deload planner |
-| `/feed` | Social feed (claps, comments, copy routine), post detail, mutuals / following / followers / partners, invite workout, friend profile with heatmap comparison |
-| `/challenges` | Monthly challenge + XP, leaderboard podium, badges, monthly recap, clubs, events (register), squad chat |
-| `/eats` | 30 real Bali spots across 5 areas, verified menus, Log to Macros, "Bingung Makan Apa?" roulette, squad food poll |
-| `/profile` | Body progress + measurements + before/after photos, nutrition rings + food log + hydration, gear tracker, integrations, smartwatch & live-activity previews, settings (rest timer, sounds, reset demo data) |
 
-Notes: macro values on Bali Eats menus are estimates per standard portion; partner sync, integrations and GPS are simulated for the demo since there is no backend.
+| Route | What is inside |
+|---|---|
+| `/` Today | KPI cards, routines with starter templates, repeat a workout, 3 month heatmap, Smart Routine Builder, hydration, online mutuals, next event |
+| `/workout` | Gym, cardio and sports in one session, sets table, supersets, plate calculator, RPE, GPS tracker, padel and golf scoring, rest timer, live Workout Together with a mutual, summary and share |
+| `/exercises` | 143 exercises and sports A to Z, filters, anatomy tutorial, guided warm up and stretch, custom exercises |
+| `/calendar` | Monthly calendar, day drill down, weekly streak tracker |
+| `/analytics` | Recovery map, soreness check in, balance radar, PRs, e1RM, cardio trend, HR zones, VO2 max, training load |
+| `/feed` | Posts from mutuals with claps and comments, copy routine, people search, follow and follow back, workout invites, friend profiles |
+| `/challenges` | Monthly challenge and XP, leaderboard among mutuals, badges, recap, clubs, events, squad chat |
+| `/eats` | 30 Bali spots, menus with macros, meal roulette, squad food poll with real votes |
+| `/profile` | Body progress, photos, nutrition, gear, settings, edit profile, change password, sign out, delete account |
+
+Macro values on Bali Eats menus are estimates per standard portion. Device integrations and GPS remain previews.
 
 ## Deployment
-This repository is linked to the Netlify project `traax-fit`. Every push to `main` builds with `npm run build` and publishes `out/` (see `netlify.toml`).
+
+This repository is linked to the Netlify project `traax-fit`. Every push to `main` builds with `npm run build`, publishes `out/`, deploys the function and applies pending database migrations.

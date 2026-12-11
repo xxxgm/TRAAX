@@ -1,29 +1,41 @@
 'use client';
 
-import { Copy, Globe2, Hand, MapPin, MessageCircle, Search, Send, Trophy, UserPlus, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, errorText } from '@/lib/api';
+import { toFriend } from '@/lib/seed';
 import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
-import type { Friend, Post } from '@/lib/types';
+import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { SceneArt } from '../Art';
 import { Heatmap, type HeatCell } from '../charts';
+import { Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, Segmented, useToast } from '../ui';
 
 export function FeedView() {
   const [tab, setTab] = useState<'feed' | 'mutuals'>('feed');
+  const [query, setQuery] = useState('');
   useEffect(() => {
-    const sync = () => setTab(window.location.hash === '#mutuals' ? 'mutuals' : 'feed');
+    const sync = () => {
+      const h = decodeURIComponent(window.location.hash.slice(1));
+      if (h.startsWith('people=')) {
+        setTab('mutuals');
+        setQuery(h.slice(7));
+      } else setTab(h === 'mutuals' ? 'mutuals' : 'feed');
+    };
     sync();
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
   return (
-    <div className="animate-fade-up">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Social Feed</h1>
-          <p className="text-sm text-muted">Workouts from your mutuals and gym partners</p>
+          <div className="eyebrow">Mutuals and gym partners</div>
+          <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+            <SplitText text="Social Feed" />
+          </h1>
         </div>
         <Segmented
           value={tab}
@@ -37,173 +49,231 @@ export function FeedView() {
           ]}
         />
       </div>
-      {tab === 'feed' ? <FeedList /> : <MutualsPanel />}
+      {tab === 'feed' ? <FeedList onFind={() => setTab('mutuals')} /> : <MutualsPanel initialQuery={query} />}
     </div>
   );
 }
 
-function author(state: ReturnType<typeof useStore>['state'], id: string) {
-  if (id === 'me') return { name: state.user?.name ?? 'You', hue: 90, me: true, handle: state.user?.handle ?? 'me' };
-  const f = state.friends.find((x) => x.id === id);
-  return { name: f?.name ?? 'Athlete', hue: f?.hue ?? 200, me: false, handle: f?.handle ?? '' };
+export function usePerson() {
+  const { state } = useStore();
+  return useCallback(
+    (id: string) => {
+      if (id === 'me') return { name: state.user.name, hue: state.user.hue, me: true };
+      const f = state.friends.find((x) => x.id === id);
+      const p = state.people[id];
+      return { name: f?.name ?? p?.name ?? 'TRAAX athlete', hue: f?.hue ?? p?.hue ?? 200, me: false };
+    },
+    [state.user, state.friends, state.people],
+  );
 }
 
-function FeedList() {
-  const { state, update } = useStore();
+function FeedList({ onFind }: { onFind: () => void }) {
+  const { state, update, refreshSocial } = useStore();
   const toast = useToast();
+  const person = usePerson();
   const [detail, setDetail] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  const [posting, setPosting] = useState(false);
   const [profile, setProfile] = useState<Friend | null>(null);
   const posts = [...state.posts].sort((a, b) => b.at.localeCompare(a.at));
-  const online = state.friends.filter((f) => f.status === 'mutual');
-  const board = [...state.friends.filter((f) => f.status === 'mutual'), { id: 'me', name: state.user?.name ?? 'You', xp: state.xp, hue: 90 } as Friend].sort((a, b) => b.xp - a.xp).slice(0, 6);
+  const mutuals = state.friends.filter((f) => f.status === 'mutual');
+  const board = [...mutuals.map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true }].sort((a, b) => b.xp - a.xp).slice(0, 6);
 
-  const clap = (p: Post) =>
+  useEffect(() => {
+    void refreshSocial();
+  }, [refreshSocial]);
+
+  const clap = async (p: Post) => {
     update((d) => {
       const x = d.posts.find((y) => y.id === p.id);
       if (!x) return;
       x.clapped = !x.clapped;
       x.claps += x.clapped ? 1 : -1;
     });
+    try {
+      const r = await api<{ clapped: boolean; claps: number }>('POST', `/api/posts/${p.id}/clap`);
+      update((d) => {
+        const x = d.posts.find((y) => y.id === p.id);
+        if (x) {
+          x.clapped = r.clapped;
+          x.claps = r.claps;
+        }
+      });
+    } catch (e) {
+      toast(errorText(e), 'red');
+      void refreshSocial();
+    }
+  };
   const copyRoutine = (p: Post) => {
     if (!p.routine) return;
     update((d) => {
-      d.routines.push({ ...p.routine!, id: uid('r'), source: `Copied from ${author(state, p.author).name}` });
+      d.routines.push({ ...structuredClone(p.routine!), id: uid('r'), source: `Copied from ${person(p.author).name}` });
     });
     toast(`${p.routine.name} copied to your routines`);
   };
+  const postStatus = async () => {
+    if (!status.trim() || posting) return;
+    setPosting(true);
+    try {
+      await api('POST', '/api/posts', { title: '', caption: status.trim(), kind: 'gym', durationMin: 0, volume: 0, exercises: [], privacy: 'mutuals', location: '', scene: 'gym' });
+      setStatus('');
+      await refreshSocial();
+      toast('Posted to your mutuals');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setPosting(false);
+    }
+  };
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="mx-auto grid w-full max-w-2xl content-start gap-4">
         <div className="card flex items-center gap-3 p-3">
-          <Avatar name={state.user?.name ?? 'Me'} me size={36} />
-          <input className="input border-transparent bg-transparent px-1" placeholder="How is your training going?" value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && document.getElementById('post-btn')?.click()} />
-          <button
-            id="post-btn"
-            className="btn-primary px-3 py-2"
-            disabled={!status.trim()}
-            onClick={() => {
-              update((d) =>
-                d.posts.unshift({
-                  id: uid('p'),
-                  author: 'me',
-                  at: new Date().toISOString(),
-                  title: 'Status update',
-                  caption: status.trim(),
-                  kind: 'gym',
-                  durationMin: 0,
-                  volume: 0,
-                  exercises: [],
-                  claps: 0,
-                  clapped: false,
-                  comments: [],
-                  privacy: 'mutuals',
-                  location: '',
-                  scene: 'gym',
-                }),
-              );
-              setStatus('');
-              toast('Posted to your mutuals');
-            }}
-            aria-label="Post"
-          >
-            <Send size={16} />
+          <Avatar name={state.user.name} me size={36} />
+          <input className="input border-transparent bg-transparent px-1" placeholder="How is your training going?" value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
+          <button className="btn-primary px-3 py-2" disabled={!status.trim() || posting} onClick={() => void postStatus()} aria-label="Post">
+            {posting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
           </button>
         </div>
-        {posts.map((p) => {
-          const a = author(state, p.author);
+        {posts.length === 0 && (
+          <Reveal className="card flex flex-col items-center px-6 py-14 text-center">
+            <div className="relative mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-lime/10 text-lime">
+              <span className="absolute inset-0 animate-ping2 rounded-2xl border border-lime/30" />
+              <Users size={28} />
+            </div>
+            <div className="display text-3xl">Your feed is quiet</div>
+            <p className="mt-2 max-w-sm text-sm text-muted">Finish a workout and share it, or follow people by username. Posts from mutuals land here.</p>
+            <button className="btn-primary mt-5" onClick={onFind}>
+              <UserPlus size={16} /> Find people
+            </button>
+          </Reveal>
+        )}
+        {posts.map((p, i) => {
+          const a = person(p.author);
           const isStatus = p.exercises.length === 0;
           return (
-            <article key={p.id} className="card overflow-hidden">
-              <header className="flex items-center gap-3 p-4 pb-3">
-                <button onClick={() => !a.me && setProfile(state.friends.find((f) => f.id === p.author) ?? null)} aria-label={`Open ${a.name}`}>
-                  <Avatar name={a.name} hue={a.hue} me={a.me} size={40} />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{a.name}</div>
-                  <div className="flex items-center gap-1.5 truncate text-xs text-muted">
-                    {timeAgo(p.at)}
-                    {p.location && (
-                      <>
-                        · <MapPin size={11} /> {p.location}
-                      </>
-                    )}
-                    · {p.privacy === 'public' ? <Globe2 size={11} /> : <Users size={11} />}
+            <Reveal key={p.id} delay={Math.min(i, 4)}>
+              <article className="card overflow-hidden">
+                <header className="flex items-center gap-3 p-4 pb-3">
+                  <button
+                    onClick={() => {
+                      const f = state.friends.find((x) => x.id === p.author);
+                      if (f) setProfile(f);
+                    }}
+                    aria-label={`Open ${a.name}`}
+                  >
+                    <Avatar name={a.name} hue={a.hue} me={a.me} size={40} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{a.me ? 'You' : a.name}</div>
+                    <div className="flex items-center gap-1.5 truncate text-xs text-muted">
+                      {timeAgo(p.at)}
+                      {p.location && (
+                        <>
+                          · <MapPin size={11} /> {p.location}
+                        </>
+                      )}
+                      · {p.privacy === 'public' ? <Globe2 size={11} /> : <Users size={11} />}
+                    </div>
                   </div>
+                  {p.pr && (
+                    <span className="flex items-center gap-1 rounded-full bg-amber/15 px-2 py-1 text-[11px] font-semibold text-amber">
+                      <Trophy size={12} /> PR
+                    </span>
+                  )}
+                  {a.me && (
+                    <button
+                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-600 hover:bg-alert/10 hover:text-alert"
+                      aria-label="Delete post"
+                      onClick={async () => {
+                        try {
+                          await api('DELETE', `/api/posts/${p.id}`);
+                          update((d) => {
+                            d.posts = d.posts.filter((x) => x.id !== p.id);
+                          });
+                        } catch (e) {
+                          toast(errorText(e), 'red');
+                        }
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </header>
+                <div className="px-4 pb-3">
+                  {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
+                  <p className="text-sm text-zinc-300">{p.caption}</p>
                 </div>
-                {p.pr && (
-                  <span className="flex items-center gap-1 rounded-full bg-amber/15 px-2 py-1 text-[11px] font-semibold text-amber">
-                    <Trophy size={12} /> PR
-                  </span>
-                )}
-              </header>
-              <div className="px-4 pb-3">
-                {!isStatus && <h3 className="font-semibold">{p.title}</h3>}
-                <p className="text-sm text-zinc-300">{p.caption}</p>
-              </div>
-              {!isStatus && (
-                <>
-                  <button className="block w-full" onClick={() => setDetail(p.id)} aria-label="Open post">
-                    <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full md:h-60" />
-                  </button>
-                  <div className="tnum grid grid-cols-3 divide-x divide-line border-b border-line text-center">
-                    <div className="py-3">
-                      <div className="font-bold">{p.durationMin} min</div>
-                      <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
-                    </div>
-                    <div className="py-3">
-                      <div className="font-bold" style={{ color: p.kind === 'gym' ? '#A3E635' : '#38BDF8' }}>
-                        {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
+                {!isStatus && (
+                  <>
+                    <button className="block w-full overflow-hidden" onClick={() => setDetail(p.id)} aria-label="Open post">
+                      <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />
+                    </button>
+                    <div className="grid grid-cols-3 divide-x divide-line border-b border-line text-center">
+                      <div className="py-3">
+                        <div className="num text-2xl">{p.durationMin} min</div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
                       </div>
-                      <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
+                      <div className="py-3">
+                        <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#38BDF8' }}>
+                          {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
+                        </div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
+                      </div>
+                      <div className="py-3">
+                        <div className="num text-2xl">{p.exercises.length}</div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted">Exercises</div>
+                      </div>
                     </div>
-                    <div className="py-3">
-                      <div className="font-bold">{p.exercises.length}</div>
-                      <div className="text-[10px] uppercase tracking-wide text-muted">Exercises</div>
-                    </div>
-                  </div>
-                </>
-              )}
-              <footer className="flex items-center gap-1 p-2">
-                <button onClick={() => clap(p)} className={cx('flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors', p.clapped ? 'text-lime' : 'text-zinc-400 hover:bg-white/5')}>
-                  <Hand size={17} className={p.clapped ? 'fill-lime/30' : ''} /> <span className="tnum">{p.claps}</span>
-                </button>
-                <button onClick={() => setDetail(p.id)} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-zinc-400 hover:bg-white/5">
-                  <MessageCircle size={17} /> <span className="tnum">{p.comments.length}</span>
-                </button>
-                {p.routine && p.author !== 'me' && (
-                  <button onClick={() => copyRoutine(p)} className="btn-outline ml-auto px-3 py-1.5 text-xs">
-                    <Copy size={14} /> Copy Routine
-                  </button>
+                  </>
                 )}
-              </footer>
-            </article>
+                <footer className="flex items-center gap-1 p-2">
+                  <button onClick={() => void clap(p)} className={cx('flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors', p.clapped ? 'text-lime' : 'text-zinc-400 hover:bg-white/5')}>
+                    <Hand size={17} className={cx('transition-transform duration-300', p.clapped && 'scale-110 fill-lime/30')} /> <span className="tnum">{p.claps}</span>
+                  </button>
+                  <button onClick={() => setDetail(p.id)} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-zinc-400 hover:bg-white/5">
+                    <MessageCircle size={17} /> <span className="tnum">{p.comments.length}</span>
+                  </button>
+                  {p.routine && p.author !== 'me' && (
+                    <button onClick={() => copyRoutine(p)} className="btn-outline ml-auto px-3 py-1.5 text-xs">
+                      <Copy size={14} /> Copy Routine
+                    </button>
+                  )}
+                </footer>
+              </article>
+            </Reveal>
           );
         })}
       </div>
 
       <aside className="hidden content-start gap-5 xl:grid">
         <section className="card p-5">
-          <CardHead title="Online Mutuals" sub={`${online.filter((o) => o.online).length} active`} />
-          <div className="flex flex-wrap gap-3">
-            {online.map((f) => (
-              <button key={f.id} onClick={() => setProfile(f)} className="flex w-14 flex-col items-center gap-1 text-center">
-                <Avatar name={f.name} hue={f.hue} size={44} online={f.online} />
-                <span className="w-full truncate text-[11px] text-muted">{f.name.split(' ')[0]}</span>
-              </button>
-            ))}
-          </div>
+          <CardHead title="Mutuals" sub={mutuals.length ? `${mutuals.filter((o) => o.online).length} online` : 'None yet'} />
+          {mutuals.length === 0 ? (
+            <button onClick={onFind} className="w-full rounded-2xl border border-dashed border-line p-4 text-left text-sm text-muted hover:border-lime/50 hover:text-zinc-200">
+              Follow someone and ask them to follow back. Mutuals see each other’s workouts.
+            </button>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {mutuals.map((f) => (
+                <button key={f.id} onClick={() => setProfile(f)} className="flex w-14 flex-col items-center gap-1 text-center">
+                  <Avatar name={f.name} hue={f.hue} size={44} online={f.online} />
+                  <span className="w-full truncate text-[11px] text-muted">{f.name.split(' ')[0]}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
         <section className="card p-5">
           <CardHead title="Weekly Leaderboard" sub="XP among mutuals" />
           <ol className="grid gap-2">
             {board.map((f, i) => (
-              <li key={f.id} className={cx('flex items-center gap-3 rounded-xl px-2 py-1.5', f.id === 'me' && 'bg-lime/10')}>
-                <span className={cx('tnum w-5 text-center text-sm font-bold', i < 3 ? 'text-amber' : 'text-muted')}>{i + 1}</span>
-                <Avatar name={f.name} hue={f.hue} size={30} me={f.id === 'me'} />
-                <span className="min-w-0 flex-1 truncate text-sm">{f.id === 'me' ? 'You' : f.name}</span>
-                <span className="tnum text-sm font-semibold">{fmtNum(f.xp)}</span>
+              <li key={f.id} className={cx('flex items-center gap-3 rounded-xl px-2 py-1.5', f.me && 'bg-lime/10')}>
+                <span className={cx('num w-5 text-center text-lg', i < 3 ? 'text-amber' : 'text-muted')}>{i + 1}</span>
+                <Avatar name={f.name} hue={f.hue} size={30} me={f.me} />
+                <span className="min-w-0 flex-1 truncate text-sm">{f.me ? 'You' : f.name}</span>
+                <span className="num text-lg">{fmtNum(f.xp)}</span>
               </li>
             ))}
           </ol>
@@ -218,26 +288,37 @@ function FeedList() {
 
 function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClose: () => void; onCopy: (p: Post) => void }) {
   const { state, update } = useStore();
+  const toast = useToast();
+  const person = usePerson();
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
   const p = state.posts.find((x) => x.id === postId) ?? null;
-  const a = p ? author(state, p.author) : null;
-  const send = () => {
-    if (!text.trim() || !p) return;
-    update((d) => d.posts.find((x) => x.id === p.id)?.comments.push({ id: uid('c'), author: 'me', text: text.trim(), at: new Date().toISOString() }));
-    setText('');
+  const a = p ? person(p.author) : null;
+  const send = async () => {
+    if (!text.trim() || !p || busy) return;
+    setBusy(true);
+    try {
+      const c = await api<{ id: string; text: string; at: string }>('POST', `/api/posts/${p.id}/comments`, { text: text.trim() });
+      update((d) => d.posts.find((x) => x.id === p.id)?.comments.push({ id: c.id, author: 'me', text: c.text, at: c.at }));
+      setText('');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Modal
       open={!!p}
       onClose={onClose}
-      title={a ? `${a.name}’s Post` : ''}
-      subtitle={p?.title}
+      title={a ? (a.me ? 'Your post' : `${a.name}’s post`) : ''}
+      subtitle={p?.title || undefined}
       size="md"
       footer={
         <div className="flex gap-2">
-          <input className="input" placeholder="Add a comment…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} />
-          <button className="btn-primary px-4" onClick={send} disabled={!text.trim()} aria-label="Send comment">
-            <Send size={16} />
+          <input className="input" placeholder="Add a comment" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void send()} maxLength={500} />
+          <button className="btn-primary px-4" onClick={() => void send()} disabled={!text.trim() || busy} aria-label="Send comment">
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
           </button>
         </div>
       }
@@ -267,9 +348,9 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
           <ul className="grid gap-3">
             {p.comments.length === 0 && <li className="text-sm text-muted">Be the first to comment.</li>}
             {p.comments.map((c) => {
-              const ca = author(state, c.author);
+              const ca = person(c.author);
               return (
-                <li key={c.id} className="flex gap-3">
+                <li key={c.id} className="flex gap-3 animate-fade-up">
                   <Avatar name={ca.name} hue={ca.hue} me={ca.me} size={32} />
                   <div className="min-w-0 flex-1 rounded-2xl bg-raised px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -288,77 +369,148 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
   );
 }
 
-function MutualsPanel() {
-  const { state, update } = useStore();
+function MutualsPanel({ initialQuery }: { initialQuery: string }) {
+  const { state, refreshSocial } = useStore();
   const toast = useToast();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [tab, setTab] = useState<'mutual' | 'following' | 'follower' | 'partners'>('mutual');
   const [profile, setProfile] = useState<Friend | null>(null);
-  const list = state.friends.filter((f) => (tab === 'partners' ? f.status === 'mutual' && f.online : f.status === tab) && (!q || f.name.toLowerCase().includes(q.toLowerCase()) || f.handle.includes(q.toLowerCase())));
-  const invite = (f: Friend) => {
-    update((d) => {
-      d.notifications.unshift({ id: uid('n'), kind: 'invite', text: `You invited ${f.name} to work out together`, at: new Date().toISOString(), read: true, from: f.id });
-      if (d.active) {
-        d.active.together = true;
-        d.active.partnerId = f.id;
+  const [results, setResults] = useState<Friend[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => setQ(initialQuery), [initialQuery]);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) {
+      setResults([]);
+      return;
+    }
+    setSearching(true);
+    const t = window.setTimeout(async () => {
+      try {
+        const r = await api<{ users: Parameters<typeof toFriend>[0][] }>('GET', `/api/users/search?q=${encodeURIComponent(term)}`);
+        setResults(r.users.map(toFriend));
+      } catch {
+        setResults([]);
+      } finally {
+        setSearching(false);
       }
-    });
-    toast(state.active ? `${f.name} joined your live session` : `Workout invite sent to ${f.name}`, 'cyan');
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  const follow = async (f: Friend, on: boolean) => {
+    setBusy(f.id);
+    try {
+      const r = await api<{ mutual?: boolean }>(on ? 'POST' : 'DELETE', `/api/follow/${f.id}`);
+      await refreshSocial();
+      setResults((rs) => rs.map((x) => (x.id === f.id ? { ...x, status: on ? (r.mutual ? 'mutual' : 'following') : x.status === 'mutual' ? 'follower' : 'none' } : x)));
+      toast(on ? (r.mutual ? `You and ${f.name} are now mutuals` : `Following ${f.name}`) : `Unfollowed ${f.name}`);
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(null);
+    }
   };
+  const invite = async (f: Friend) => {
+    setBusy(f.id);
+    try {
+      await api('POST', `/api/invite/${f.id}`);
+      toast(`Workout invite sent to ${f.name}`, 'cyan');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const list = q.trim().length >= 2 ? results : state.friends.filter((f) => (tab === 'partners' ? f.status === 'mutual' && f.online : f.status === tab));
+  const counts = {
+    mutual: state.friends.filter((f) => f.status === 'mutual').length,
+    following: state.friends.filter((f) => f.status === 'following').length,
+    follower: state.friends.filter((f) => f.status === 'follower').length,
+    partners: state.friends.filter((f) => f.status === 'mutual' && f.online).length,
+  };
+
+  const action = (f: Friend) => {
+    const loading = busy === f.id;
+    if (f.status === 'mutual')
+      return (
+        <div className="flex gap-1.5">
+          <button className="btn-primary px-3 py-2 text-xs" disabled={loading} onClick={() => void invite(f)}>
+            Invite Workout
+          </button>
+          <button className="btn-ghost px-2.5 py-2" disabled={loading} onClick={() => void follow(f, false)} aria-label={`Unfollow ${f.name}`} title="Unfollow">
+            <UserMinus size={14} />
+          </button>
+        </div>
+      );
+    if (f.status === 'following')
+      return (
+        <button className="btn-ghost px-3 py-2 text-xs" disabled={loading} onClick={() => void follow(f, false)}>
+          <UserCheck size={14} /> Following
+        </button>
+      );
+    return (
+      <button className="btn-outline px-3 py-2 text-xs" disabled={loading} onClick={() => void follow(f, true)}>
+        {loading ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />} {f.status === 'follower' ? 'Follow back' : 'Follow'}
+      </button>
+    );
+  };
+
   return (
     <div className="mx-auto grid max-w-3xl gap-4">
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-dim" />
-        <input className="input pl-9" placeholder="Search friends by name or @handle" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input pl-9" placeholder="Search people by name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
+        {searching && <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted" />}
       </div>
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-        {(
-          [
-            ['mutual', 'Mutuals'],
-            ['following', 'Following'],
-            ['follower', 'Followers'],
-            ['partners', 'Gym Partners'],
-          ] as const
-        ).map(([id, l]) => (
-          <button key={id} className={cx('chip', tab === id && 'chip-on')} onClick={() => setTab(id)}>
-            {l} <span className="tnum opacity-60">{id === 'partners' ? state.friends.filter((f) => f.status === 'mutual' && f.online).length : state.friends.filter((f) => f.status === id).length}</span>
-          </button>
-        ))}
-      </div>
+      {q.trim().length < 2 && (
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {(
+            [
+              ['mutual', 'Mutuals'],
+              ['following', 'Following'],
+              ['follower', 'Followers'],
+              ['partners', 'Online now'],
+            ] as const
+          ).map(([id, l]) => (
+            <button key={id} className={cx('chip', tab === id && 'chip-on')} onClick={() => setTab(id)}>
+              {l} <span className="tnum opacity-60">{counts[id]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <ul className="grid gap-2">
-        {list.length === 0 && <li className="py-10 text-center text-sm text-muted">No one here yet.</li>}
-        {list.map((f) => (
-          <li key={f.id} className="card flex items-center gap-3 p-3">
-            <button onClick={() => setProfile(f)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <Avatar name={f.name} hue={f.hue} size={44} online={f.online} />
+        {list.length === 0 && (
+          <li className="card flex flex-col items-center px-6 py-12 text-center">
+            <UserPlus className="mb-3 text-zinc-700" size={30} />
+            <p className="max-w-sm text-sm text-muted">
+              {q.trim().length >= 2
+                ? searching
+                  ? 'Searching'
+                  : `No one found for “${q.trim()}”`
+                : tab === 'mutual'
+                  ? 'No mutuals yet. Search a friend’s username above, follow them and ask them to follow you back.'
+                  : 'Nobody here yet.'}
+            </p>
+          </li>
+        )}
+        {list.map((f, i) => (
+          <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className="card flex items-center gap-3 p-3 animate-fade-up">
+            <button onClick={() => (f.status === 'mutual' ? setProfile(f) : undefined)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <Avatar name={f.name} hue={f.hue} size={44} online={f.status === 'mutual' ? f.online : undefined} />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{f.name}</span>
                 <span className="block truncate text-xs text-muted">
-                  @{f.handle} · {f.gym}
+                  @{f.handle}
+                  {f.gym ? ` · ${f.gym}` : ''}
                 </span>
-                <span className="tnum block text-xs text-lime">{f.streak} day streak</span>
+                {f.status === 'mutual' && <span className="tnum block text-xs text-lime">{f.activity}</span>}
               </span>
             </button>
-            {f.status === 'follower' ? (
-              <button
-                className="btn-outline px-3 py-2 text-xs"
-                onClick={() => {
-                  update((d) => {
-                    const x = d.friends.find((y) => y.id === f.id);
-                    if (x) x.status = 'mutual';
-                  });
-                  toast(`You and ${f.name} are now mutuals`);
-                }}
-              >
-                <UserPlus size={14} /> Follow back
-              </button>
-            ) : f.status === 'following' ? (
-              <span className="rounded-full border border-line px-3 py-1.5 text-xs text-muted">Following</span>
-            ) : (
-              <button className="btn-primary px-3 py-2 text-xs" onClick={() => invite(f)}>
-                Invite Workout
-              </button>
-            )}
+            {action(f)}
           </li>
         ))}
       </ul>
@@ -371,8 +523,7 @@ function friendCells(f: Friend, now: Date): HeatCell[] {
   const start = addDays(startOfWeek(now), -11 * 7);
   return f.heat.map((v, i) => {
     const d = addDays(start, i);
-    const cardio = (i * 7 + f.hue) % 3 === 0;
-    return { key: `${f.id}-${i}`, label: d.toDateString(), gym: cardio ? 0 : v, cardio: cardio ? v : 0, future: d.getTime() > now.getTime() };
+    return { key: `${f.id}-${i}`, label: d.toDateString(), gym: v, cardio: 0, future: d.getTime() > now.getTime() };
   });
 }
 
@@ -380,37 +531,52 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
   const { state, update } = useStore();
   const toast = useToast();
   const now = useMemo(() => new Date(), []);
+  const [routines, setRoutines] = useState<Routine[]>([]);
   const mine = useMemo(() => buildHeat(state.workouts, now, 12, state.customExercises), [state.workouts, now, state.customExercises]);
-  const myWeekVol = state.workouts.filter((w) => new Date(w.date).getTime() >= startOfWeek(now).getTime() - 7 * 86400000 && new Date(w.date).getTime() < startOfWeek(now).getTime()).reduce((a, w) => a + w.volume, 0);
-  const shared = friend ? state.posts.filter((p) => p.author === friend.id && p.routine).map((p) => p.routine!) : [];
-  const sessions = friend ? friend.heat.filter((v) => v > 0).length : 0;
+  const myWeekVol = state.workouts.filter((w) => new Date(w.date).getTime() >= now.getTime() - 7 * 86400000).reduce((a, w) => a + w.volume, 0);
+
+  useEffect(() => {
+    setRoutines([]);
+    if (!friend) return;
+    let alive = true;
+    api<{ routines: Routine[] }>('GET', `/api/users/${friend.id}`)
+      .then((r) => alive && setRoutines(r.routines))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [friend]);
+
   return (
-    <Modal open={!!friend} onClose={onClose} title={friend?.name} subtitle={friend ? `@${friend.handle} · Mutual friend` : undefined} size="lg">
+    <Modal open={!!friend} onClose={onClose} title={friend?.name} subtitle={friend ? `@${friend.handle} · ${friend.status === 'mutual' ? 'Mutual' : 'Following'}` : undefined} size="lg">
       {friend && (
         <div className="grid gap-5 p-5 md:grid-cols-2">
           <div className="grid content-start gap-4">
             <div className="flex items-center gap-4">
               <Avatar name={friend.name} hue={friend.hue} size={64} online={friend.online} />
-              <div className="tnum grid flex-1 grid-cols-3 text-center">
-                <div>
-                  <div className="text-xl font-bold">{sessions}</div>
-                  <div className="text-[11px] text-muted">Workouts</div>
-                </div>
-                <div>
-                  <div className="text-xl font-bold">{friend.streak}</div>
-                  <div className="text-[11px] text-muted">Streak</div>
-                </div>
-                <div>
-                  <div className="text-xl font-bold">{fmtNum(friend.xp)}</div>
-                  <div className="text-[11px] text-muted">XP</div>
-                </div>
+              <div className="grid flex-1 grid-cols-3 text-center">
+                {[
+                  [friend.workouts, 'Workouts'],
+                  [friend.streak, 'Week streak'],
+                  [fmtNum(friend.xp), 'XP'],
+                ].map(([v, l]) => (
+                  <div key={l}>
+                    <div className="num text-3xl">{v}</div>
+                    <div className="text-[11px] text-muted">{l}</div>
+                  </div>
+                ))}
               </div>
             </div>
             <div className="rounded-2xl border border-line bg-raised p-3 text-sm text-muted">
-              Trains at <span className="text-zinc-200">{friend.gym}</span> · {friend.online ? <span className="text-lime">{friend.activity}</span> : 'Offline'}
+              {friend.gym ? (
+                <>
+                  Trains at <span className="text-zinc-200">{friend.gym}</span> ·{' '}
+                </>
+              ) : null}
+              <span className={friend.online ? 'text-lime' : ''}>{friend.activity}</span>
             </div>
             <div>
-              <div className="eyebrow mb-2">Weekly volume comparison</div>
+              <div className="eyebrow mb-2">Volume in the last 7 days</div>
               {[
                 { l: friend.name.split(' ')[0], v: friend.weeklyVolume, c: '#38BDF8' },
                 { l: 'You', v: myWeekVol, c: '#A3E635' },
@@ -421,31 +587,33 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
                     <span className="font-semibold">{fmtNum(x.v)} kg</span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-zinc-800">
-                    <div className="h-full rounded-full" style={{ width: `${(x.v / Math.max(friend.weeklyVolume, myWeekVol, 1)) * 100}%`, background: x.c }} />
+                    <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${(x.v / Math.max(friend.weeklyVolume, myWeekVol, 1)) * 100}%`, background: x.c }} />
                   </div>
                 </div>
               ))}
             </div>
-            {shared.length > 0 && (
+            {routines.length > 0 && (
               <div>
                 <div className="eyebrow mb-2">Shared routines</div>
-                {shared.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">
-                    <div>
-                      <div className="text-sm font-semibold">{r.name}</div>
-                      <div className="text-xs text-muted">{r.items.length} exercises</div>
+                <div className="grid gap-2">
+                  {routines.map((r, i) => (
+                    <div key={`${r.id}-${i}`} className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">
+                      <div>
+                        <div className="text-sm font-semibold">{r.name}</div>
+                        <div className="text-xs text-muted">{r.items.length} exercises</div>
+                      </div>
+                      <button
+                        className="btn-outline px-3 py-1.5 text-xs"
+                        onClick={() => {
+                          update((d) => d.routines.push({ ...structuredClone(r), id: uid('r'), source: `Copied from ${friend.name}` }));
+                          toast(`${r.name} copied`);
+                        }}
+                      >
+                        <Copy size={13} /> Copy
+                      </button>
                     </div>
-                    <button
-                      className="btn-outline px-3 py-1.5 text-xs"
-                      onClick={() => {
-                        update((d) => d.routines.push({ ...r, id: uid('r'), source: `Copied from ${friend.name}` }));
-                        toast(`${r.name} copied`);
-                      }}
-                    >
-                      <Copy size={13} /> Copy
-                    </button>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

@@ -62,11 +62,11 @@ export function CalendarView() {
       <section className="card p-4 md:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="display-i text-[48px] leading-[0.9] md:text-[60px]">
               {MONTHS_LONG[month.getMonth()]} <span className="text-muted">{month.getFullYear()}</span>
             </h1>
             <p className="tnum text-sm text-muted">
-              {monthWorkouts.length} sessions · Last workout: {lastAgo === null ? 'none yet' : lastAgo === 0 ? 'today' : `${lastAgo} day${lastAgo > 1 ? 's' : ''} ago`}
+              {monthWorkouts.length} sessions · Last workout {lastAgo === null ? 'none yet' : lastAgo === 0 ? 'today' : `${lastAgo} day${lastAgo > 1 ? 's' : ''} ago`}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -170,7 +170,7 @@ export function CalendarView() {
             </div>
           </div>
           <p className="tnum mt-3 text-xs text-muted">
-            A streak week = 3+ sessions. This week: {ws.thisWeekCount}/3 · Day streak {ds.current} (best {ds.longest})
+            A streak week = 3+ sessions. This week {ws.thisWeekCount}/3 · Day streak {ds.current} (best {ds.longest})
           </p>
           <div className="mt-4 grid grid-cols-7 gap-1.5">
             {weekDays.map((d, i) => {
@@ -280,7 +280,7 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
                             {ex.name}
                             {e.rpe ? <span className="ml-1.5 text-[10px] text-amber">RPE {e.rpe}</span> : null}
                           </td>
-                          <td className="px-3 py-2 text-right text-muted">{e.sets.length || '–'}</td>
+                          <td className="px-3 py-2 text-right text-muted">{e.sets.length || '-'}</td>
                           <td className="px-3 py-2 text-right text-xs text-zinc-300">{detail}</td>
                         </tr>
                       );

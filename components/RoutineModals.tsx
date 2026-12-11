@@ -132,8 +132,8 @@ export function CreateRoutineModal({ open, onClose, initial }: { open: boolean; 
 }
 
 const GOAL_SCHEME: Record<string, { sets: number; reps: number; note: string }> = {
-  'Muscle Gain': { sets: 4, reps: 10, note: '4 × 8–12 @ RPE 8' },
-  Strength: { sets: 5, reps: 5, note: '5 × 5 @ 80–85% 1RM' },
+  'Muscle Gain': { sets: 4, reps: 10, note: '4 × 8 to 12 @ RPE 8' },
+  Strength: { sets: 5, reps: 5, note: '5 × 5 @ 80 to 85% 1RM' },
   Endurance: { sets: 3, reps: 15, note: '3 × 15, short rests' },
   'Fat Loss & Fitness': { sets: 3, reps: 12, note: '3 × 12 circuit style' },
 };
@@ -238,7 +238,7 @@ export function SmartRoutineModal({ open, onClose }: { open: boolean; onClose: (
             <Segmented className="w-full" options={ACCESS} value={access} onChange={setAccess} />
           </div>
           <div>
-            <span className="label">Exercises: {count}</span>
+            <span className="label">Exercises {count}</span>
             <input type="range" min={3} max={8} value={count} onChange={(e) => setCount(+e.target.value)} className="w-full" aria-label="Number of exercises" />
           </div>
           <div className="rounded-2xl border border-line bg-raised p-3">

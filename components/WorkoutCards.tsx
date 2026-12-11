@@ -161,7 +161,7 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
                 }
                 title="Tap to copy previous"
               >
-                {p ? `${p.weight > 0 ? `${p.weight}kg × ` : ''}${p.reps}` : '—'}
+                {p ? `${p.weight > 0 ? `${p.weight}kg × ` : ''}${p.reps}` : '-'}
               </button>
               <NumberStepper ariaLabel={`Set ${i + 1} weight`} value={s.weight} step={2.5} max={600} onChange={(v) => upd((e) => (e.sets[i].weight = v))} />
               <NumberStepper ariaLabel={`Set ${i + 1} reps`} value={s.reps} step={1} max={200} onChange={(v) => upd((e) => (e.sets[i].reps = Math.round(v)))} />
@@ -397,7 +397,7 @@ export function RacketBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
               <div className="tnum text-3xl font-bold">{label(1)}</div>
             </button>
           </div>
-          <div className="tnum mt-2 text-center text-xs text-muted">{finished.length > 1 ? `Sets: ${finished.map((s) => s.join('-')).join(', ')}` : 'Tap a side to score the point'}</div>
+          <div className="tnum mt-2 text-center text-xs text-muted">{finished.length > 1 ? `Sets ${finished.map((s) => s.join('-')).join(', ')}` : 'Tap a side to score the point'}</div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Counter label="Rallies" value={r.rallies} onAdd={() => upd((e) => (e.racket!.rallies += 1))} />
@@ -506,12 +506,12 @@ export function GolfBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
                     }}
                     aria-label={`Hole ${h + 1} strokes`}
                   >
-                    {s || '–'}
+                    {s || '-'}
                   </button>
                 </td>
               );
             })}
-            <td className="font-bold">{g.strokes.slice(from, from + 9).reduce((a, b) => a + b, 0) || '–'}</td>
+            <td className="font-bold">{g.strokes.slice(from, from + 9).reduce((a, b) => a + b, 0) || '-'}</td>
           </tr>
         </tbody>
       </table>
@@ -530,7 +530,7 @@ export function GolfBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
         </div>
         <div className="rounded-xl border border-line bg-raised px-3 py-2">
           <div className="text-[10px] uppercase tracking-wide text-muted">To par</div>
-          <div className={cx('tnum text-lg font-bold', toPar < 0 ? 'text-lime' : toPar > 0 ? 'text-amber' : '')}>{played ? (toPar > 0 ? `+${toPar}` : toPar === 0 ? 'E' : toPar) : '–'}</div>
+          <div className={cx('tnum text-lg font-bold', toPar < 0 ? 'text-lime' : toPar > 0 ? 'text-amber' : '')}>{played ? (toPar > 0 ? `+${toPar}` : toPar === 0 ? 'E' : toPar) : '-'}</div>
         </div>
       </div>
       <div className="grid gap-2 rounded-2xl border border-line bg-raised p-3">

@@ -164,19 +164,43 @@ export interface Routine {
 
 export type FriendStatus = 'mutual' | 'following' | 'follower';
 
+export interface LiveStatus {
+  title: string;
+  activity: string;
+  progress: number;
+  restEndsAt: number | null;
+  partnerId: string | null;
+}
+
 export interface Friend {
   id: string;
   name: string;
   handle: string;
   hue: number;
-  status: FriendStatus;
+  status: FriendStatus | 'none';
   gym: string;
   streak: number;
   xp: number;
   weeklyVolume: number;
+  workouts: number;
   online: boolean;
   activity: string;
   heat: number[];
+  live: LiveStatus | null;
+  lastSeenAt: string | null;
+}
+
+export interface PublicStats {
+  streak: number;
+  weeklyVolume: number;
+  workouts: number;
+  heat: number[];
+  lastWorkoutAt: string | null;
+}
+
+export interface Person {
+  name: string;
+  hue: number;
 }
 
 export interface Comment {
@@ -278,6 +302,7 @@ export interface Club {
   members: number;
   place: string;
   joined: boolean;
+  mine?: boolean;
 }
 
 export interface ClubEvent {
@@ -308,6 +333,7 @@ export interface PollOption {
 
 export interface FoodPoll {
   id: string;
+  owner: string;
   question: string;
   createdAt: string;
   options: PollOption[];
@@ -327,40 +353,50 @@ export interface RestState {
 }
 
 export interface UserProfile {
+  id: string;
+  email: string;
   handle: string;
   name: string;
-  mode: 'member' | 'guest';
+  hue: number;
   goal: string;
   level: string;
-  heightCm: number;
-  age: number;
+  gym: string;
+  createdAt: string;
 }
 
-export interface AppState {
-  version: 1;
-  user: UserProfile | null;
+/** Personal data, saved to the server as one document per user. */
+export interface PersonalData {
   workouts: WorkoutLog[];
   active: ActiveWorkout | null;
   rest: RestState;
   routines: Routine[];
-  friends: Friend[];
-  posts: Post[];
-  notifications: AppNotification[];
   foodLogs: FoodLog[];
   targets: MacroTargets;
   water: Record<string, number>;
   body: BodyEntry[];
-  photos: { before?: string; after?: string };
   gear: Gear[];
   settings: Settings;
   customExercises: Exercise[];
-  clubs: Club[];
-  events: ClubEvent[];
-  chats: ChatMessage[];
-  polls: FoodPoll[];
   soreness: SorenessEntry[];
   xp: number;
   challengeJoined: boolean;
+}
+
+/** Shared data, loaded from the social API for the signed-in user. */
+export interface SocialData {
+  friends: Friend[];
+  people: Record<string, Person>;
+  posts: Post[];
+  notifications: AppNotification[];
+  clubs: Club[];
+  events: ClubEvent[];
+  polls: FoodPoll[];
+}
+
+export interface AppState extends PersonalData, SocialData {
+  version: 1;
+  user: UserProfile;
+  photos: { before?: string; after?: string };
   lastSummaryId: string | null;
 }
 

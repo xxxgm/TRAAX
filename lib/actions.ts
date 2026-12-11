@@ -4,7 +4,7 @@ import { bestE1RM, entryMinutes, epley, lastSetsFor, uid, workoutCalories, worko
 
 export const GOLF_PAR = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 5, 3, 4, 4, 5, 3, 4, 4];
 
-export function bodyWeight(s: AppState): number {
+export function bodyWeight(s: Pick<AppState, 'body'>): number {
   return s.body.length ? s.body[s.body.length - 1].weight : 75;
 }
 
@@ -154,8 +154,5 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
       if (r) r.usage = Math.round((r.usage + (e.durationMin ?? 60) / 60) * 10) / 10;
     }
   }
-  prs.forEach((p) =>
-    d.notifications.unshift({ id: uid('n'), kind: 'pr', text: `New Personal Record: ${p}`, at: new Date().toISOString(), read: false }),
-  );
   return log;
 }

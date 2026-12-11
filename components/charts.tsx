@@ -224,7 +224,7 @@ export function LineChart({
           {series.map((s, i) =>
             s.values[hover] !== undefined && isFinite(s.values[hover]) ? (
               <div key={i} className="tnum font-semibold" style={{ color: s.color }}>
-                {s.label ? `${s.label}: ` : ''}
+                {s.label ? `${s.label} ` : ''}
                 {yFormat(s.values[hover])}
               </div>
             ) : null,

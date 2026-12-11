@@ -86,11 +86,11 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-alert" /> Primary: {ex.primary.map((m) => MUSCLE_LABEL[m]).join(', ') || '-'}
+                  <span className="h-2.5 w-2.5 rounded-sm bg-alert" /> Primary {ex.primary.map((m) => MUSCLE_LABEL[m]).join(', ') || '-'}
                 </span>
                 {ex.secondary.length > 0 && (
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber" /> Secondary: {ex.secondary.map((m) => MUSCLE_LABEL[m]).join(', ')}
+                    <span className="h-2.5 w-2.5 rounded-sm bg-amber" /> Secondary {ex.secondary.map((m) => MUSCLE_LABEL[m]).join(', ')}
                   </span>
                 )}
               </div>
