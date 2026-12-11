@@ -47,3 +47,6 @@ npm run lint       # ESLint, zero warnings allowed
 | `/profile` | Body progress + measurements + before/after photos, nutrition rings + food log + hydration, gear tracker, integrations, smartwatch & live-activity previews, settings (rest timer, sounds, reset demo data) |
 
 Notes: macro values on Bali Eats menus are estimates per standard portion; partner sync, integrations and GPS are simulated for the demo since there is no backend.
+
+## Deployment
+This repository is linked to the Netlify project `traax-fit`. Every push to `main` builds with `npm run build` and publishes `out/` (see `netlify.toml`).
