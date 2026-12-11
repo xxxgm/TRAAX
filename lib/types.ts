@@ -1,0 +1,387 @@
+export type Category = 'gym' | 'cardio' | 'sports';
+
+export type Muscle =
+  | 'chest'
+  | 'frontDelts'
+  | 'sideDelts'
+  | 'rearDelts'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'traps'
+  | 'lats'
+  | 'upperBack'
+  | 'lowerBack'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'adductors'
+  | 'calves';
+
+export type MuscleGroup = 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Glutes' | 'Core' | 'Full Body';
+
+export type PoseKind =
+  | 'bench'
+  | 'squat'
+  | 'hinge'
+  | 'pulldown'
+  | 'pullup'
+  | 'overhead'
+  | 'curl'
+  | 'extension'
+  | 'raise'
+  | 'fly'
+  | 'plank'
+  | 'crunch'
+  | 'row'
+  | 'lunge'
+  | 'pushup'
+  | 'bridge'
+  | 'run'
+  | 'cycle'
+  | 'swim'
+  | 'swing'
+  | 'racket'
+  | 'punch'
+  | 'jump'
+  | 'kick'
+  | 'stretch'
+  | 'calf'
+  | 'carry';
+
+/** How an exercise is logged inside an active session */
+export type TrackMode = 'strength' | 'bodyweight' | 'gps' | 'machine' | 'racket' | 'golf' | 'court' | 'duration';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  category: Category;
+  group: MuscleGroup;
+  primary: Muscle[];
+  secondary: Muscle[];
+  equipment: string;
+  pose: PoseKind;
+  track: TrackMode;
+  met: number;
+  custom?: boolean;
+  sport?: string;
+}
+
+export type SetTag = 'N' | 'W' | 'D' | 'F';
+
+export interface SetRow {
+  id: string;
+  weight: number;
+  reps: number;
+  done: boolean;
+  tag: SetTag;
+}
+
+export interface CardioData {
+  distanceKm: number;
+  durationSec: number;
+  avgHr: number;
+  elevationM: number;
+  tracking: boolean;
+  startedAt: number | null;
+}
+
+export interface RacketData {
+  sets: [number, number][];
+  points: [number, number];
+  rallies: number;
+  smashes: number;
+  heat: [number, number][];
+}
+
+export interface GolfData {
+  par: number[];
+  strokes: number[];
+  fairways: number;
+  greens: number;
+}
+
+export interface CourtData {
+  points: number;
+  sprints: number;
+  assists: number;
+  durationSec: number;
+}
+
+export interface WorkoutEntry {
+  id: string;
+  exerciseId: string;
+  sets: SetRow[];
+  supersetId?: string;
+  rpe?: number;
+  cardio?: CardioData;
+  racket?: RacketData;
+  golf?: GolfData;
+  court?: CourtData;
+  durationMin?: number;
+  note?: string;
+}
+
+export interface WorkoutLog {
+  id: string;
+  title: string;
+  date: string;
+  durationSec: number;
+  entries: WorkoutEntry[];
+  calories: number;
+  volume: number;
+  prs: string[];
+  notes?: string;
+  avgHr?: number;
+}
+
+export interface ActiveWorkout {
+  id: string;
+  title: string;
+  startedAt: number;
+  entries: WorkoutEntry[];
+  together: boolean;
+  partnerId: string | null;
+  routineId?: string;
+}
+
+export interface RoutineItem {
+  exerciseId: string;
+  sets: number;
+  reps: number;
+  weight?: number;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  accent: 'lime' | 'cyan';
+  items: RoutineItem[];
+  source?: string;
+}
+
+export type FriendStatus = 'mutual' | 'following' | 'follower';
+
+export interface Friend {
+  id: string;
+  name: string;
+  handle: string;
+  hue: number;
+  status: FriendStatus;
+  gym: string;
+  streak: number;
+  xp: number;
+  weeklyVolume: number;
+  online: boolean;
+  activity: string;
+  heat: number[];
+}
+
+export interface Comment {
+  id: string;
+  author: string;
+  text: string;
+  at: string;
+}
+
+export interface PostExercise {
+  name: string;
+  detail: string;
+}
+
+export interface Post {
+  id: string;
+  author: string;
+  at: string;
+  title: string;
+  caption: string;
+  kind: Category;
+  durationMin: number;
+  volume: number;
+  distanceKm?: number;
+  exercises: PostExercise[];
+  claps: number;
+  clapped: boolean;
+  comments: Comment[];
+  privacy: 'mutuals' | 'public';
+  location: string;
+  scene: 'gym' | 'padel' | 'run' | 'court' | 'cycle';
+  routine?: Routine;
+  pr?: string;
+}
+
+export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  text: string;
+  at: string;
+  read: boolean;
+  from?: string;
+}
+
+export interface FoodLog {
+  id: string;
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  at: string;
+  meal: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
+  source?: string;
+}
+
+export interface MacroTargets {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface BodyEntry {
+  date: string;
+  weight: number;
+  chest: number;
+  waist: number;
+  arm: number;
+}
+
+export interface Gear {
+  id: string;
+  name: string;
+  kind: 'shoes' | 'racket' | 'bike' | 'other';
+  usage: number;
+  limit: number;
+  unit: 'km' | 'h';
+}
+
+export type SoundType = 'beep' | 'chime' | 'whistle';
+
+export interface Settings {
+  restDefault: number;
+  autoStart: boolean;
+  sound: boolean;
+  soundType: SoundType;
+  volume: number;
+  integrations: { appleHealth: boolean; garmin: boolean; strava: boolean };
+  notifications: boolean;
+}
+
+export interface Club {
+  id: string;
+  name: string;
+  kind: 'run' | 'padel' | 'gym';
+  members: number;
+  place: string;
+  joined: boolean;
+}
+
+export interface ClubEvent {
+  id: string;
+  clubId: string;
+  title: string;
+  when: string;
+  place: string;
+  slots: number;
+  taken: number;
+  registered: boolean;
+  details: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  clubId: string;
+  author: string;
+  text: string;
+  at: string;
+}
+
+export interface PollOption {
+  id: string;
+  restaurantId: string;
+  voters: string[];
+}
+
+export interface FoodPoll {
+  id: string;
+  question: string;
+  createdAt: string;
+  options: PollOption[];
+  closed: boolean;
+}
+
+export interface SorenessEntry {
+  date: string;
+  levels: Partial<Record<Muscle, number>>;
+}
+
+export interface RestState {
+  endsAt: number | null;
+  duration: number;
+  pausedLeft: number | null;
+  alertAt: number | null;
+}
+
+export interface UserProfile {
+  handle: string;
+  name: string;
+  mode: 'member' | 'guest';
+  goal: string;
+  level: string;
+  heightCm: number;
+  age: number;
+}
+
+export interface AppState {
+  version: 1;
+  user: UserProfile | null;
+  workouts: WorkoutLog[];
+  active: ActiveWorkout | null;
+  rest: RestState;
+  routines: Routine[];
+  friends: Friend[];
+  posts: Post[];
+  notifications: AppNotification[];
+  foodLogs: FoodLog[];
+  targets: MacroTargets;
+  water: Record<string, number>;
+  body: BodyEntry[];
+  photos: { before?: string; after?: string };
+  gear: Gear[];
+  settings: Settings;
+  customExercises: Exercise[];
+  clubs: Club[];
+  events: ClubEvent[];
+  chats: ChatMessage[];
+  polls: FoodPoll[];
+  soreness: SorenessEntry[];
+  xp: number;
+  challengeJoined: boolean;
+  lastSummaryId: string | null;
+}
+
+export type Area = 'Denpasar' | 'Badung' | 'Jimbaran' | 'Gianyar' | 'Klungkung';
+export type FoodTag = 'High Protein' | 'Clean Eating' | 'Balinese' | 'Cafe';
+
+export interface MenuItem {
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  area: Area;
+  locality: string;
+  address: string;
+  tags: FoodTag[];
+  style: 'salad' | 'bowl' | 'cafe' | 'seafood' | 'balinese' | 'western' | 'asian' | 'bakery';
+  menu: MenuItem[];
+}
