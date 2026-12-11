@@ -12,7 +12,10 @@ export const metadata: Metadata = {
   title: 'TRAAX · Workout, Cardio & Sports Tracker',
   description: 'Track gym sets, cardio routes and sports matches, recovery, PRs, mutuals and Bali post-workout eats.',
   applicationName: 'TRAAX',
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'TRAAX', statusBarStyle: 'black' },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
