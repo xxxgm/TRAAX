@@ -238,7 +238,7 @@ function ActiveSession() {
   return (
     <div className="animate-fade-up">
       {/* Session header */}
-      <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-line bg-obsidian/85 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
+      <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-line bg-obsidian/70 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-lime">

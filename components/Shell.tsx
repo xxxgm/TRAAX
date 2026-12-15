@@ -36,6 +36,7 @@ import { LiveBroadcaster } from './LiveSync';
 import { Logo, Monogram } from './Logo';
 import { GpsEngine } from './LiveTracking';
 import { LangSync } from './LangSwitch';
+import { LiquidGlassTabBar, type LiquidTab } from './ui/liquid-glass-tab-bar';
 import { RestAlertModal, RestWatcher, useRest } from './RestTimer';
 import { SummaryModal } from './Share';
 import { Avatar, avatarUrl, Modal, useToast } from './ui';
@@ -101,8 +102,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav className="relative grid gap-1">
           {activeIndex >= 0 && (
             <span
-              className="absolute left-0 right-0 top-0 h-11 rounded-full border border-white/10 bg-white/[0.06] transition-transform duration-500"
-              style={{ transform: `translateY(${activeIndex * 48}px)`, transitionTimingFunction: 'cubic-bezier(.16,1,.3,1)' }}
+              className="liquid-lens left-0 right-0 top-0 h-11 transition-transform duration-500"
+              style={{ transform: `translateY(${activeIndex * 48}px)`, transitionTimingFunction: 'cubic-bezier(.34,1.4,.64,1)' }}
               aria-hidden
             />
           )}
@@ -249,45 +250,31 @@ function SidebarWorkoutCard() {
 
 function BottomNav({ path, onMore }: { path: string; onMore: () => void }) {
   const { state } = useStore();
-  const items = [
-    { href: '/', label: 'Today', icon: Home },
-    { href: '/feed', label: 'Feed', icon: Users },
-    { href: '/analytics', label: 'Stats', icon: BarChart3 },
-  ];
   const moreActive = !['/', '/feed', '/analytics', '/workout'].includes(path);
-  return (
-    <nav className="pb-safe fixed inset-x-0 bottom-[var(--nb)] z-40 flex justify-center px-4 pb-3 lg:hidden" aria-label="Primary">
-      <div className="glass flex w-full max-w-md items-center justify-between rounded-full border border-white/10 px-2 py-1.5 shadow-[0_10px_40px_rgba(0,0,0,.6)]">
-        {items.slice(0, 2).map((n) => (
-          <NavBtn key={n.href} href={n.href} label={n.label} icon={n.icon} on={isActive(path, n.href)} />
-        ))}
-        <Link
-          href="/workout"
-          aria-label={state.active ? 'Resume workout' : 'Start workout'}
-          className={cx('relative grid h-12 w-12 place-items-center rounded-full bg-lime text-obsidian shadow-[0_0_24px_rgba(163,230,53,.45)] transition-transform active:scale-90', path === '/workout' && 'ring-2 ring-lime/40 ring-offset-2 ring-offset-transparent')}
-        >
+  const tabs: LiquidTab[] = [
+    { key: 'today', href: '/', label: 'Today', icon: <Home size={21} /> },
+    { key: 'feed', href: '/feed', label: 'Feed', icon: <Users size={21} /> },
+    {
+      key: 'workout',
+      href: '/workout',
+      label: 'Workout',
+      ariaLabel: state.active ? 'Resume workout' : 'Start workout',
+      accent: true,
+      icon: (
+        <>
           {state.active && <span className="absolute inset-0 animate-ping2 rounded-full bg-lime" />}
           <span className="relative">{state.active ? <Dumbbell size={22} /> : <Plus size={24} strokeWidth={2.6} />}</span>
-        </Link>
-        {items.slice(2).map((n) => (
-          <NavBtn key={n.href} href={n.href} label={n.label} icon={n.icon} on={isActive(path, n.href)} />
-        ))}
-        <button onClick={onMore} className={cx('flex h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium', moreActive ? 'text-lime' : 'text-zinc-400')}>
-          <LayoutGrid size={20} />
-          More
-        </button>
-      </div>
-    </nav>
-  );
-}
-
-function NavBtn({ href, label, icon: Icon, on }: { href: string; label: string; icon: typeof Home; on: boolean }) {
+        </>
+      ),
+    },
+    { key: 'stats', href: '/analytics', label: 'Stats', icon: <BarChart3 size={21} /> },
+    { key: 'more', label: 'More', icon: <LayoutGrid size={21} />, onSelect: onMore },
+  ];
+  const active = moreActive ? 4 : path === '/workout' ? 2 : isActive(path, '/analytics') ? 3 : isActive(path, '/feed') ? 1 : isActive(path, '/') ? 0 : -1;
   return (
-    <Link href={href} className={cx('relative flex h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors', on ? 'text-lime' : 'text-zinc-400')}>
-      <Icon size={20} className={cx('transition-transform duration-300', on && '-translate-y-0.5')} />
-      {label}
-      <span className={cx('absolute bottom-1 h-1 w-1 rounded-full bg-lime transition-all duration-300', on ? 'opacity-100' : 'scale-0 opacity-0')} />
-    </Link>
+    <nav className="pb-safe fixed inset-x-0 bottom-[var(--nb)] z-40 flex justify-center px-4 pb-3 lg:hidden" aria-label="Primary">
+      <LiquidGlassTabBar tabs={tabs} activeIndex={active} className="max-w-md" />
+    </nav>
   );
 }
 

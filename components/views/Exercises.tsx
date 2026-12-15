@@ -113,7 +113,7 @@ export function ExercisesView() {
         </div>
       </div>
 
-      <div className="sticky top-14 z-20 -mx-4 border-b border-line bg-obsidian/90 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
+      <div className="sticky top-14 z-20 -mx-4 border-b border-line bg-obsidian/70 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-dim" />
           <input className="input pl-9" placeholder="Search by name, muscle or equipment" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -172,7 +172,7 @@ export function ExercisesView() {
           {filtered.length === 0 && <p className="py-16 text-center text-muted">No exercises match your filters.</p>}
           {[...byLetter.entries()].map(([L, list]) => (
             <div key={L} ref={(el) => void (refs.current[L] = el)}>
-              <div className="sticky top-[166px] z-10 -mx-1 bg-obsidian/95 px-1 py-2 text-sm font-black text-lime backdrop-blur lg:top-[176px]">{L}</div>
+              <div className="sticky top-[166px] z-10 -mx-1 bg-obsidian/75 px-1 py-2 text-sm font-black text-lime backdrop-blur lg:top-[176px]">{L}</div>
               {view === 'grid' ? (
                 <div className="grid grid-cols-2 gap-3 pb-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                   {list.map((e) => (

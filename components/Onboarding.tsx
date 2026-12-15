@@ -14,7 +14,7 @@ type Boot = ReturnType<typeof useBoot>;
 
 export function Splash() {
   return (
-    <div className="fixed inset-0 grid place-items-center bg-obsidian">
+    <div className="fixed inset-0 grid place-items-center bg-obsidian/40">
       <div className="flex flex-col items-center gap-5 animate-scale-in">
         <AppIcon size={96} />
         <Wordmark height={22} />

@@ -26,9 +26,11 @@
   }
 }
 
+html {
+  background: var(--bg);
+}
 html,
 body {
-  background: var(--bg);
   color: #eef1e8;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -42,17 +44,9 @@ body {
 }
 
 /* Forest Exhale ambience, deep teal light with a celadon glow and film grain */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(70vw 60vh at 100% -10%, rgba(46, 111, 98, 0.32), transparent 62%),
-    radial-gradient(45vw 40vh at 78% 8%, rgba(182, 210, 152, 0.1), transparent 60%),
-    radial-gradient(60vw 60vh at -15% 105%, rgba(15, 63, 63, 0.55), transparent 62%),
-    var(--bg);
+/* The page itself is see through, the green mesh shader (AppBackdrop) lives behind it. */
+body {
+  background: transparent;
 }
 body::after {
   content: '';
@@ -103,8 +97,10 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
   .card {
-    @apply relative rounded-[24px] border bg-surface;
-    border-color: rgba(220, 226, 200, 0.07);
+    @apply relative rounded-[24px] border;
+    /* translucent, so the green mesh behind the app shows through softly */
+    background-color: rgba(12, 19, 17, 0.72);
+    border-color: rgba(220, 226, 200, 0.08);
     background-image:
       radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(182, 210, 152, 0.06), transparent 40%),
       linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 60%);
@@ -308,6 +304,112 @@ input[type='number']::-webkit-outer-spin-button {
 }
 input[type='number'] {
   -moz-appearance: textfield;
+}
+
+/* ---------------- liquid glass tab bar ---------------- */
+.lgt-bar {
+  background: rgba(8, 12, 11, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 22px 50px -10px rgba(0, 0, 0, 0.7),
+    0 6px 16px -8px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+.lgt-lens,
+.liquid-lens {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, 0.12)),
+    rgba(182, 210, 152, 0.05);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.9) brightness(1.22) contrast(1.05);
+  backdrop-filter: blur(1.5px) saturate(1.9) brightness(1.22) contrast(1.05);
+  box-shadow:
+    inset 0 0 0 1.2px rgba(236, 240, 242, 0.42),
+    inset 0 2px 1px -1px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 1px -1px rgba(255, 255, 255, 0.6),
+    inset 0 0 18px 3px rgba(182, 210, 152, 0.18),
+    0 12px 26px -14px rgba(0, 0, 0, 0.75);
+}
+.lgt-lens {
+  left: 0;
+  top: 50%;
+  height: 70px;
+  z-index: 1;
+  transform-origin: center;
+  will-change: transform, width;
+  transition: opacity 0.2s ease;
+}
+/* colour fringe on the curved sides, like light splitting at the edge of glass */
+.lgt-fringe {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 3px 0 2px -1px rgba(94, 214, 180, 0.85),
+    inset -3px 0 2px -1px rgba(163, 230, 53, 0.85);
+  -webkit-mask: linear-gradient(90deg, #000 0 14px, transparent 26px calc(100% - 26px), #000 calc(100% - 14px));
+  mask: linear-gradient(90deg, #000 0 14px, transparent 26px calc(100% - 26px), #000 calc(100% - 14px));
+}
+.lgt-item {
+  -webkit-tap-highlight-color: transparent;
+  color: #6f7a76;
+  transition: color 0.24s ease;
+}
+.lgt-ic {
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.24s ease;
+}
+.lgt-lbl {
+  position: absolute;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 0.24s ease,
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lgt-item.on {
+  color: #fff;
+}
+.lgt-item.on .lgt-ic {
+  transform: translateY(-7px);
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 10px rgba(163, 230, 53, 0.55));
+}
+.lgt-item.on .lgt-lbl {
+  opacity: 1;
+  transform: none;
+}
+.lgt-item:focus-visible .lgt-ic,
+.lgt-item:focus-visible .lgt-accent {
+  outline: 2px solid rgba(94, 214, 180, 0.9);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.lgt-accent {
+  background: #a3e635;
+  color: #070b0a;
+  box-shadow: 0 0 22px rgba(163, 230, 53, 0.45);
+  transition: transform 0.3s var(--ease-spring);
+}
+.lgt-item:active .lgt-accent {
+  transform: scale(0.9);
+}
+.lgt-accent-on {
+  box-shadow:
+    0 0 0 3px rgba(163, 230, 53, 0.25),
+    0 0 26px rgba(163, 230, 53, 0.55);
 }
 
 /* ---------------- profile halo and badges ---------------- */

@@ -47,7 +47,7 @@ export function Modal({
       <button aria-label="Close" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cx(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] border border-white/[0.07] bg-[#0f1615] shadow-2xl animate-sheet-up md:rounded-[28px] md:animate-scale-in',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] border border-white/[0.08] bg-[#0f1615]/[0.88] shadow-2xl backdrop-blur-2xl animate-sheet-up md:rounded-[28px] md:animate-scale-in',
           w,
         )}
       >
