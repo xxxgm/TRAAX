@@ -2,6 +2,7 @@
 
 import { Camera, Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { toFriend } from '@/lib/seed';
@@ -16,7 +17,7 @@ import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
 import { NameWithCheck } from '../Badges';
-import { Avatar, avatarUrl, CardHead, Modal, Segmented, useToast } from '../ui';
+import { Avatar, avatarUrl, CardHead, Modal, Segmented, useConfirm, useToast } from '../ui';
 
 export function FeedView() {
   const [tab, setTab] = useState<'feed' | 'mutuals'>('feed');
@@ -37,8 +38,7 @@ export function FeedView() {
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="eyebrow">Mutuals and gym partners</div>
-          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+          <h1 className="display-i text-[40px] md:text-[50px]">
             <SplitText text="Social Feed" />
           </h1>
         </div>
@@ -82,6 +82,42 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [camera, setCamera] = useState(false);
   const [shot, setShot] = useState<DualShot | null>(null);
   const [profile, setProfile] = useState<Friend | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const router = useRouter();
+  const openProfile = async (id: string) => {
+    if (id === 'me' || id === state.user.id) {
+      router.push('/profile');
+      return;
+    }
+    const f = state.friends.find((x) => x.id === id);
+    if (f) {
+      setProfile(f);
+      return;
+    }
+    try {
+      const r = await api<{ user: Parameters<typeof toFriend>[0] }>('GET', `/api/users/${id}`);
+      setProfile(toFriend(r.user));
+    } catch (e) {
+      toast(errorText(e), 'red');
+    }
+  };
+  const removePost = async (p: Post) => {
+    const yes = await confirm({ title: 'Delete this post?', body: 'It disappears from your feed and your mutuals’ feeds. This cannot be undone.', confirmLabel: 'Delete', cancelLabel: 'Cancel', danger: true });
+    if (!yes) return;
+    setLeaving(p.id);
+    try {
+      await Promise.all([api('DELETE', `/api/posts/${p.id}`), new Promise((r) => setTimeout(r, 320))]);
+      update((d) => {
+        d.posts = d.posts.filter((x) => x.id !== p.id);
+      });
+      toast('Post deleted');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setLeaving(null);
+    }
+  };
   const posts = [...state.posts].sort((a, b) => b.at.localeCompare(a.at));
   const mutuals = state.friends.filter((f) => f.status === 'mutual');
   const board = [...mutuals.map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false, src: avatarUrl(f.id, f.av), dev: f.dev })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true, src: avatarUrl(state.user.id, state.user.avatarV), dev: state.user.dev }].sort((a, b) => b.xp - a.xp).slice(0, 6);
@@ -192,19 +228,15 @@ function FeedList({ onFind }: { onFind: () => void }) {
           const isStatus = p.exercises.length === 0;
           return (
             <Reveal key={p.id} delay={Math.min(i, 4)}>
-              <article className="card overflow-hidden">
+              <article className={cx('card overflow-hidden', leaving === p.id && 'pointer-events-none animate-post-out')}>
                 <header className="flex items-center gap-3 p-4 pb-3">
-                  <button
-                    onClick={() => {
-                      const f = state.friends.find((x) => x.id === p.author);
-                      if (f) setProfile(f);
-                    }}
-                    aria-label={`Open ${a.name}`}
-                  >
+                  <button onClick={() => void openProfile(p.author)} aria-label={`Open ${a.me ? 'your profile' : a.name}`} className="rounded-full transition-transform active:scale-90">
                     <Avatar name={a.name} hue={a.hue} me={a.me} size={40} src={a.src} />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <NameWithCheck name={a.me ? 'You' : a.name} dev={a.dev} className="max-w-full font-semibold" />
+                    <button onClick={() => void openProfile(p.author)} className="block max-w-full text-left">
+                      <NameWithCheck name={a.me ? 'You' : a.name} dev={a.dev} className="max-w-full font-semibold" />
+                    </button>
                     <div className="flex items-center gap-1.5 truncate text-xs text-muted">
                       {timeAgo(p.at)}
                       {p.location && (
@@ -224,16 +256,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     <button
                       className="grid h-8 w-8 place-items-center rounded-lg text-zinc-600 hover:bg-alert/10 hover:text-alert"
                       aria-label="Delete post"
-                      onClick={async () => {
-                        try {
-                          await api('DELETE', `/api/posts/${p.id}`);
-                          update((d) => {
-                            d.posts = d.posts.filter((x) => x.id !== p.id);
-                          });
-                        } catch (e) {
-                          toast(errorText(e), 'red');
-                        }
-                      }}
+                      onClick={() => void removePost(p)}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -245,7 +268,12 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 </div>
                 {p.media?.includes('a') && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
-                    <DualPhoto srcA={`/api/posts/${p.id}/media/a`} srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null} saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`} />
+                    <DualPhoto
+                      srcA={`/api/posts/${p.id}/media/a`}
+                      srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null}
+                      saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`}
+                      run={p.distanceKm ? { distanceKm: p.distanceKm, durationSec: p.durationSec ?? p.durationMin * 60, route: p.route } : null}
+                    />
                   </button>
                 )}
                 {!p.media?.includes('a') && p.route && p.route.length > 1 && (
@@ -255,7 +283,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 )}
                 {!isStatus && (
                   <button className="block w-full border-y border-white/[0.05] text-left" onClick={() => setDetail(p.id)} aria-label="Open workout recap">
-                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(!p.media?.includes('a') && p.route && p.route.length > 1)} />
+                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(p.route && p.route.length > 1) && !(p.media?.includes('a') && p.distanceKm)} />
                   </button>
                 )}
                 {(p.media?.includes('a') || (p.route && p.route.length > 1)) && (
@@ -319,6 +347,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
 
       <PostDetail postId={detail} onClose={() => setDetail(null)} onCopy={copyRoutine} />
       <FriendProfile friend={profile} onClose={() => setProfile(null)} />
+      {confirmDialog}
     </div>
   );
 }
@@ -415,6 +444,8 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
   const [results, setResults] = useState<Friend[]>([]);
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [gone, setGone] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => setQ(initialQuery), [initialQuery]);
   useEffect(() => {
@@ -438,6 +469,20 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
   }, [q]);
 
   const follow = async (f: Friend, on: boolean) => {
+    if (!on) {
+      const yes = await confirm({
+        title: `Unfollow ${f.name}?`,
+        body: f.status === 'mutual' ? 'You will stop being mutuals, so their workouts leave your feed and chats and duels pause.' : 'Their workouts will no longer show up in your feed.',
+        confirmLabel: 'Unfollow',
+        cancelLabel: 'Cancel',
+        danger: true,
+      });
+      if (!yes) return;
+      if (q.trim().length < 2) {
+        setGone(f.id);
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
     setBusy(f.id);
     try {
       const r = await api<{ mutual?: boolean }>(on ? 'POST' : 'DELETE', `/api/follow/${f.id}`);
@@ -448,6 +493,7 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
       toast(errorText(e), 'red');
     } finally {
       setBusy(null);
+      setGone(null);
     }
   };
   const invite = async (f: Friend) => {
@@ -538,8 +584,8 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
           </li>
         )}
         {list.map((f, i) => (
-          <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className="card flex items-center gap-3 p-3 animate-fade-up">
-            <button onClick={() => (f.status === 'mutual' ? setProfile(f) : undefined)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className={cx('card flex items-center gap-3 p-3', gone === f.id ? 'pointer-events-none animate-post-out' : 'animate-fade-up')}>
+            <button onClick={() => setProfile(f)} className="flex min-w-0 flex-1 items-center gap-3 text-left transition-transform active:scale-[.98]" aria-label={`Open ${f.name}`}>
               <Avatar name={f.name} hue={f.hue} size={44} online={f.status === 'mutual' ? f.online : undefined} src={avatarUrl(f.id, f.av)} />
               <span className="min-w-0">
                 <NameWithCheck name={f.name} dev={f.dev} className="flex font-semibold" />
@@ -555,6 +601,7 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
         ))}
       </ul>
       <FriendProfile friend={profile} onClose={() => setProfile(null)} />
+      {confirmDialog}
     </div>
   );
 }

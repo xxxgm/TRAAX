@@ -100,8 +100,7 @@ export function ChallengesView() {
   return (
     <div className="grid gap-7">
       <div>
-        <div className="eyebrow">Monthly challenges, leaderboard and squads</div>
-        <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+        <h1 className="display-i text-[40px] md:text-[50px]">
           <SplitText text="Challenges" />
         </h1>
       </div>

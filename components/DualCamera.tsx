@@ -12,6 +12,80 @@ export interface DualShot {
   b: string | null;
 }
 
+/** A run or ride drawn on top of the dual photo, like a race photo with your stats. */
+export interface RunStats {
+  distanceKm: number;
+  durationSec: number;
+  route?: [number, number][];
+}
+
+export function runPace(r: RunStats): string {
+  if (!r.distanceKm) return '-';
+  const sec = Math.round(r.durationSec / r.distanceKm);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} /km`;
+}
+
+export function runTime(r: RunStats): string {
+  const t = Math.round(r.durationSec);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`;
+}
+
+/** Fits a GPS route into a w by h box, keeping its real shape. */
+export function routePoints(route: [number, number][], w: number, h: number): [number, number][] {
+  if (route.length < 2) return [];
+  const lat0 = (route.reduce((a, p) => a + p[0], 0) / route.length) * (Math.PI / 180);
+  const pts = route.map(([la, lo]) => [lo * Math.cos(lat0), -la] as [number, number]);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const sw = Math.max(...xs) - minX || 1e-9;
+  const sh = Math.max(...ys) - minY || 1e-9;
+  const k = Math.min(w / sw, h / sh);
+  const ox = (w - sw * k) / 2;
+  const oy = (h - sh * k) / 2;
+  return pts.map(([x, y]) => [ox + (x - minX) * k, oy + (y - minY) * k]);
+}
+
+const RUN_GREEN = '#A3E635';
+
+/** The stats and route laid over the photo in the feed. Sizes follow the photo width. */
+export function RunOverlay({ run }: { run: RunStats }) {
+  const pts = run.route ? routePoints(run.route, 100, 40) : [];
+  const shadow = { textShadow: '0 2px 14px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5)' };
+  return (
+    <div className="pointer-events-none absolute inset-0 text-white [container-type:inline-size]" aria-label={`${run.distanceKm.toFixed(2)} km, pace ${runPace(run)}, time ${runTime(run)}`} translate="no">
+      <div className="absolute inset-x-0 top-[35%] flex flex-col items-center leading-none" style={shadow}>
+        <div className="font-bold tracking-tight" style={{ fontSize: '9.5cqw' }}>
+          {run.distanceKm.toFixed(2)} km
+        </div>
+        <div className="font-semibold opacity-95" style={{ fontSize: '3.3cqw', marginTop: '3.4cqw' }}>
+          Pace
+        </div>
+        <div className="font-bold tracking-tight" style={{ fontSize: '7.6cqw', marginTop: '1cqw' }}>
+          {runPace(run)}
+        </div>
+        <div className="font-semibold opacity-95" style={{ fontSize: '3.3cqw', marginTop: '3.4cqw' }}>
+          Time
+        </div>
+        <div className="font-bold tracking-tight" style={{ fontSize: '7.6cqw', marginTop: '1cqw' }}>
+          {runTime(run)}
+        </div>
+      </div>
+      {pts.length > 1 && (
+        <svg viewBox="-4 -4 108 48" className="absolute left-1/2 top-[68%] w-[44%] -translate-x-1/2 overflow-visible" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.45))' }}>
+          <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={RUN_GREEN} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={pts[0][0]} cy={pts[0][1]} r={2.4} fill="#fff" />
+          <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r={2.4} fill={RUN_GREEN} stroke="#fff" strokeWidth={1} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
 const MAIN_W = 1080;
 const MAIN_H = 1440;
 const INSET_W = 540;
@@ -307,7 +381,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Flattens a dual photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark. */
-export async function composeDual(srcA: string, srcB?: string | null): Promise<Blob> {
+export async function composeDual(srcA: string, srcB?: string | null, run?: RunStats | null): Promise<Blob> {
   const [main, inset, mark] = await Promise.all([
     loadImage(srcA),
     srcB ? loadImage(srcB) : Promise.resolve(null),
@@ -345,6 +419,7 @@ export async function composeDual(srcA: string, srcB?: string | null): Promise<B
   g.addColorStop(1, 'rgba(0,0,0,.38)');
   ctx.fillStyle = g;
   ctx.fillRect(0, H - 300, W, 300);
+  if (run) drawRun(ctx, run, W, H);
   // solid TRAAX wordmark, a little above the bottom edge
   const mw = 340;
   const mh = mw * (182 / 953);
@@ -357,6 +432,66 @@ export async function composeDual(srcA: string, srcB?: string | null): Promise<B
   ctx.drawImage(mark, mx, my, mw, mh);
   ctx.restore();
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));
+}
+
+function drawRun(ctx: CanvasRenderingContext2D, run: RunStats, W: number, H: number) {
+  const family = (typeof document !== 'undefined' && getComputedStyle(document.body).fontFamily) || 'system-ui, sans-serif';
+  // soft shade behind the numbers so they read on bright photos
+  const shade = ctx.createRadialGradient(W / 2, H * 0.52, 0, W / 2, H * 0.52, W * 0.62);
+  shade.addColorStop(0, 'rgba(0,0,0,.28)');
+  shade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.shadowColor = 'rgba(0,0,0,.5)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 3;
+  let y = Math.round(H * 0.335);
+  const line = (text: string, size: number, weight: number, gap: number) => {
+    ctx.font = `${weight} ${Math.round(size)}px ${family}`;
+    ctx.fillText(text, W / 2, y);
+    y += size + gap;
+  };
+  line(`${run.distanceKm.toFixed(2)} km`, W * 0.095, 700, W * 0.036);
+  line('Pace', W * 0.033, 600, W * 0.01);
+  line(runPace(run), W * 0.076, 700, W * 0.036);
+  line('Time', W * 0.033, 600, W * 0.01);
+  line(runTime(run), W * 0.076, 700, W * 0.04);
+  ctx.restore();
+  const bw = W * 0.44;
+  const bh = Math.min(H * 0.14, H - 300 - y);
+  const pts = run.route ? routePoints(run.route, bw, Math.max(60, bh)) : [];
+  if (pts.length > 1) {
+    const x0 = (W - bw) / 2;
+    const y0 = y;
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = RUN_GREEN;
+    ctx.lineWidth = W * 0.012;
+    ctx.beginPath();
+    pts.forEach(([x, py], i) => (i ? ctx.lineTo(x, py) : ctx.moveTo(x, py)));
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    const dot = (p: [number, number], fill: string) => {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], W * 0.011, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = W * 0.004;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    };
+    dot(pts[0], '#fff');
+    dot(pts[pts.length - 1], RUN_GREEN);
+    ctx.restore();
+  }
 }
 
 /** Opens the share sheet on phones (Save Image puts it in the gallery), downloads elsewhere. */
@@ -392,14 +527,14 @@ export function PhotoMark() {
   );
 }
 
-function SaveButton({ srcA, srcB, name }: { srcA: string; srcB?: string | null; name: string }) {
+function SaveButton({ srcA, srcB, name, run }: { srcA: string; srcB?: string | null; name: string; run?: RunStats | null }) {
   const toast = useToast();
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const pending = useRef<{ key: string; p: Promise<Blob> } | null>(null);
-  const key = `${srcA}|${srcB ?? ''}`;
+  const key = `${srcA}|${srcB ?? ''}|${run ? `${run.distanceKm}:${run.durationSec}` : ''}`;
   const prepare = () => {
     if (!pending.current || pending.current.key !== key) {
-      const p = composeDual(srcA, srcB);
+      const p = composeDual(srcA, srcB, run);
       p.catch(() => undefined);
       pending.current = { key, p };
     }
@@ -440,7 +575,7 @@ function SaveButton({ srcA, srcB, name }: { srcA: string; srcB?: string | null; 
   );
 }
 
-export function DualPhoto({ srcA, srcB, className, saveName }: { srcA: string; srcB?: string | null; className?: string; saveName?: string }) {
+export function DualPhoto({ srcA, srcB, className, saveName, run }: { srcA: string; srcB?: string | null; className?: string; saveName?: string; run?: RunStats | null }) {
   const [swap, setSwap] = useState(false);
   const main = swap && srcB ? srcB : srcA;
   const inset = swap ? srcA : srcB;
@@ -448,6 +583,10 @@ export function DualPhoto({ srcA, srcB, className, saveName }: { srcA: string; s
     <div className={cx('relative aspect-[4/5] w-full overflow-hidden bg-[#0b1311]', className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={main} alt="Workout photo" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      {run && (
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_45%_at_50%_52%,rgba(0,0,0,.28),transparent)]" aria-hidden />
+      )}
+      {run && <RunOverlay run={run} />}
       <PhotoMark />
       {inset && (
         <button
@@ -463,7 +602,7 @@ export function DualPhoto({ srcA, srcB, className, saveName }: { srcA: string; s
           <img src={inset} alt="Selfie" loading="lazy" className="h-full w-full object-cover" />
         </button>
       )}
-      {saveName && <SaveButton srcA={main} srcB={inset} name={saveName} />}
+      {saveName && <SaveButton srcA={main} srcB={inset} name={saveName} run={run} />}
     </div>
   );
 }

@@ -26,8 +26,11 @@ const config: Config = {
       },
       borderRadius: { xl2: '1.25rem' },
       keyframes: {
+        'fade-in': { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
         'fade-up': { '0%': { opacity: '0', transform: 'translateY(8px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
         'scale-in': { '0%': { opacity: '0', transform: 'scale(.96)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
+        'confirm-in': { '0%': { opacity: '0', transform: 'translateY(14px) scale(.94)' }, '60%': { opacity: '1', transform: 'translateY(-2px) scale(1.01)' }, '100%': { opacity: '1', transform: 'translateY(0) scale(1)' } },
+        'post-out': { '0%': { opacity: '1', transform: 'scale(1)' }, '100%': { opacity: '0', transform: 'scale(.94) translateY(-10px)', filter: 'blur(4px)' } },
         'sheet-up': { '0%': { transform: 'translateY(24px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
         pulse2: { '0%,100%': { opacity: '1' }, '50%': { opacity: '.45' } },
         'page-in': { '0%': { opacity: '0', transform: 'translateY(14px)', filter: 'blur(6px)' }, '100%': { opacity: '1', transform: 'none', filter: 'blur(0)' } },
@@ -39,8 +42,11 @@ const config: Config = {
         shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
       },
       animation: {
+        'fade-in': 'fade-in .2s ease-out both',
         'fade-up': 'fade-up .32s cubic-bezier(.2,.8,.2,1) backwards',
         'scale-in': 'scale-in .22s cubic-bezier(.2,.8,.2,1) both',
+        'confirm-in': 'confirm-in .32s cubic-bezier(.2,.8,.2,1) both',
+        'post-out': 'post-out .32s cubic-bezier(.4,0,.2,1) forwards',
         'sheet-up': 'sheet-up .28s cubic-bezier(.2,.8,.2,1) both',
         pulse2: 'pulse2 1.6s ease-in-out infinite',
         'page-in': 'page-in .55s cubic-bezier(.16,1,.3,1) backwards',

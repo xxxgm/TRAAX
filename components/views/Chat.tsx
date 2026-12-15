@@ -158,7 +158,6 @@ export function ChatView() {
   return (
     <div className="grid gap-5">
       <Reveal>
-        <div className="eyebrow">Mutuals only</div>
         <div className="flex items-end justify-between gap-3">
           <h1 className="display-i text-[40px] md:text-[52px]">
             <SplitText text="Chats" />

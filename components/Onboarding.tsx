@@ -1,30 +1,16 @@
 'use client';
 
 import { ArrowRight, Bike, Check, Dumbbell, Eye, EyeOff, HeartPulse, Loader2, Trophy } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { errorText } from '@/lib/api';
 import type { useBoot } from '@/lib/store';
 import { cx } from '@/lib/utils';
-import { AppIcon, Wordmark } from './Logo';
+import { Wordmark } from './Logo';
 import EdgeBlurMarqueeHero from './ui/edge-blur-marquee-hero';
 import { SplitText } from './motion';
 import { LangSwitch } from './LangSwitch';
 
 type Boot = ReturnType<typeof useBoot>;
-
-export function Splash() {
-  return (
-    <div className="fixed inset-0 grid place-items-center bg-obsidian/40">
-      <div className="flex flex-col items-center gap-5 animate-scale-in">
-        <AppIcon size={96} />
-        <Wordmark height={22} />
-        <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-1/2 animate-shimmer rounded-full bg-[linear-gradient(90deg,transparent,#A3E635,transparent)] bg-[length:200%_100%]" />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const GOALS = [
   { id: 'Muscle Gain', icon: Dumbbell, text: 'Hypertrophy and progressive overload' },
@@ -52,17 +38,12 @@ const HERO_ROWS = [
 ];
 
 export function Onboarding({ boot }: { boot: Boot }) {
-  const [showSplash, setShowSplash] = useState(true);
   const [mode, setMode] = useState<'intro' | 'goal' | 'register' | 'login'>('intro');
   const [goal, setGoal] = useState('Muscle Gain');
   const [level, setLevel] = useState('Intermediate');
 
-  useEffect(() => {
-    const t = window.setTimeout(() => setShowSplash(false), 700);
-    return () => window.clearTimeout(t);
-  }, []);
-
-  if (!boot.ready || showSplash) return <Splash />;
+  // no loading screen, the page stays empty for the moment it takes to check the session
+  if (!boot.ready) return null;
 
   const step = mode === 'intro' ? 0 : mode === 'goal' ? 1 : 2;
   const intro = mode === 'intro';

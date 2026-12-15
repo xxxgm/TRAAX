@@ -49,6 +49,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Invalid (.+)\.$/, (_, a) => `${id(a)} tidak valid.`],
   [/^Open (.+)$/, (_, a) => `Buka ${id(a)}`],
   [/^Chat with (.+)$/, (_, a) => `Obrolan dengan ${a}`],
+  [/^Unfollow (.+)\?$/, (_, a) => `Berhenti ikuti ${a}?`],
   [/^Message (.+)$/, (_, a) => `Kirim pesan ke ${a}`],
   [/^Challenge (.+), scores come from logged workouts$/, (_, a) => `Tantang ${a}, skor diambil dari latihan yang dicatat`],
   [/^Waiting for (.+) to accept$/, (_, a) => `Menunggu ${a} menerima`],

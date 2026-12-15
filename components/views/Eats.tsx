@@ -88,8 +88,7 @@ export function EatsView() {
   return (
     <div>
       <div className="mb-6">
-        <div className="eyebrow">30 post-workout spots across Bali</div>
-        <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+        <h1 className="display-i text-[40px] md:text-[50px]">
           <SplitText text="Bali Eats" />
         </h1>
       </div>
@@ -118,7 +117,7 @@ export function EatsView() {
           {/* mobile action bar */}
           <div className="mt-3 grid grid-cols-2 gap-2 xl:hidden">
             <button className="btn-primary" onClick={() => setSpin(true)}>
-              <Shuffle size={16} /> Bingung Makan Apa?
+              <Shuffle size={16} /> What Should I Eat?
             </button>
             <button className="btn-cyan" onClick={() => setPollOpen(true)}>
               <Vote size={16} /> Squad Poll
@@ -159,7 +158,7 @@ export function EatsView() {
 
         <aside className="hidden content-start gap-5 xl:grid">
           <section className="card p-5 text-center">
-            <h2 className="text-lg font-bold leading-tight">Bingung Makan Apa? Randomizer</h2>
+            <h2 className="text-lg font-bold leading-tight">What Should I Eat? Randomizer</h2>
             <p className="mt-1 text-sm text-muted">Let TRAAX pick the place and the dish for you.</p>
             <button onClick={() => setSpin(true)} className="mx-auto mt-5 grid h-28 w-28 place-items-center rounded-full bg-lime text-obsidian shadow-[0_0_50px_rgba(163,230,53,.45)] transition-transform hover:scale-105 active:scale-95" aria-label="Open meal roulette">
               <Shuffle size={40} />
@@ -327,7 +326,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Bingung Makan Apa?" subtitle="Meal Decider Roulette" size="sm">
+    <Modal open={open} onClose={onClose} title="What Should I Eat?" subtitle="Meal Decider Roulette" size="sm">
       <div className="p-5">
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {(['All', ...AREAS] as const).map((a) => (

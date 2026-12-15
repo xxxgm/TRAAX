@@ -92,8 +92,7 @@ export function ExercisesView() {
     <div className="animate-fade-up">
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <div className="eyebrow tnum">{all.length} gym moves, cardio sessions and sports, each with an anatomy tutorial</div>
-          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+          <h1 className="display-i text-[40px] md:text-[50px]">
             <SplitText text="Exercises A to Z" />
           </h1>
         </div>

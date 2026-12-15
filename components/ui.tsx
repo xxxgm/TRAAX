@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/utils';
@@ -69,6 +69,78 @@ export function Modal({
     </div>,
     document.body,
   );
+}
+
+// ---------------- Confirm ----------------
+export interface ConfirmOptions {
+  title: string;
+  body?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+
+/**
+ * Asks before a destructive action. Returns [confirm, dialog]: render the dialog once and
+ * `await confirm({...})`, which resolves true for yes and false for no.
+ */
+export function useConfirm() {
+  const [req, setReq] = useState<{ opts: ConfirmOptions; resolve: (v: boolean) => void } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const confirm = useCallback((opts: ConfirmOptions) => new Promise<boolean>((resolve) => setReq({ opts, resolve })), []);
+  const done = useCallback(
+    (v: boolean) => {
+      if (!req || leaving) return;
+      setLeaving(true);
+      // let the dialog play its exit before the action runs
+      window.setTimeout(() => {
+        req.resolve(v);
+        setReq(null);
+        setLeaving(false);
+      }, 160);
+    },
+    [req, leaving],
+  );
+  useEffect(() => {
+    if (!req) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') done(false);
+      if (e.key === 'Enter') done(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [req, done]);
+
+  const dialog =
+    req && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="fixed inset-0 z-[95] flex items-end justify-center p-3 sm:items-center" role="alertdialog" aria-modal="true" aria-label={req.opts.title}>
+            <button aria-label="Dismiss" tabIndex={-1} className={cx('absolute inset-0 bg-black/65 backdrop-blur-sm transition-opacity duration-150', leaving ? 'opacity-0' : 'animate-fade-in')} onClick={() => done(false)} />
+            <div
+              className={cx(
+                'relative w-full max-w-sm rounded-[28px] border border-white/[0.08] bg-[#0f1615]/95 p-5 text-center shadow-2xl backdrop-blur-2xl transition-all duration-150',
+                leaving ? 'translate-y-2 scale-95 opacity-0' : 'animate-confirm-in',
+              )}
+            >
+              <span className={cx('mx-auto grid h-12 w-12 place-items-center rounded-full', req.opts.danger ? 'bg-alert/15 text-alert' : 'bg-lime/15 text-lime')}>
+                <AlertTriangle size={22} />
+              </span>
+              <h2 className="display mt-3 text-[21px] leading-tight">{req.opts.title}</h2>
+              {req.opts.body && <div className="mt-1.5 text-sm text-muted">{req.opts.body}</div>}
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <button className="btn-ghost h-12" onClick={() => done(false)} autoFocus>
+                  {req.opts.cancelLabel ?? 'No'}
+                </button>
+                <button className={cx('h-12 rounded-full font-semibold transition-transform active:scale-95', req.opts.danger ? 'bg-alert text-white' : 'btn-primary')} onClick={() => done(true)}>
+                  {req.opts.confirmLabel ?? 'Yes'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+  return [confirm, dialog] as const;
 }
 
 // ---------------- Toggle ----------------

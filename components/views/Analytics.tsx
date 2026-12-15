@@ -108,8 +108,7 @@ export function AnalyticsView() {
     <div className="grid gap-5 animate-fade-up">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="eyebrow">Gym, cardio and sports performance</div>
-          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+          <h1 className="display-i text-[40px] md:text-[50px]">
             <SplitText text="Analytics" />
           </h1>
         </div>

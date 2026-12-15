@@ -51,8 +51,7 @@ function StartScreen() {
       <section className="relative overflow-hidden rounded-3xl border border-line bg-surface p-6 md:p-8">
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-lime/10 blur-3xl" />
         <div className="relative">
-          <div className="eyebrow">Gym, cardio and sports in one session</div>
-          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
+          <h1 className="display-i text-[40px] md:text-[50px]">
             <SplitText text="Start Workout" />
           </h1>
           <p className="mt-1 max-w-lg text-muted">Begin an empty session and add anything from the A to Z catalog, or launch one of your routines.</p>

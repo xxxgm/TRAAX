@@ -109,11 +109,11 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
             <span className="shrink-0 text-[11px] text-muted">Preview</span>
           </div>
           {shot ? (
-            <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" />
+            <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" run={dist > 0 ? { distanceKm: dist, durationSec: log.durationSec, route: route.length > 1 ? route : undefined } : null} />
           ) : (
             route.length > 1 && <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
           )}
-          <WorkoutRecap data={recap} maxRows={shot ? 3 : 5} stats={!!shot || route.length < 2} className="border-t border-white/[0.05]" />
+          <WorkoutRecap data={recap} maxRows={shot ? 3 : 5} stats={route.length < 2 && !(shot && dist > 0)} className="border-t border-white/[0.05]" />
         </div>
         <p className="-mt-2 text-xs text-muted">Your workout recap is always shared. A dual photo is the only picture you can add.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2">
