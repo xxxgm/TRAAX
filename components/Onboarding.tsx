@@ -6,6 +6,7 @@ import { errorText } from '@/lib/api';
 import type { useBoot } from '@/lib/store';
 import { cx } from '@/lib/utils';
 import { AppIcon, Wordmark } from './Logo';
+import EdgeBlurMarqueeHero from './ui/edge-blur-marquee-hero';
 import { SplitText } from './motion';
 
 type Boot = ReturnType<typeof useBoot>;
@@ -41,27 +42,13 @@ function slugHandle(name: string) {
     .slice(0, 16);
 }
 
-function ArtPanel() {
-  return (
-    <div className="tile relative hidden rounded-none border-0 border-r lg:flex lg:flex-col" style={{ background: 'radial-gradient(120% 90% at 85% 0%, #b6d298 0%, #4f8a6a 22%, #134a47 48%, #0a2222 75%, #070b0a 100%)' }}>
-      <div className="relative p-10">
-        <Wordmark height={20} />
-      </div>
-      <div className="relative mt-auto px-10">
-        <div className="display-i text-[clamp(64px,7vw,112px)] leading-[0.95] text-white">
-          <SplitText text="Train." />
-          <br />
-          <span className="text-celadon">
-            <SplitText text="Track." delay={2} />
-          </span>
-          <br />
-          <SplitText text="Repeat." delay={4} />
-        </div>
-        <p className="mb-12 mt-6 max-w-md text-[15px] text-white/70">Gym sets, live GPS runs, padel matches and golf rounds in one log. Your recovery map, PRs and mutuals update as you train.</p>
-      </div>
-    </div>
-  );
-}
+/** Feature cards that drift across the welcome screen. Self hosted so WebGL can read them. */
+const card = (id: string, alt: string) => ({ src: `/hero/${id}.webp`, alt });
+const HERO_ROWS = [
+  [card('run', 'Live GPS run with pace'), card('volume', 'Weekly training volume'), card('grad1', 'Forest light'), card('push', 'Push Day routine'), card('pr', 'New personal record')],
+  [card('heat', 'Three month activity heatmap'), card('mono', 'TRAAX monogram'), card('eats', 'Bali Eats nutrition card'), card('rest', 'Rest timer'), card('grad3', 'Celadon glow')],
+  [card('recovery', 'Muscle recovery today'), card('friend', 'Live tracking of a mutual'), card('padel', 'Padel score'), card('volume', 'Weekly training volume'), card('run', 'Live GPS run with pace')],
+];
 
 export function Onboarding({ boot }: { boot: Boot }) {
   const [showSplash, setShowSplash] = useState(true);
@@ -77,55 +64,81 @@ export function Onboarding({ boot }: { boot: Boot }) {
   if (!boot.ready || showSplash) return <Splash />;
 
   const step = mode === 'intro' ? 0 : mode === 'goal' ? 1 : 2;
+  const intro = mode === 'intro';
 
   return (
-    <div className="grid min-h-dvh bg-obsidian lg:grid-cols-[1.1fr_1fr]">
-      <ArtPanel />
-      <div className="relative flex min-h-dvh flex-col overflow-hidden">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-teal-400/30 blur-[120px] lg:hidden" />
-        <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 py-8 md:justify-center">
-          <div className="mb-8 flex items-center justify-between">
-            <Wordmark height={17} className="lg:invisible" />
-            {mode !== 'login' && (
-              <div className="flex gap-1.5">
-                {[0, 1, 2].map((i) => (
-                  <span key={i} className={cx('h-1.5 rounded-full transition-all duration-500', i === step ? 'w-7 bg-lime' : 'w-1.5 bg-zinc-700')} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {mode === 'intro' && (
-            <div key="intro" className="flex flex-1 flex-col animate-page-in md:flex-none">
-              <div className="relative mx-auto mb-10 mt-2 grid h-56 w-56 place-items-center lg:hidden">
-                <div className="absolute inset-0 animate-spin-slow rounded-full border border-dashed border-celadon/30" />
-                <div className="absolute inset-7 rounded-full border border-white/10" />
-                <AppIcon size={112} />
-              </div>
-              <h1 className="display-i text-[46px] leading-[1.02]">
-                <SplitText text="Every rep." />
-                <br />
+    <div className="fixed inset-0 bg-obsidian">
+      <EdgeBlurMarqueeHero
+        rowImages={HERO_ROWS}
+        rows={3}
+        repeatRows
+        speed={intro ? 34 : 14}
+        draggable={intro}
+        cardWidth={320}
+        cardHeight={240}
+        phoneCardWidth={176}
+        phoneCardHeight={132}
+        cardGap={24}
+        rowGap={24}
+        radius={26}
+        sharp={intro ? 48 : 40}
+        blur={16}
+        rainbow={32}
+        wobble={14}
+        background="#070B0A"
+        backdropColor="#070B0A"
+        backdropShape={intro ? 'oval' : 'rect'}
+        backdropWidth={intro ? 62 : 42}
+        backdropHeight={intro ? 70 : 92}
+        backdropSoftness={intro ? 22 : 12}
+        backdropOpacity={intro ? 84 : 72}
+        backdropBlur={14}
+        headline="Welcome to TRAAX"
+        contentWidth={intro ? 720 : 460}
+      >
+        <div className="mx-auto max-h-[calc(100dvh-40px)] w-full overflow-y-auto no-scrollbar">
+          {intro ? (
+            <div key="intro" className="flex flex-col items-center text-center animate-page-in">
+              <Wordmark height={20} />
+              <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[12.5px] text-zinc-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-lime" /> Gym, cardio and sports in one log
+              </span>
+              <h1 className="display-i mt-5 text-[44px] leading-[1.02] md:text-[72px]">
+                <SplitText text="Every rep." />{' '}
                 <span className="text-celadon">
                   <SplitText text="Every run." delay={2} />
                 </span>
                 <br />
                 <SplitText text="Every rally." delay={4} />
               </h1>
-              <p className="mt-4 text-muted">Create a free account to start logging. Your data is saved to your account, so it follows you to every device.</p>
-              <div className="mt-auto grid gap-2 pt-10 md:mt-10">
-                <button className="btn-primary h-12 w-full text-base" onClick={() => setMode('goal')}>
+              <p className="mt-4 max-w-[30rem] text-[15px] leading-relaxed text-zinc-400 md:text-[17px]">Track sets, live GPS runs and padel matches. Your recovery map, PRs and mutuals update as you train.</p>
+              <div className="mt-7 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
+                <button className="btn-primary h-12 px-7 text-base" onClick={() => setMode('goal')}>
                   Get Started <ArrowRight size={18} />
                 </button>
-                <button className="btn-ghost h-12 w-full" onClick={() => setMode('login')}>
+                <button className="btn-ghost h-12 px-6 backdrop-blur" onClick={() => setMode('login')}>
                   I already have an account
                 </button>
               </div>
+              <p className="mt-5 hidden text-[12px] text-dim md:block">Drag any row to explore</p>
             </div>
-          )}
-
+          ) : (
+            <div className="rounded-[30px] border border-white/10 bg-[#0b1311]/75 p-6 text-left shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] backdrop-blur-xl md:p-8">
+              <div className="mb-6 flex items-center justify-between">
+                <button onClick={() => setMode('intro')} aria-label="Back to welcome" className="focus-ring rounded-md">
+                  <Wordmark height={15} />
+                </button>
+                {mode !== 'login' && (
+                  <div className="flex gap-1.5">
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className={cx('h-1.5 rounded-full transition-all duration-500', i === step ? 'w-7 bg-lime' : 'w-1.5 bg-white/15')} />
+                    ))}
+                  </div>
+                )}
+              </div>
           {mode === 'goal' && (
-            <div key="goal" className="flex flex-1 flex-col animate-page-in md:flex-none">
-              <h1 className="display text-[34px]">What are you training for</h1>
+            <div key="goal" className="animate-page-in">
+              <h1 className="display text-[30px] md:text-[34px]">What are you training for</h1>
               <p className="mt-2 text-sm text-muted">This shapes your Smart Routine Builder and dashboard targets. You can change it later.</p>
               <div className="mt-6 grid gap-2.5">
                 {GOALS.map((g, i) => (
@@ -133,7 +146,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
                     key={g.id}
                     onClick={() => setGoal(g.id)}
                     style={{ animationDelay: `${i * 60}ms` }}
-                    className={cx('focus-ring flex items-center gap-3 rounded-2xl border p-4 text-left transition-all duration-300 animate-fade-up', goal === g.id ? 'border-lime bg-lime/10' : 'border-line bg-surface hover:border-zinc-600')}
+                    className={cx('focus-ring flex items-center gap-3 rounded-2xl border p-4 text-left transition-all duration-300 animate-fade-up', goal === g.id ? 'border-lime/70 bg-lime/10' : 'border-white/[0.08] bg-white/[0.03] hover:border-white/20')}
                   >
                     <span className={cx('grid h-10 w-10 place-items-center rounded-xl transition-colors', goal === g.id ? 'bg-lime text-obsidian' : 'bg-raised text-zinc-300')}>
                       <g.icon size={20} />
@@ -156,7 +169,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
                   ))}
                 </div>
               </div>
-              <div className="mt-auto grid grid-cols-[auto_1fr] gap-2 pt-8 md:mt-8">
+              <div className="mt-7 grid grid-cols-[auto_1fr] gap-2">
                 <button className="btn-ghost h-12" onClick={() => setMode('intro')}>
                   Back
                 </button>
@@ -167,10 +180,12 @@ export function Onboarding({ boot }: { boot: Boot }) {
             </div>
           )}
 
-          {mode === 'register' && <RegisterForm boot={boot} goal={goal} level={level} onBack={() => setMode('goal')} onLogin={() => setMode('login')} />}
-          {mode === 'login' && <LoginForm boot={boot} onRegister={() => setMode('intro')} />}
+              {mode === 'register' && <RegisterForm boot={boot} goal={goal} level={level} onBack={() => setMode('goal')} onLogin={() => setMode('login')} />}
+              {mode === 'login' && <LoginForm boot={boot} onRegister={() => setMode('goal')} />}
+            </div>
+          )}
         </div>
-      </div>
+      </EdgeBlurMarqueeHero>
     </div>
   );
 }
@@ -211,8 +226,8 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
   };
 
   return (
-    <form key="register" onSubmit={submit} className="flex flex-1 flex-col animate-page-in md:flex-none" noValidate>
-      <h1 className="display text-[40px]">Create your account</h1>
+    <form key="register" onSubmit={submit} className="animate-page-in" noValidate>
+      <h1 className="display text-[30px] md:text-[34px]">Create your account</h1>
       <p className="mt-2 text-sm text-muted">
         {goal} · {level}
       </p>
@@ -271,7 +286,7 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
         </div>
       </div>
       {error && <p className="mt-4 rounded-xl border border-alert/40 bg-alert/10 px-3 py-2 text-sm text-alert animate-fade-up">{error}</p>}
-      <div className="mt-auto grid gap-2 pt-8 md:mt-6">
+      <div className="mt-6 grid gap-2">
         <button type="submit" className="btn-primary h-12 text-base" disabled={busy || !name.trim() || handle.length < 3 || !email.includes('@') || !strong}>
           {busy ? <Loader2 size={18} className="animate-spin" /> : null}
           {busy ? 'Creating account' : 'Create Account'}
@@ -307,8 +322,8 @@ function LoginForm({ boot, onRegister }: { boot: Boot; onRegister: () => void })
     }
   };
   return (
-    <form key="login" onSubmit={submit} className="flex flex-1 flex-col animate-page-in md:flex-none" noValidate>
-      <h1 className="display text-[44px]">Welcome back</h1>
+    <form key="login" onSubmit={submit} className="animate-page-in" noValidate>
+      <h1 className="display text-[30px] md:text-[34px]">Welcome back</h1>
       <p className="mt-2 text-sm text-muted">Sign in to pick up where you left off.</p>
       <div className="mt-6 grid gap-3">
         <div>
@@ -325,7 +340,7 @@ function LoginForm({ boot, onRegister }: { boot: Boot; onRegister: () => void })
         </div>
       </div>
       {error && <p className="mt-4 rounded-xl border border-alert/40 bg-alert/10 px-3 py-2 text-sm text-alert animate-fade-up">{error}</p>}
-      <div className="mt-auto grid gap-2 pt-8 md:mt-6">
+      <div className="mt-6 grid gap-2">
         <button type="submit" className="btn-primary h-12 text-base" disabled={busy || !email.includes('@') || !password}>
           {busy ? <Loader2 size={18} className="animate-spin" /> : null}
           {busy ? 'Signing in' : 'Sign In'}
