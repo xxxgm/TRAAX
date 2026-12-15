@@ -9,8 +9,17 @@ import { ShaderBackground } from './ui/shader-background';
  */
 export function AppBackdrop() {
   return (
-    <div className="pointer-events-none fixed inset-0 z-[-1] overflow-hidden" aria-hidden>
-      <ShaderBackground className="absolute inset-0" maxPixels={900_000} maxDpr={1.5} />
+    <div
+      className="pointer-events-none fixed inset-x-0 top-0 z-[-1] h-screen overflow-hidden"
+      // the large viewport height does not change when phone toolbars slide while scrolling
+      style={{
+        height: '100lvh',
+        contain: 'strict',
+        background: 'radial-gradient(90% 60% at 20% 20%, #0e7c5a55, transparent 70%), radial-gradient(80% 60% at 85% 70%, #7ce57733, transparent 70%), #03120e',
+      }}
+      aria-hidden
+    >
+      <ShaderBackground className="absolute inset-0" maxPixels={700_000} maxDpr={1.5} />
       <div
         className="absolute inset-0"
         style={{

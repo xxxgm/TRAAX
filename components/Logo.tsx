@@ -3,16 +3,26 @@ import { cx } from '@/lib/utils';
 
 export const BRAND_GREEN = '#A3E635';
 
-/** The TRAAX "T" monogram. Geometry is traced from the official logo spec. */
+/**
+ * The TRAAX "T" monogram, traced from the official mark: one white shape (slanted bar with
+ * the stem hanging under it) and the lime slanted tab on the right.
+ */
+export const MONO_WHITE = '21,21 80,21 74,37 71,37 71,128 54,128 54,37 11,37';
+export const MONO_GREEN = '86,21 113,21 103,37 77,37';
+export const MONO_VIEWBOX = '11 21 102 107';
+
 export function Monogram({ size = 32, color = '#FFFFFF', accent = BRAND_GREEN, className }: { size?: number; color?: string; accent?: string; className?: string }) {
   return (
-    <svg width={size} height={size * (257 / 310)} viewBox="155 205 310 257" className={className} aria-hidden>
-      <polygon points="190,205 293,205 276,250 155,250" fill={color} />
-      <polygon points="301,205 336,205 336,462 288,462 288,239.4" fill={color} />
-      <polygon points="370,205 465,205 432,250 362,250" fill={accent} />
+    <svg width={size} height={size * (107 / 102)} viewBox={MONO_VIEWBOX} className={className} aria-hidden>
+      <polygon points={MONO_WHITE} fill={color} />
+      <polygon points={MONO_GREEN} fill={accent} />
     </svg>
   );
 }
+
+/** The monogram scaled to the wordmark cap height (182), so both T are identical. */
+export const WM_T_WHITE = '17,0 117.4,0 107.2,27.2 102.1,27.2 102.1,182 73.1,182 73.1,27.2 0,27.2';
+export const WM_T_GREEN = '127.6,0 173.5,0 156.5,27.2 112.3,27.2';
 
 /** Full TRAAX wordmark. `height` is the cap height in px. */
 export function Wordmark({ height = 18, color = '#FFFFFF', accent = BRAND_GREEN, className }: { height?: number; color?: string; accent?: string; className?: string }) {
@@ -24,9 +34,8 @@ export function Wordmark({ height = 18, color = '#FFFFFF', accent = BRAND_GREEN,
         <rect x="-2" y="0" width="960" height="182" />
       </clipPath>
       <g clipPath={`url(#wm${id})`} fill="none" stroke={color} strokeWidth={sw}>
-        <polygon points="18,0 119,0 108,28 0,28" fill={color} stroke="none" />
-        <rect x="73" y="10" width="30" height="172" fill={color} stroke="none" />
-        <polygon points="129,0 177,0 159,28 111,28" fill={accent} stroke="none" />
+        <polygon points={WM_T_WHITE} fill={color} stroke="none" />
+        <polygon points={WM_T_GREEN} fill={accent} stroke="none" />
         <path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210" />
         <path d="M278,93 L340,192" />
         <path d="M391,196 L470.5,-14 L550,196" strokeMiterlimit={12} />

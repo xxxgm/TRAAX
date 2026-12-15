@@ -4,7 +4,7 @@
 // Zero dependencies, one WebGL canvas that fills its parent. TRAAX mounts a single
 // fixed instance behind the whole app, so every plain surface shows the green mesh.
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const VERT = `attribute vec2 a_position;
 void main() {
@@ -324,6 +324,7 @@ export function ShaderBackground({
   maxDpr?: number
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [epoch, setEpoch] = useState(0)
 
   useEffect(() => {
     const canvasEl = canvasRef.current
@@ -332,7 +333,7 @@ export function ShaderBackground({
     const pendingRelease = pendingContextReleases.get(canvas)
     if (pendingRelease !== undefined) window.clearTimeout(pendingRelease)
     pendingContextReleases.delete(canvas)
-    const glCtx = canvas.getContext("webgl", { antialias: false })
+    const glCtx = canvas.getContext("webgl", { antialias: false, powerPreference: "low-power" })
     if (!glCtx) return
     const gl: WebGLRenderingContext = glCtx
 
@@ -440,7 +441,13 @@ export function ShaderBackground({
       )
       const width = Math.max(1, Math.round(rawWidth * pixelScale))
       const height = Math.max(1, Math.round(rawHeight * pixelScale))
-      if (canvas.width !== width || canvas.height !== height) {
+      // Phone toolbars change the height a little while scrolling. Resizing clears the
+      // canvas, so small height changes keep the current buffer (CSS stretches it).
+      const smallChange =
+        canvas.width === width &&
+        canvas.height > 1 &&
+        Math.abs(canvas.height - height) / canvas.height < 0.18
+      if (!smallChange && (canvas.width !== width || canvas.height !== height)) {
         canvas.width = width
         canvas.height = height
         gl.viewport(0, 0, width, height)
@@ -491,11 +498,16 @@ export function ShaderBackground({
     }
     const updateLayout = () => {
       bounds = canvas.getBoundingClientRect()
-      resizeCanvas()
+      // the resize happens in render, right before drawing, so the canvas never shows blank
       updatePointerTarget()
       requestRender()
     }
     window.addEventListener("resize", updateLayout)
+    // Phones can drop the GPU context under memory pressure, start again when it returns.
+    const onLost = (e: Event) => e.preventDefault()
+    const onRestored = () => setEpoch((n) => n + 1)
+    canvas.addEventListener("webglcontextlost", onLost)
+    canvas.addEventListener("webglcontextrestored", onRestored)
     if (UNIFORMS.cursorEnabled) {
       window.addEventListener("pointermove", onPointerMove, { passive: true })
       window.addEventListener("pointercancel", onPointerLeave)
@@ -572,6 +584,8 @@ export function ShaderBackground({
     return () => {
       disposed = true
       cancelAnimationFrame(raf)
+      canvas.removeEventListener("webglcontextlost", onLost)
+      canvas.removeEventListener("webglcontextrestored", onRestored)
       resizeObserver.disconnect()
       intersectionObserver.disconnect()
       document.removeEventListener("visibilitychange", onVisibilityChange)
@@ -597,7 +611,7 @@ export function ShaderBackground({
       }, 0)
       pendingContextReleases.set(canvas, releaseTimer)
     }
-  }, [maxPixels, maxDpr])
+  }, [maxPixels, maxDpr, epoch])
 
   return (
     <canvas ref={canvasRef} className={className} aria-hidden="true" style={{ display: "block", width: "100%", height: "100%" }} />

@@ -4,7 +4,7 @@ import { Camera, Check, Download, ImagePlus, Loader2, RefreshCcw, RotateCcw, X, 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/utils';
-import { BRAND_GREEN, Monogram, Wordmark } from './Logo';
+import { BRAND_GREEN, Monogram, Wordmark, WM_T_GREEN, WM_T_WHITE } from './Logo';
 import { useToast } from './ui';
 
 export interface DualShot {
@@ -277,7 +277,7 @@ function UploadPair({ error, onDone }: { error: string; onDone: (s: DualShot) =>
 
 /** Feed display, main photo with the inset selfie in the corner. Tap the inset to swap. */
 // ---------------------------------------------------------------- watermark and saving
-const WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 953 182" width="953" height="182"><clipPath id="c"><rect x="-2" y="0" width="960" height="182"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="20"><polygon points="18,0 119,0 108,28 0,28" fill="#fff" stroke="none"/><rect x="73" y="10" width="30" height="172" fill="#fff" stroke="none"/><polygon points="129,0 177,0 159,28 111,28" fill="${BRAND_GREEN}" stroke="none"/><path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210"/><path d="M278,93 L340,192"/><path d="M391,196 L470.5,-14 L550,196" stroke-miterlimit="12"/><path d="M593,196 L672.5,-14 L752,196" stroke-miterlimit="12"/><path d="M792,-8 L947,190 M947,-8 L792,190"/></g></svg>`;
+const WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 953 182" width="953" height="182"><clipPath id="c"><rect x="-2" y="0" width="960" height="182"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="20"><polygon points="${WM_T_WHITE}" fill="#fff" stroke="none"/><polygon points="${WM_T_GREEN}" fill="${BRAND_GREEN}" stroke="none"/><path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210"/><path d="M278,93 L340,192"/><path d="M391,196 L470.5,-14 L550,196" stroke-miterlimit="12"/><path d="M593,196 L672.5,-14 L752,196" stroke-miterlimit="12"/><path d="M792,-8 L947,190 M947,-8 L792,190"/></g></svg>`;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -306,18 +306,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-/** Soft blur without ctx.filter (Safari), by drawing small then scaling up. Padding lets the blur fade out. */
-function softLayer(mark: HTMLImageElement, w: number, h: number, factor: number, pad: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round((w + pad * 2) / factor));
-  c.height = Math.max(1, Math.round((h + pad * 2) / factor));
-  const x = c.getContext('2d')!;
-  x.imageSmoothingQuality = 'high';
-  x.drawImage(mark, pad / factor, pad / factor, w / factor, h / factor);
-  return c;
-}
-
-/** Flattens a dual photo into one 3:4 JPEG with the selfie inset and a soft TRAAX mark. */
+/** Flattens a dual photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark. */
 export async function composeDual(srcA: string, srcB?: string | null): Promise<Blob> {
   const [main, inset, mark] = await Promise.all([
     loadImage(srcA),
@@ -356,15 +345,17 @@ export async function composeDual(srcA: string, srcB?: string | null): Promise<B
   g.addColorStop(1, 'rgba(0,0,0,.38)');
   ctx.fillStyle = g;
   ctx.fillRect(0, H - 300, W, 300);
-  const mw = 250;
+  // solid TRAAX wordmark, a little above the bottom edge
+  const mw = 340;
   const mh = mw * (182 / 953);
   const mx = (W - mw) / 2;
-  const my = H - mh - 58;
-  ctx.globalAlpha = 0.45;
-  ctx.drawImage(softLayer(mark, mw, mh, 8, 48), mx - 48, my - 48, mw + 96, mh + 96);
-  ctx.globalAlpha = 0.75;
-  ctx.drawImage(softLayer(mark, mw, mh, 2.2, 10), mx - 10, my - 10, mw + 20, mh + 20);
-  ctx.globalAlpha = 1;
+  const my = H - mh - 118;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.45)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 3;
+  ctx.drawImage(mark, mx, my, mw, mh);
+  ctx.restore();
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));
 }
 
@@ -392,14 +383,11 @@ export async function saveBlob(blob: Blob, filename: string): Promise<'shared' |
   return 'downloaded';
 }
 
-/** Soft TRAAX wordmark that sits at the bottom of every dual photo. */
+/** Solid TRAAX wordmark that sits near the bottom of every dual photo. */
 export function PhotoMark() {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/4 items-end justify-center bg-gradient-to-t from-black/40 to-transparent pb-[4.2%]" aria-hidden>
-      <span className="relative block">
-        <Wordmark height={14} className="wm-glow absolute inset-0" />
-        <Wordmark height={14} className="wm-soft relative" />
-      </span>
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/3 items-end justify-center bg-gradient-to-t from-black/35 to-transparent pb-[8%]" aria-hidden>
+      <Wordmark height={20} className="wm-solid" />
     </div>
   );
 }
