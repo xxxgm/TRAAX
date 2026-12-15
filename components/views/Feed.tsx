@@ -9,9 +9,9 @@ import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
-import { SceneArt } from '../Art';
 import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
 import { RouteCard, LiveMutuals } from '../LiveTracking';
+import { WorkoutRecap } from '../WorkoutRecap';
 import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
@@ -243,45 +243,26 @@ function FeedList({ onFind }: { onFind: () => void }) {
                   {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
                   <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
                 </div>
-                {p.media?.includes('a') ? (
+                {p.media?.includes('a') && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
                     <DualPhoto srcA={`/api/posts/${p.id}/media/a`} srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null} saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`} />
                   </button>
-                ) : p.route && p.route.length > 1 ? (
+                )}
+                {!p.media?.includes('a') && p.route && p.route.length > 1 && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
                     <RouteCard segments={[p.route]} distanceKm={p.distanceKm ?? 0} durationSec={p.durationSec ?? p.durationMin * 60} title={p.title} />
                   </button>
-                ) : (
-                  !isStatus && (
-                    <>
-                      <button className="block w-full overflow-hidden" onClick={() => setDetail(p.id)} aria-label="Open post">
-                        <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />
-                      </button>
-                      <div className="grid grid-cols-3 divide-x divide-line border-b border-line text-center">
-                        <div className="py-3">
-                          <div className="num text-2xl">{p.durationMin} min</div>
-                          <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
-                        </div>
-                        <div className="py-3">
-                          <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#5ED6B4' }}>
-                            {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
-                          </div>
-                          <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
-                        </div>
-                        <div className="py-3">
-                          <div className="num text-2xl">{p.exercises.length}</div>
-                          <div className="text-[10px] uppercase tracking-wide text-muted">Exercises</div>
-                        </div>
-                      </div>
-                    </>
-                  )
+                )}
+                {!isStatus && (
+                  <button className="block w-full border-y border-white/[0.05] text-left" onClick={() => setDetail(p.id)} aria-label="Open workout recap">
+                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(!p.media?.includes('a') && p.route && p.route.length > 1)} />
+                  </button>
                 )}
                 {(p.media?.includes('a') || (p.route && p.route.length > 1)) && (
                   <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-2">
                     <span className="flex items-center gap-1.5 text-[11px] text-muted">
                       <Monogram size={11} /> {p.media?.includes('a') ? 'Shot on TRAAX' : 'Tracked on TRAAX'}
                     </span>
-                    {p.media?.includes('a') && !isStatus && <span className="truncate text-[11px] text-muted">{p.title}</span>}
                   </div>
                 )}
                 <footer className="flex items-center gap-1 p-2">

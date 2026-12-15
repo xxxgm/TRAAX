@@ -35,8 +35,8 @@ export function CircularTimer({ size = 220, remaining, duration, label = 'Rest T
   const secs = Math.ceil(remaining);
   const text = secs >= 60 ? fmtClock(secs) : `${secs}s`;
   return (
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+    <div className="relative grid place-items-center rounded-full" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle cx={size / 2} cy={size / 2} r={r} stroke="#26262A" strokeWidth={stroke} fill="none" />
         <circle
           cx={size / 2}
@@ -48,7 +48,7 @@ export function CircularTimer({ size = 220, remaining, duration, label = 'Rest T
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - p)}
-          style={{ filter: `drop-shadow(0 0 10px ${accent}66)`, transition: 'stroke-dashoffset .25s linear' }}
+          style={{ transition: 'stroke-dashoffset .25s linear' }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
@@ -188,7 +188,7 @@ export function RestWatcher() {
   }, []);
 
   // Keep the background alarm track in step with the timer.
-  const { pausedLeft, alertAt } = state.rest;
+  const { pausedLeft, alertAt, duration: restDuration } = state.rest;
   const { sound, soundType, volume } = state.settings;
   const updateRef = useRef(update);
   updateRef.current = update;
@@ -209,11 +209,11 @@ export function RestWatcher() {
     const fresh = alertAt !== null && Date.now() - alertAt < ALARM_MAX_MS;
     if (endsAt) {
       const left = (endsAt - Date.now()) / 1000;
-      if (left > 0) armRestAlarm(left, soundType, volume, onStop);
+      if (left > 0) armRestAlarm(left, soundType, volume, onStop, restDuration);
       else ringRestAlarm(soundType, volume, onStop);
     } else if (fresh) ringRestAlarm(soundType, volume, onStop);
     else stopRestAlarm();
-  }, [endsAt, pausedLeft, alertAt, sound, soundType, volume]);
+  }, [endsAt, pausedLeft, alertAt, restDuration, sound, soundType, volume]);
 
   useEffect(() => () => stopRestAlarm(), []);
 

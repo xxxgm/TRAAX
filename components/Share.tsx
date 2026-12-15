@@ -8,11 +8,11 @@ import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
 import { fmtDuration, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
-import { SceneArt } from './Art';
 import { downsample } from '@/lib/gps';
 import { DualCamera, DualPhoto, type DualShot } from './DualCamera';
 import { RouteCard } from './LiveTracking';
 import { Modal, Toggle, useToast } from './ui';
+import { WorkoutRecap, type RecapData } from './WorkoutRecap';
 
 export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeof findExercise>[1]) {
   return log.entries.map((e) => {
@@ -45,11 +45,20 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
   const segs = log.entries.flatMap((e) => e.cardio?.segments ?? []).filter((x) => x.length > 1);
   const route = downsample(segs.flat(), 250);
   const scene: Post['scene'] = kind === 'gym' ? 'gym' : log.entries.some((e) => e.racket) ? 'padel' : log.entries.some((e) => e.court) ? 'court' : 'run';
+  const sportish = log.entries.some((e) => e.racket || e.court || e.golf);
+  const recap: RecapData = {
+    title: log.title,
+    kind: kind === 'gym' || kind === 'both' ? 'gym' : sportish ? 'sports' : 'cardio',
+    durationMin: Math.round(log.durationSec / 60),
+    volume: log.volume,
+    distanceKm: dist || undefined,
+    exercises: describeEntries(log, state.customExercises),
+    pr: log.prs[0],
+  };
 
   const share = async () => {
     if (busy) return;
     setBusy(true);
-    const sportish = log.entries.some((e) => e.racket || e.court || e.golf);
     try {
       await api('POST', '/api/posts', {
         title: log.title,
@@ -95,29 +104,18 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
     >
       <div className="grid gap-4 p-5">
         <div className="overflow-hidden rounded-2xl border border-line bg-raised">
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <div className="truncate font-semibold">{log.title}</div>
+            <span className="shrink-0 text-[11px] text-muted">Preview</span>
+          </div>
           {shot ? (
             <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" />
-          ) : route.length > 1 ? (
-            <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
           ) : (
-            <SceneArt scene={scene} seed={log.id} className="h-36 w-full" />
+            route.length > 1 && <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
           )}
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <div className="truncate font-semibold">{log.title}</div>
-              <div className="tnum text-xs text-muted">
-                {fmtDuration(log.durationSec)}
-                {log.volume > 0 && ` · ${fmtNum(log.volume)} kg`}
-                {dist > 0 && ` · ${dist.toFixed(1)} km`}
-              </div>
-            </div>
-            {log.prs.length > 0 && (
-              <span className="flex items-center gap-1 rounded-full bg-amber/15 px-2 py-1 text-xs font-semibold text-amber">
-                <Medal size={13} /> PR
-              </span>
-            )}
-          </div>
+          <WorkoutRecap data={recap} maxRows={shot ? 3 : 5} stats={!!shot || route.length < 2} className="border-t border-white/[0.05]" />
         </div>
+        <p className="-mt-2 text-xs text-muted">Your workout recap is always shared. A dual photo is the only picture you can add.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <button className="btn-ghost" onClick={() => setCamera(true)}>
             <Camera size={16} /> {shot ? 'Retake Dual Photo' : 'Add Dual Photo'}

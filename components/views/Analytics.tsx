@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, AlertTriangle, Bike, CheckCircle2, Dumbbell, Flame, Footprints, HeartPulse, Route, Stethoscope, Trophy, Waves } from 'lucide-react';
+import { Activity, AlertTriangle, Bike, CheckCircle2, Dumbbell, Flame, Footprints, HeartPulse, PieChart, Route, Stethoscope, Trophy, Waves } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ALL_MUSCLES, findExercise, MUSCLE_LABEL } from '@/lib/exercises';
 import { acwr, hrZones, inRange, pushPull, RANGES, setsPerGroup, type RangeKey, vo2max, weeklyLoads } from '@/lib/stats';
@@ -138,17 +138,26 @@ export function AnalyticsView() {
             </div>
           </div>
         ))}
-        <div className="card col-span-2 flex items-center gap-4 p-4 lg:col-span-1">
-          <Donut size={96} thickness={12} segments={[{ value: gymSessions, color: '#A3E635' }, { value: otherSessions, color: '#5ED6B4' }]}>
-            <div className="tnum text-lg font-bold">{ws.length}</div>
-          </Donut>
-          <div className="min-w-0 text-xs">
-            <div className="text-muted">Consistency</div>
-            <div className="tnum mt-1 flex items-center gap-2 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-lime" /> Gym {gymSessions}
-            </div>
-            <div className="tnum flex items-center gap-2 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-cyan" /> Cardio {otherSessions}
+        <div className="card col-span-2 p-4 lg:col-span-1">
+          <div className="flex items-center justify-between text-xs text-muted">
+            Consistency
+            <PieChart size={16} className="text-cyan" />
+          </div>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <Donut size={64} thickness={9} segments={[{ value: gymSessions, color: '#A3E635' }, { value: otherSessions, color: '#5ED6B4' }]}>
+              <div className="tnum text-base font-bold">{ws.length}</div>
+            </Donut>
+            <div className="grid min-w-[92px] flex-1 gap-1.5 text-xs">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-lime" />
+                <span className="truncate text-zinc-300">Gym</span>
+                <span className="tnum ml-auto font-semibold">{gymSessions}</span>
+              </div>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-cyan" />
+                <span className="truncate text-zinc-300">Cardio</span>
+                <span className="tnum ml-auto font-semibold">{otherSessions}</span>
+              </div>
             </div>
           </div>
         </div>

@@ -51,10 +51,10 @@ export function Modal({
           w,
         )}
       >
+        <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-zinc-600 md:hidden" aria-hidden />
         {!bare && (
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5">
+          <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-7 md:pt-5">
             <div className="min-w-0">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 md:hidden" />
               {title && <h2 className="display text-[22px]">{title}</h2>}
               {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
             </div>
