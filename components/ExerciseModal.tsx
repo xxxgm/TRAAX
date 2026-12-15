@@ -12,6 +12,8 @@ import { bestE1RM, cx, lastSetsFor } from '@/lib/utils';
 import { BodyFigure } from './BodyMap';
 import { GuidedRoutine } from './Guided';
 import { PoseFigure, type PostureMode } from './PoseFigure';
+import { ExPhoto } from './ExercisePhoto';
+import { exercisePhoto, exercisePhotoCredit } from '@/lib/exercisePhotos';
 import { Modal, Pill, Segmented, useToast } from './ui';
 
 const CAT_COLOR = { gym: '#A3E635', cardio: '#5ED6B4', sports: '#5ED6B4' } as const;
@@ -28,6 +30,8 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const { state, update } = useStore();
   const router = useRouter();
   const toast = useToast();
+  const photo = !!exercisePhoto(ex.id);
+  const credit = exercisePhotoCredit(ex.id);
   const [mode, setMode] = useState<PostureMode>('animated');
   const [tab, setTab] = useState<'Tutorial' | 'Warm-Up' | 'Stretch'>('Tutorial');
   const tut = getTutorial(ex);
@@ -75,9 +79,15 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         <div className="p-5">
           <div className="rounded-3xl bg-paper p-3 text-slate-900 md:p-4">
             <div className="grid grid-cols-[1.25fr_1fr] items-center gap-2 md:gap-4">
-              <div className="rounded-2xl bg-white p-2 shadow-sm">
-                <PoseFigure ex={ex} mode={mode} />
-              </div>
+              {photo ? (
+                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 shadow-sm">
+                  <ExPhoto e={ex} />
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-white p-2 shadow-sm">
+                  <PoseFigure ex={ex} mode={mode} />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-1">
                 <BodyFigure view="front" theme="light" colorFor={colorFor} />
                 <BodyFigure view="back" theme="light" colorFor={colorFor} />
@@ -96,7 +106,12 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
               </div>
             </div>
           </div>
-          <div className="mt-3">
+          {photo && credit && (
+            <a href={credit} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11px] text-muted underline-offset-2 hover:underline">
+              Photo via Wikimedia Commons
+            </a>
+          )}
+          <div className={cx('mt-3', photo && 'hidden')}>
             <Segmented
               className="w-full"
               value={mode}

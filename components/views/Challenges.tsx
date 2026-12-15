@@ -298,7 +298,7 @@ export function ChallengesView() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{c.name}</div>
                       <div className="tnum truncate text-xs text-muted">
-                        {c.members} member{c.members === 1 ? '' : 's'}
+                        {c.members === 1 ? '1 member' : `${c.members} members`}
                         {c.place ? ` · ${c.place}` : ''}
                       </div>
                     </div>
@@ -634,7 +634,7 @@ function SquadChat({ club, onClose }: { club: Club | null; onClose: () => void }
               <Avatar name={me ? state.user.name : p?.name ?? 'Member'} hue={p?.hue ?? 90} me={me} size={28} src={me ? avatarUrl(state.user.id, state.user.avatarV) : avatarUrl(m.author, p?.av)} />
               <div className={cx('max-w-[75%] rounded-2xl px-3 py-2 text-sm', me ? 'rounded-br-md bg-lime text-obsidian' : 'rounded-bl-md bg-raised')}>
                 {!me && <div className="text-[11px] font-semibold text-lime">{p?.name}</div>}
-                {m.text}
+                <span translate="no">{m.text}</span>
                 <div className={cx('mt-0.5 text-[10px]', me ? 'text-obsidian/60' : 'text-muted')}>{timeAgo(m.at)}</div>
               </div>
             </div>

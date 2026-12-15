@@ -8,6 +8,7 @@ import { cx } from '@/lib/utils';
 import { AppIcon, Wordmark } from './Logo';
 import EdgeBlurMarqueeHero from './ui/edge-blur-marquee-hero';
 import { SplitText } from './motion';
+import { LangSwitch } from './LangSwitch';
 
 type Boot = ReturnType<typeof useBoot>;
 
@@ -99,6 +100,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
         <div className="mx-auto max-h-[calc(100dvh-40px)] w-full overflow-y-auto no-scrollbar">
           {intro ? (
             <div key="intro" className="flex flex-col items-center text-center animate-page-in">
+              <LangSwitch long className="mb-6" />
               <Wordmark height={20} />
               <h1 className="display-i mt-7 text-[46px] leading-[1.04] md:text-[76px]">
                 <SplitText text="Every Rep," />{' '}
@@ -167,7 +169,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
               </div>
               <div className="mt-7 grid grid-cols-[auto_1fr] gap-2">
                 <button className="btn-ghost h-12" onClick={() => setMode('intro')}>
-                  Back
+                  Go Back
                 </button>
                 <button className="btn-primary h-12 text-base" onClick={() => setMode('register')}>
                   Continue <ArrowRight size={18} />
@@ -227,7 +229,11 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
       <p className="mt-2 text-sm text-muted">
         {goal} · {level}
       </p>
-      <div className="mt-6 grid gap-3">
+      <div className="mt-5">
+        <div className="label">App language</div>
+        <LangSwitch long className="mt-1" />
+      </div>
+      <div className="mt-4 grid gap-3">
         <div>
           <label className="label" htmlFor="r-name">
             Full name
@@ -289,7 +295,7 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
         </button>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className="btn-ghost h-11" onClick={onBack}>
-            Back
+            Go Back
           </button>
           <button type="button" className="btn-ghost h-11" onClick={onLogin}>
             Sign in instead

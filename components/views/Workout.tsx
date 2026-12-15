@@ -31,6 +31,7 @@ import { CircularTimer, RestTimerPanel, useRest } from '../RestTimer';
 import { Avatar, avatarUrl, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
 import { SplitText } from '../motion';
+import { ExTile } from '../ExercisePhoto';
 
 const QUICK = ['outdoor-run', 'cycling', 'padel', 'golf-18-holes', 'basketball', 'futsal', 'swimming', 'boxing'];
 
@@ -71,7 +72,7 @@ function StartScreen() {
             const ex = EXERCISE_MAP[id];
             return (
               <button key={id} className="card flex items-center gap-3 p-3 text-left transition-colors hover:border-cyan/50" onClick={() => update((d) => startWorkout(d, ex.name, [newEntry(d, id)]))}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan/10 text-sm font-black text-cyan">{ex.name[0]}</span>
+                <ExTile e={ex} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{ex.name}</span>
                   <span className="block text-xs capitalize text-muted">{ex.category}</span>

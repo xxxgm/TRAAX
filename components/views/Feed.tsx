@@ -240,7 +240,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 </header>
                 <div className="px-4 pb-3">
                   {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
-                  <p className="text-sm text-zinc-300">{p.caption}</p>
+                  <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
                 </div>
                 {p.media?.includes('a') ? (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
@@ -380,7 +380,7 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
     >
       {p && (
         <div className="p-5">
-          <p className="text-sm text-zinc-300">{p.caption}</p>
+          <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
           {p.exercises.length > 0 && (
             <>
               <div className="eyebrow mb-2 mt-4">Full Exercise Breakdown</div>
@@ -412,7 +412,7 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
                       <NameWithCheck name={ca.me ? 'You' : ca.name} dev={ca.dev} size={13} className="font-semibold" />
                       <span className="text-muted">{timeAgo(c.at)}</span>
                     </div>
-                    <p className="text-sm text-zinc-300">{c.text}</p>
+                    <p className="text-sm text-zinc-300" translate="no">{c.text}</p>
                   </div>
                 </li>
               );

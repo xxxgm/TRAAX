@@ -1,8 +1,9 @@
 'use client';
 
-import { BellRing, Minus, Pause, Play, Plus, RotateCcw, Timer } from 'lucide-react';
+import { BellOff, BellRing, Minus, Pause, Play, Plus, RotateCcw, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { playRestAlert, unlockAudio } from '@/lib/audio';
+import { armRestAlarm, isRestAlarmPlaying, ringRestAlarm, stopRestAlarm, unlockRestAudio } from '@/lib/restAudio';
 import { startRest } from '@/lib/actions';
 import { useNow, useStore } from '@/lib/store';
 import { cx, fmtClock } from '@/lib/utils';
@@ -154,7 +155,8 @@ export function RestWatcher() {
     if (!endsAt) return;
     const fire = () => {
       const s = settingsRef.current;
-      if (s.sound) playRestAlert(s.soundType, s.volume);
+      // The background track rings on its own. Web Audio is only a fallback.
+      if (s.sound && !isRestAlarmPlaying()) playRestAlert(s.soundType, s.volume);
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([180, 120, 180, 120, 180]);
@@ -177,18 +179,71 @@ export function RestWatcher() {
   }, [endsAt, update, toast]);
 
   useEffect(() => {
-    const unlock = () => unlockAudio();
+    const unlock = () => {
+      unlockAudio();
+      unlockRestAudio();
+    };
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
 
+  // Keep the background alarm track in step with the timer.
+  const { pausedLeft, alertAt } = state.rest;
+  const { sound, soundType, volume } = state.settings;
+  const updateRef = useRef(update);
+  updateRef.current = update;
+  useEffect(() => {
+    const onStop = () =>
+      updateRef.current((d) => {
+        if (d.rest.endsAt && d.rest.endsAt > Date.now()) {
+          d.rest.pausedLeft = Math.max(0, (d.rest.endsAt - Date.now()) / 1000);
+          d.rest.endsAt = null;
+        } else {
+          d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: null };
+        }
+      });
+    if (!sound) {
+      stopRestAlarm();
+      return;
+    }
+    const fresh = alertAt !== null && Date.now() - alertAt < ALARM_MAX_MS;
+    if (endsAt) {
+      const left = (endsAt - Date.now()) / 1000;
+      if (left > 0) armRestAlarm(left, soundType, volume, onStop);
+      else ringRestAlarm(soundType, volume, onStop);
+    } else if (fresh) ringRestAlarm(soundType, volume, onStop);
+    else stopRestAlarm();
+  }, [endsAt, pausedLeft, alertAt, sound, soundType, volume]);
+
+  useEffect(() => () => stopRestAlarm(), []);
+
   return null;
 }
 
+/** An alarm nobody stopped is cleared after this, so it never rings days later. */
+const ALARM_MAX_MS = 30 * 60_000;
+
 export function RestAlertModal() {
   const { state, update } = useStore();
-  const open = state.rest.alertAt !== null && Date.now() - state.rest.alertAt < 60_000;
+  const alertAt = state.rest.alertAt;
+  const open = alertAt !== null && Date.now() - alertAt < ALARM_MAX_MS;
   const close = () => update((d) => (d.rest.alertAt = null));
+  const settings = useRef(state.settings);
+  settings.current = state.settings;
+
+  // Clear a stale alarm, and keep ringing in the foreground if the track could not play.
+  useEffect(() => {
+    if (alertAt === null) return;
+    if (Date.now() - alertAt >= ALARM_MAX_MS) {
+      update((d) => (d.rest.alertAt = null));
+      return;
+    }
+    const t = window.setInterval(() => {
+      const s = settings.current;
+      if (s.sound && !isRestAlarmPlaying()) playRestAlert(s.soundType, s.volume);
+    }, 1900);
+    return () => window.clearInterval(t);
+  }, [alertAt, update]);
   return (
     <Modal open={open} onClose={close} size="sm" bare>
       <div className="flex flex-col items-center px-6 pb-6 pt-8 text-center">
@@ -197,6 +252,9 @@ export function RestAlertModal() {
         </div>
         <h2 className="text-xl font-bold">Rest Timer Finished</h2>
         <p className="mt-1 text-sm text-muted">Rest is over. Time for the next set.</p>
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-lime">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-lime" /> Ringing until you stop it
+        </p>
         <div className="mt-6 grid w-full grid-cols-2 gap-2">
           <button
             className="btn-ghost"
@@ -210,7 +268,7 @@ export function RestAlertModal() {
             <Timer size={16} /> +30s
           </button>
           <button className="btn-primary" onClick={close}>
-            OK
+            <BellOff size={16} /> Stop
           </button>
         </div>
       </div>

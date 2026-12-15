@@ -6,6 +6,8 @@ import { EXERCISES, MUSCLE_GROUPS } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { Category, Exercise, MuscleGroup } from '@/lib/types';
 import { cx } from '@/lib/utils';
+import { ExTile } from './ExercisePhoto';
+import { translate } from '@/lib/i18n';
 
 const CATS: ('All' | Category)[] = ['All', 'gym', 'cardio', 'sports'];
 
@@ -27,7 +29,7 @@ export function ExercisePicker({
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     return [...EXERCISES, ...state.customExercises]
-      .filter((e) => (cat === 'All' || e.category === cat) && (group === 'All' || e.group === group) && (!t || e.name.toLowerCase().includes(t)) && (!filter || filter(e)))
+      .filter((e) => (cat === 'All' || e.category === cat) && (group === 'All' || e.group === group) && (!t || e.name.toLowerCase().includes(t) || translate(e.name, 'id').toLowerCase().includes(t)) && (!filter || filter(e)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [q, cat, group, state.customExercises, filter]);
 
@@ -59,12 +61,7 @@ export function ExercisePicker({
                 onClick={() => onPick(e)}
                 className={cx('flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors', on ? 'border-lime/50 bg-lime/[0.07]' : 'border-transparent hover:bg-white/[0.04]')}
               >
-                <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-black"
-                  style={{ background: e.category === 'gym' ? 'rgba(163,230,53,.12)' : 'rgba(94,214,180,.12)', color: e.category === 'gym' ? '#A3E635' : '#5ED6B4' }}
-                >
-                  {e.name[0]}
-                </span>
+                <ExTile e={e} size={36} className="rounded-lg" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{e.name}</span>
                   <span className="block truncate text-xs capitalize text-muted">

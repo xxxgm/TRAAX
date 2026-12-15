@@ -136,7 +136,7 @@ export async function clearAttempts(email: string): Promise<void> {
  * emails or usernames (for example "you@mail.com,@yourname"). Usernames cannot be changed in
  * the app, so either form is safe.
  */
-const DEFAULT_DEVELOPERS: string[] = [];
+const DEFAULT_DEVELOPERS: string[] = ['@gungmahesa', '@kanantachandra'];
 const DEVELOPERS = new Set(
   [...DEFAULT_DEVELOPERS, ...(process.env.TRAAX_DEVELOPERS ?? '').split(',')]
     .map((s) => s.trim().toLowerCase())

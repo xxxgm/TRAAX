@@ -37,7 +37,9 @@ export function DevCheck({ size = 16, className, label = true }: { size?: number
 export function NameWithCheck({ name, dev, size = 15, className }: { name: ReactNode; dev?: boolean; size?: number; className?: string }) {
   return (
     <span className={cx('inline-flex min-w-0 items-center gap-1', className)}>
-      <span className="truncate">{name}</span>
+      <span className="truncate" translate={typeof name === 'string' && name !== 'You' ? 'no' : undefined}>
+        {name}
+      </span>
       {dev && <DevCheck size={size} />}
     </span>
   );

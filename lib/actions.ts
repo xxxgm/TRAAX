@@ -146,21 +146,5 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
   d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: null };
   d.lastSummaryId = log.id;
   d.xp += 50 + prs.length * 25 + Math.round(durationSec / 600) * 5;
-  // gear usage
-  for (const e of entries) {
-    const ex = findExercise(e.exerciseId, d.customExercises);
-    if (e.cardio && ex.pose === 'run') {
-      const shoe = d.gear.find((g) => g.kind === 'shoes');
-      if (shoe) shoe.usage = Math.round((shoe.usage + e.cardio.distanceKm) * 10) / 10;
-    }
-    if (e.cardio && ex.pose === 'cycle' && ex.track === 'gps') {
-      const bike = d.gear.find((g) => g.kind === 'bike');
-      if (bike) bike.usage = Math.round((bike.usage + e.cardio.distanceKm) * 10) / 10;
-    }
-    if (e.racket) {
-      const r = d.gear.find((g) => g.kind === 'racket');
-      if (r) r.usage = Math.round((r.usage + (e.durationMin ?? 60) / 60) * 10) / 10;
-    }
-  }
   return log;
 }

@@ -35,6 +35,7 @@ import { ExerciseModal } from './ExerciseModal';
 import { LiveBroadcaster } from './LiveSync';
 import { Logo, Monogram } from './Logo';
 import { GpsEngine } from './LiveTracking';
+import { LangSync } from './LangSwitch';
 import { RestAlertModal, RestWatcher, useRest } from './RestTimer';
 import { SummaryModal } from './Share';
 import { Avatar, avatarUrl, Modal, useToast } from './ui';
@@ -89,6 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <RestWatcher />
+      <LangSync />
       <LiveBroadcaster />
       <GpsEngine />
       {/* Desktop sidebar */}

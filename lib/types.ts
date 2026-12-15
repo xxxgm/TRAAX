@@ -318,6 +318,8 @@ export interface Settings {
   soundType: SoundType;
   volume: number;
   integrations: { appleHealth: boolean; garmin: boolean; strava: boolean };
+  /** App language, chosen when the account is created. */
+  language?: 'en' | 'id';
   notifications: boolean;
 }
 

@@ -8,8 +8,10 @@ import type { Category, Exercise, Muscle, MuscleGroup, TrackMode } from '@/lib/t
 import { cx } from '@/lib/utils';
 import { BodyFigure, BodyPair } from '../BodyMap';
 import { ExerciseModal } from '../ExerciseModal';
+import { ExPhoto, hasPhoto } from '../ExercisePhoto';
 import { Modal, Pill, Segmented, useToast } from '../ui';
 import { SplitText } from '../motion';
+import { translate, useT } from '@/lib/i18n';
 
 const CATS: { id: 'All' | Category; label: string }[] = [
   { id: 'All', label: 'All' },
@@ -23,6 +25,13 @@ const tint = (e: Exercise) => (m: Muscle) => (e.primary.includes(m) ? '#EF4444' 
 const BACK_ONLY: Muscle[] = ['lats', 'upperBack', 'lowerBack', 'glutes', 'hamstrings', 'triceps', 'rearDelts'];
 
 function Thumb({ e, pair = true }: { e: Exercise; pair?: boolean }) {
+  if (hasPhoto(e.id)) {
+    return (
+      <span className={cx('block overflow-hidden rounded-lg', pair ? 'aspect-[4/3]' : 'aspect-square')}>
+        <ExPhoto e={e} />
+      </span>
+    );
+  }
   if (pair) {
     return (
       <div className="grid grid-cols-2 gap-0.5">
@@ -46,26 +55,29 @@ export function ExercisesView() {
   const [builder, setBuilder] = useState(false);
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const all = useMemo(() => [...EXERCISES, ...state.customExercises].sort((a, b) => a.name.localeCompare(b.name)), [state.customExercises]);
+  const t = useT();
+  // Sorted and grouped by the name as shown, so A to Z also works in Indonesian.
+  const all = useMemo(() => [...EXERCISES, ...state.customExercises].sort((a, b) => t(a.name).localeCompare(t(b.name))), [state.customExercises, t]);
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
     return all.filter(
       (e) =>
         (cat === 'All' || e.category === cat) &&
         (group === 'All' || e.group === group) &&
-        (!t || e.name.toLowerCase().includes(t) || e.equipment.toLowerCase().includes(t) || e.primary.some((m) => MUSCLE_LABEL[m].toLowerCase().includes(t))),
+        (!t || e.name.toLowerCase().includes(t) || translate(e.name, 'id').toLowerCase().includes(t) || e.equipment.toLowerCase().includes(t) || e.primary.some((m) => MUSCLE_LABEL[m].toLowerCase().includes(t))),
     );
   }, [all, q, cat, group]);
 
   const byLetter = useMemo(() => {
     const m = new Map<string, Exercise[]>();
     for (const e of filtered) {
-      const L = /[A-Z]/i.test(e.name[0]) ? e.name[0].toUpperCase() : '#';
+      const n = t(e.name);
+      const L = /[A-Z]/i.test(n[0]) ? n[0].toUpperCase() : '#';
       if (!m.has(L)) m.set(L, []);
       m.get(L)!.push(e);
     }
     return m;
-  }, [filtered]);
+  }, [filtered, t]);
 
   const jump = (L: string) => {
     const el = refs.current[L];
@@ -165,10 +177,10 @@ export function ExercisesView() {
                 <div className="grid grid-cols-2 gap-3 pb-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                   {list.map((e) => (
                     <button key={e.id} onClick={() => setOpen(e)} className="card group overflow-hidden text-left transition-all hover:-translate-y-0.5 hover:border-zinc-600">
-                      <div className="relative bg-paper px-3 pb-2 pt-5">
+                      <div className={cx('relative', hasPhoto(e.id) ? 'aspect-[4/3] overflow-hidden bg-raised [&>span]:h-full [&>span]:rounded-none' : 'bg-paper px-3 pb-2 pt-5')}>
                         <Thumb e={e} />
                         {e.custom && <span className="absolute left-2 top-2 rounded bg-amber px-1.5 text-[10px] font-bold text-obsidian">CUSTOM</span>}
-                        <span className="absolute right-2 top-2 rounded bg-obsidian px-1.5 py-0.5 text-[9px] font-black text-lime">HD</span>
+                        {!hasPhoto(e.id) && <span className="absolute right-2 top-2 rounded bg-obsidian px-1.5 py-0.5 text-[9px] font-black text-lime">HD</span>}
                       </div>
                       <div className="p-3">
                         <div className="truncate text-sm font-semibold">{e.name}</div>

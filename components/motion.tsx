@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
 import { cx } from '@/lib/utils';
+import { useT } from '@/lib/i18n';
 
 /** Fades and lifts its children into view the first time they scroll on screen. */
 export function Reveal({
@@ -46,10 +47,12 @@ export function Reveal({
 }
 
 /** Headline whose words rise out of a mask one after another. */
-export function SplitText({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+export function SplitText({ text: raw, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+  const t = useT();
+  const text = t(raw);
   const words = text.split(' ');
   return (
-    <span className={className} aria-label={text}>
+    <span className={className} aria-label={text} translate="no">
       {words.map((w, i) => (
         <span key={`${w}-${i}`} className="split-word" aria-hidden>
           <span style={{ '--w': i + delay } as CSSProperties}>{w}</span>

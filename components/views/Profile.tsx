@@ -1,22 +1,23 @@
 'use client';
 
-import { Bell, Bike, Camera, Droplets, Footprints, HeartPulse, KeyRound, Link2, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Trash2, UserX, Volume2, Watch } from 'lucide-react';
+import { Bell, Languages, Camera, Droplets, KeyRound, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Trash2, UserX, Volume2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { playRestAlert, unlockAudio } from '@/lib/audio';
-import { useNow, useStore } from '@/lib/store';
-import type { FoodLog, Gear, SoundType, UserProfile } from '@/lib/types';
+import { useStore } from '@/lib/store';
+import type { FoodLog, SoundType, UserProfile } from '@/lib/types';
 import { addDays, cx, dayKey, fmtClock, fmtDate, fmtNum, startOfDay, uid, weeklyStreaks } from '@/lib/utils';
 import { BarChart, LineChart, Ring } from '../charts';
-import { REST_PRESETS, useRest } from '../RestTimer';
+import { REST_PRESETS } from '../RestTimer';
 import { CountUp, Reveal, SplitText } from '../motion';
+import { LangSwitch } from '../LangSwitch';
 import { BadgeHalo, BadgesSheet, computeBadges, DevCheck, useBadgeSheet } from '../Badges';
 import { Avatar, avatarUrl, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
-const TABS = ['body', 'nutrition', 'gear', 'settings'] as const;
+const TABS = ['body', 'nutrition', 'settings'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { body: 'Body & Progress', nutrition: 'Nutrition', gear: 'Gear & Devices', settings: 'Settings' };
+const TAB_LABEL: Record<Tab, string> = { body: 'Body & Progress', nutrition: 'Nutrition', settings: 'Settings' };
 
 export function ProfileView() {
   const { state } = useStore();
@@ -111,7 +112,6 @@ export function ProfileView() {
 
       {tab === 'body' && <BodyTab />}
       {tab === 'nutrition' && <NutritionTab />}
-      {tab === 'gear' && <GearTab />}
       {tab === 'settings' && <SettingsTab />}
     </div>
   );
@@ -280,7 +280,7 @@ function BodyTab() {
                   ) : (
                     <span>
                       <Camera className="mx-auto mb-1" size={20} />
-                      Add {w} photo
+                      {w === 'before' ? 'Add before photo' : 'Add after photo'}
                     </span>
                   )}
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => upload(w, e.target.files?.[0])} />
@@ -489,174 +489,6 @@ function NutritionTab() {
   );
 }
 
-// ---------------- Gear & devices ----------------
-function GearTab() {
-  const { state, update } = useStore();
-  const toast = useToast();
-  const now = useNow(1000);
-  const rest = useRest();
-  const [adding, setAdding] = useState(false);
-  const [g, setG] = useState<Omit<Gear, 'id'>>({ name: '', kind: 'shoes', usage: 0, limit: 700, unit: 'km' });
-  const integ = state.settings.integrations;
-  const last = useMemo(() => [...state.workouts].sort((a, b) => b.date.localeCompare(a.date))[0], [state.workouts]);
-  const services: { k: keyof typeof integ; name: string; color: string }[] = [
-    { k: 'appleHealth', name: 'Apple Health', color: '#EF4444' },
-    { k: 'garmin', name: 'Garmin Connect', color: '#5ED6B4' },
-    { k: 'strava', name: 'Strava', color: '#f97316' },
-  ];
-  const icon = (k: Gear['kind']) => (k === 'shoes' ? <Footprints size={18} /> : k === 'bike' ? <Bike size={18} /> : k === 'racket' ? <HeartPulse size={18} /> : <Link2 size={18} />);
-  const a = state.active;
-
-  return (
-    <div id="gear" className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-      <div className="grid content-start gap-5">
-        <section className="card p-5">
-          <CardHead title="Connected Services" sub="Device sync preview, your choices save to your account" />
-          <ul className="grid gap-2">
-            {services.map((s) => (
-              <li key={s.k} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl text-sm font-black" style={{ background: `${s.color}22`, color: s.color }}>
-                  {s.name[0]}
-                </span>
-                <div className="flex-1">
-                  <div className="font-semibold">{s.name}</div>
-                  <div className="text-xs text-muted">{integ[s.k] ? 'Connected · syncing workouts & heart rate' : 'Not connected'}</div>
-                </div>
-                <Toggle
-                  checked={integ[s.k]}
-                  onChange={(v) => {
-                    update((d) => (d.settings.integrations[s.k] = v));
-                    toast(`${s.name} ${v ? 'connected' : 'disconnected'}`, v ? 'lime' : 'red');
-                  }}
-                  label={s.name}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="card p-5">
-          <CardHead title="My Gear" sub="Track mileage and hours, replace on time" action={<button className="btn-outline px-3 py-1.5 text-xs" onClick={() => setAdding(true)}><Plus size={14} /> Add</button>} />
-          <ul className="grid gap-2">
-            {state.gear.map((x) => {
-              const p = (x.usage / x.limit) * 100;
-              return (
-                <li key={x.id} className="rounded-2xl border border-line bg-raised p-3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-surface text-lime">{icon(x.kind)}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{x.name}</div>
-                      <div className="tnum text-xs text-muted">
-                        {fmtNum(x.usage, 1)} / {fmtNum(x.limit)} {x.unit}
-                      </div>
-                    </div>
-                    <button className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => update((d) => { const y = d.gear.find((z) => z.id === x.id); if (y) y.usage = Math.round((y.usage + (x.unit === 'km' ? 5 : 1)) * 10) / 10; })}>
-                      +{x.unit === 'km' ? '5 km' : '1 h'}
-                    </button>
-                    <button className="text-zinc-500 hover:text-alert" onClick={() => update((d) => void (d.gear = d.gear.filter((z) => z.id !== x.id)))} aria-label={`Delete ${x.name}`}>
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                  <Progress className="mt-2" value={p} color={p > 85 ? '#EF4444' : p > 65 ? '#F59E0B' : '#A3E635'} />
-                  {p > 85 && <div className="mt-1 text-xs text-alert">Time to replace soon</div>}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </div>
-      <div className="grid content-start gap-5">
-        <section className="card p-5">
-          <CardHead title={<span className="flex items-center gap-2"><Watch size={16} className="text-lime" /> Smartwatch Companion</span>} sub={a ? 'Mirroring your live session' : 'Shows your next or last session'} />
-          <div className="mx-auto w-48">
-            <div className="mx-auto h-6 w-24 rounded-t-xl bg-zinc-800" />
-            <div className="rounded-[42px] border-[6px] border-zinc-700 bg-black p-4 shadow-2xl">
-              <div className="flex aspect-square flex-col items-center justify-center rounded-[30px] text-center">
-                {a ? (
-                  <>
-                    <Ring value={rest.active ? rest.remaining : 1} max={rest.active ? rest.duration : 1} size={86} stroke={7} color={rest.active ? '#5ED6B4' : '#A3E635'}>
-                      <span className="tnum text-sm font-bold">{rest.active ? fmtClock(rest.remaining) : fmtClock((now - a.startedAt) / 1000)}</span>
-                    </Ring>
-                    <div className="mt-2 max-w-full truncate text-xs font-semibold">{a.title}</div>
-                    <div className="text-[10px] text-muted">{rest.active ? 'Rest' : 'Elapsed'}</div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-[10px] text-muted">Last workout</div>
-                    <div className="mt-1 text-sm font-semibold">{last?.title ?? '-'}</div>
-                    <div className="tnum mt-1 text-2xl font-bold text-lime">{last ? `${Math.round(last.durationSec / 60)}m` : '-'}</div>
-                    <div className="tnum text-[10px] text-muted">{last ? `${fmtNum(last.calories)} kcal` : ''}</div>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="mx-auto h-6 w-24 rounded-b-xl bg-zinc-800" />
-          </div>
-        </section>
-        <section className="card p-5">
-          <CardHead title="Lock Screen Live Activity" sub="Preview of the iPhone lock screen widget" />
-          <div className="rounded-3xl bg-gradient-to-br from-sky-900 via-slate-900 to-lime-900/60 p-4">
-            <div className="glass rounded-2xl p-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-lime">TRAAX · Active Workout</span>
-                <span className="tnum text-muted">{a ? fmtClock((now - a.startedAt) / 1000) : 'Idle'}</span>
-              </div>
-              <div className="mt-2 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold">{a?.entries[0] ? a.title : 'No active session'}</div>
-                  <div className="tnum text-xs text-muted">{a ? `Rest timer ${rest.active ? fmtClock(rest.remaining) : '--:--'}` : 'Start a workout to see it here'}</div>
-                </div>
-                <Ring value={a ? a.entries.reduce((x, e) => x + e.sets.filter((s) => s.done).length, 0) : 0} max={Math.max(1, a ? a.entries.reduce((x, e) => x + e.sets.length, 0) : 1)} size={44} stroke={5}>
-                  <span className="text-[10px]" />
-                </Ring>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <Modal
-        open={adding}
-        onClose={() => setAdding(false)}
-        title="Add Gear"
-        size="sm"
-        footer={
-          <button
-            className="btn-primary w-full"
-            disabled={!g.name.trim()}
-            onClick={() => {
-              update((d) => d.gear.push({ ...g, id: uid('g'), name: g.name.trim() }));
-              setAdding(false);
-              setG({ name: '', kind: 'shoes', usage: 0, limit: 700, unit: 'km' });
-            }}
-          >
-            Save Gear
-          </button>
-        }
-      >
-        <div className="grid gap-3 p-5">
-          <input className="input" placeholder="e.g. Trail shoes" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} />
-          <Segmented
-            className="w-full"
-            options={['shoes', 'racket', 'bike', 'other'] as const}
-            value={g.kind}
-            onChange={(kind) => setG({ ...g, kind, unit: kind === 'racket' ? 'h' : 'km', limit: kind === 'racket' ? 300 : kind === 'bike' ? 5000 : 700 })}
-          />
-          <div className="grid grid-cols-2 gap-3 text-xs text-muted">
-            <label>
-              Current ({g.unit})
-              <NumberStepper value={g.usage} max={100000} onChange={(v) => setG({ ...g, usage: v })} />
-            </label>
-            <label>
-              Replace at ({g.unit})
-              <NumberStepper value={g.limit} max={100000} onChange={(v) => setG({ ...g, limit: Math.max(1, v) })} />
-            </label>
-          </div>
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
 // ---------------- Settings ----------------
 function SettingsTab() {
   const { state, update, clearTrainingData, logout, setUser, sync } = useStore();
@@ -683,6 +515,10 @@ function SettingsTab() {
   };
   return (
     <div id="settings" className="grid gap-5 lg:grid-cols-2">
+      <section className="card p-5 lg:col-span-2">
+        <CardHead title="Language" sub="Choose the language of the whole app" action={<Languages size={18} className="text-muted" />} />
+        <LangSwitch long onChange={(l) => update((d) => void (d.settings.language = l))} />
+      </section>
       <section className="card p-5">
         <CardHead title="Rest Timer" sub="Default interval and behaviour" />
         <div className="flex flex-wrap gap-1.5">
@@ -781,7 +617,7 @@ function SettingsTab() {
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Clear Your Training Data?"
-        subtitle="Workouts, routines, food logs, body stats and gear are removed. Your account, settings, mutuals and posts stay."
+        subtitle="Workouts, routines, food logs and body stats are removed. Your account, settings, mutuals and posts stay."
         size="sm"
         footer={
           <div className="grid grid-cols-2 gap-2">
