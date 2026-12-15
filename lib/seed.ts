@@ -33,7 +33,7 @@ export function emptyPersonal(): PersonalData {
 }
 
 export function emptySocial(): SocialData {
-  return { friends: [], people: {}, posts: [], notifications: [], clubs: [], events: [], polls: [] };
+  return { dmUnread: 0, friends: [], people: {}, posts: [], notifications: [], clubs: [], events: [], polls: [] };
 }
 
 function arr<T>(v: unknown): T[] {
@@ -182,6 +182,7 @@ export function toFriend(d: FriendDto): Friend {
 
 export interface SocialDto {
   meId: string;
+  dmUnread?: number;
   friends: FriendDto[];
   people: SocialData['people'];
   posts: Post[];
@@ -195,6 +196,7 @@ export interface SocialDto {
 export function toSocial(d: SocialDto): SocialData {
   const me = (id: string) => (id === d.meId ? 'me' : id);
   return {
+    dmUnread: d.dmUnread ?? 0,
     friends: d.friends.map(toFriend),
     people: d.people ?? {},
     posts: d.posts.map((p) => ({ ...p, author: me(p.author), exercises: Array.isArray(p.exercises) ? p.exercises : [], comments: p.comments.map((c) => ({ ...c, author: me(c.author) })) })),

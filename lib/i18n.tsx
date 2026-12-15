@@ -48,6 +48,18 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) must be text\.$/, (_, a) => `${id(a)} harus berupa teks.`],
   [/^Invalid (.+)\.$/, (_, a) => `${id(a)} tidak valid.`],
   [/^Open (.+)$/, (_, a) => `Buka ${id(a)}`],
+  [/^Chat with (.+)$/, (_, a) => `Obrolan dengan ${a}`],
+  [/^Message (.+)$/, (_, a) => `Kirim pesan ke ${a}`],
+  [/^Challenge (.+), scores come from logged workouts$/, (_, a) => `Tantang ${a}, skor diambil dari latihan yang dicatat`],
+  [/^Waiting for (.+) to accept$/, (_, a) => `Menunggu ${a} menerima`],
+  [/^Waiting for (.+) to train this week$/, (_, a) => `Menunggu ${a} latihan minggu ini`],
+  [/^Waiting for (.+)$/, (_, a) => `Menunggu ${a}`],
+  [/^(.+) won this duel$/, (_, a) => `${a} memenangkan duel ini`],
+  [/^(.+) challenged you to a duel\.$/, (_, a) => `${a} menantangmu duel.`],
+  [/^(.+) accepted your duel\. Game on\.$/, (_, a) => `${a} menerima duelmu. Ayo mulai.`],
+  [/^(.+) declined your duel\.$/, (_, a) => `${a} menolak duelmu.`],
+  [/^Duel finished\. The winner did (.+)\.$/, (_, a) => `Duel selesai. Pemenangnya mencatat ${a}.`],
+  [/^Duel finished in a draw, (.+) each\.$/, (_, a) => `Duel berakhir seri, masing-masing ${a}.`],
 ];
 
 const DATE_WORDS: Record<string, string> = {

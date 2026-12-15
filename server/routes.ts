@@ -18,6 +18,7 @@ import {
   verifyPassword,
   type SessionUser,
 } from './auth';
+import { dmUnread, registerChat } from './chat';
 import { one, q, tx } from './db';
 import { HttpError, int, json, optStr, readJson, str, uuid } from './http';
 
@@ -443,6 +444,7 @@ route('GET', '/api/social', async (req) => {
 
   return json({
     meId: u.id,
+    dmUnread: await dmUnread(u.id),
     friends: friends.map((f) => friendDto(f, look)),
     people,
     posts: posts.map((p) => ({
@@ -809,6 +811,8 @@ route('GET', '/api/health', async () => {
   const row = await one<{ ok: number }>(`SELECT 1 AS ok`);
   return json({ ok: row?.ok === 1 });
 });
+
+registerChat(route, { isMutual, notify });
 
 // ---------------------------------------------------------------- router
 export async function handle(req: Request): Promise<Response> {

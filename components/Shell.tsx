@@ -21,6 +21,7 @@ import {
   Users,
   UtensilsCrossed,
   X,
+  MessageCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -44,6 +45,7 @@ import { Avatar, avatarUrl, Modal, useToast } from './ui';
 export const NAV = [
   { href: '/', label: 'Today', icon: Home },
   { href: '/feed', label: 'Social Feed', icon: Users },
+  { href: '/chat', label: 'Chats', icon: MessageCircle },
   { href: '/exercises', label: 'Exercises A-Z', icon: ListOrdered },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/calendar', label: 'Calendar', icon: CalendarDays },
@@ -118,6 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <n.icon size={18} className={cx('transition-transform duration-300 group-hover:scale-110', on ? 'text-lime' : 'text-zinc-500 group-hover:text-zinc-300')} />
                 {n.label}
                 {n.href === '/feed' && unread > 0 && <span className="num ml-auto rounded-full bg-alert px-1.5 text-[11px] text-white">{unread}</span>}
+                {n.href === '/chat' && state.dmUnread > 0 && <span className="num ml-auto rounded-full bg-lime px-1.5 text-[11px] text-obsidian">{state.dmUnread}</span>}
               </Link>
             );
           })}
@@ -140,6 +143,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="ml-auto flex items-center gap-2">
           <Link href="/workout" className="btn-primary h-10">
             <Activity size={16} /> {state.active ? 'Resume Workout' : 'Start Workout'}
+          </Link>
+          <Link href="/chat" className="focus-ring relative grid h-10 w-10 place-items-center rounded-full border border-white/[0.07] bg-surface/70 text-zinc-300 hover:text-white" aria-label="Chats">
+            <MessageCircle size={18} />
+            {state.dmUnread > 0 && <span className="num absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-lime px-1 text-[10px] text-obsidian">{state.dmUnread}</span>}
           </Link>
           <button onClick={() => setNotifOpen(true)} className="focus-ring relative grid h-10 w-10 place-items-center rounded-full border border-white/[0.07] bg-surface/70 text-zinc-300 hover:text-white" aria-label="Notifications">
             <Bell size={18} />
@@ -173,6 +180,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <button onClick={() => setSearchOpen(true)} className="grid h-9 w-9 place-items-center rounded-full text-zinc-300" aria-label="Search">
             <Search size={19} />
           </button>
+          <Link href="/chat" className="relative grid h-9 w-9 place-items-center rounded-full text-zinc-300" aria-label="Chats">
+            <MessageCircle size={19} />
+            {state.dmUnread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-lime px-1 text-[9px] text-obsidian">{state.dmUnread}</span>}
+          </Link>
           <button onClick={() => setNotifOpen(true)} className="relative grid h-9 w-9 place-items-center rounded-full text-zinc-300" aria-label="Notifications">
             <Bell size={19} />
             {unread > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-alert" />}

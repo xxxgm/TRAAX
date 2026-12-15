@@ -414,6 +414,8 @@ export interface PersonalData {
 
 /** Shared data, loaded from the social API for the signed-in user. */
 export interface SocialData {
+  /** unread direct messages */
+  dmUnread: number;
   friends: Friend[];
   people: Record<string, Person>;
   posts: Post[];

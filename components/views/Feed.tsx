@@ -1,6 +1,7 @@
 'use client';
 
-import { Camera, Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Camera, Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { toFriend } from '@/lib/seed';
@@ -493,6 +494,9 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
     if (f.status === 'mutual')
       return (
         <div className="flex gap-1.5">
+          <Link href={`/chat#${f.id}`} className="btn-ghost px-2.5 py-2" aria-label={`Message ${f.name}`} title="Message">
+            <MessageCircle size={14} />
+          </Link>
           <button className="btn-primary px-3 py-2 text-xs" disabled={loading} onClick={() => void invite(f)}>
             Invite Workout
           </button>
@@ -630,6 +634,16 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
               ) : null}
               <span className={friend.online ? 'text-lime' : ''}>{friend.activity}</span>
             </div>
+            {friend.status === 'mutual' && (
+              <div className="grid grid-cols-2 gap-2">
+                <Link href={`/chat#${friend.id}`} onClick={onClose} className="btn-primary h-11">
+                  <MessageCircle size={16} /> Message
+                </Link>
+                <Link href={`/chat#${friend.id}:duel`} onClick={onClose} className="btn-ghost h-11 border-amber/30 text-amber">
+                  <Swords size={16} /> Duel
+                </Link>
+              </div>
+            )}
             <div>
               <div className="eyebrow mb-2">Volume in the Last 7 Days</div>
               {[
