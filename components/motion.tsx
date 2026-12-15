@@ -47,9 +47,9 @@ export function Reveal({
 }
 
 /** Headline whose words rise out of a mask one after another. */
-export function SplitText({ text: raw, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+export function SplitText({ text: raw, className, delay = 0, keep = false }: { text: string; className?: string; delay?: number; /** keep the English text in every language */ keep?: boolean }) {
   const t = useT();
-  const text = t(raw);
+  const text = keep ? raw : t(raw);
   const words = text.split(' ');
   return (
     <span className={className} aria-label={text} translate="no">

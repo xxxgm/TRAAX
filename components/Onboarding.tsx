@@ -102,14 +102,15 @@ export function Onboarding({ boot }: { boot: Boot }) {
             <div key="intro" className="flex flex-col items-center text-center animate-page-in">
               <LangSwitch long className="mb-6" />
               <Wordmark height={20} />
-              <h1 className="display-i mt-7 text-[46px] leading-[1.04] md:text-[76px]">
-                <SplitText text="Every Rep," />{' '}
-                <span className="text-celadon">
-                  <SplitText text="Every Run," delay={2} />
-                </span>
+              <h1 className="display-i mt-7 text-[46px] leading-[1.04] md:text-[76px]" translate="no">
+                <SplitText text="Every Rep, Every Run," keep />
                 <br />
-                <SplitText text="On TRAAX" delay={4} />
+                <SplitText text="On" delay={4} keep />{' '}
+                <SplitText text="TRAAX" delay={5} keep className="text-lime" />
               </h1>
+              <p className="mt-4 text-[15px] font-medium tracking-wide text-zinc-300 animate-fade-up md:text-[17px]" translate="no">
+                Track every move with <span className="font-semibold text-lime">TRAAX!</span>
+              </p>
               <div className="mt-9 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
                 <button className="btn-primary h-12 px-7 text-base" onClick={() => setMode('goal')}>
                   Get Started <ArrowRight size={18} />
