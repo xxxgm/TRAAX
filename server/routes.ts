@@ -5,6 +5,7 @@ import {
   createSession,
   destroySession,
   hashPassword,
+  isDeveloper,
   publicUser,
   recordFailedAttempt,
   requireUser,
@@ -204,6 +205,41 @@ route('PUT', '/api/photos', async (req) => {
   return json({ ok: true });
 });
 
+// ---------------------------------------------------------------- profile photo
+route('PUT', '/api/avatar', async (req) => {
+  const u = await requireUser(req);
+  const b = await readJson(req, 1024 * 1024);
+  const m = typeof b.dataUrl === 'string' ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(b.dataUrl) : null;
+  if (!m) throw new HttpError(400, 'Photo must be a JPEG, PNG or WebP image.');
+  const data = Buffer.from(m[2], 'base64');
+  if (data.length > 600 * 1024) throw new HttpError(413, 'That photo is too large. Try a smaller one.');
+  const row = await tx(async (c) => {
+    await q(
+      `INSERT INTO user_avatars (user_id, mime, data) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, updated_at = NOW()`,
+      [u.id, m[1], data],
+      c,
+    );
+    // A fresh stamp every time, so a removed then re-added photo never hits a stale cache.
+    return one<{ avatar_v: number }>(`UPDATE users SET avatar_v = GREATEST(avatar_v + 1, EXTRACT(EPOCH FROM NOW())::int) WHERE id = $1 RETURNING avatar_v`, [u.id], c);
+  });
+  return json({ avatarV: row!.avatar_v });
+});
+
+route('DELETE', '/api/avatar', async (req) => {
+  const u = await requireUser(req);
+  await q(`DELETE FROM user_avatars WHERE user_id = $1`, [u.id]);
+  await q(`UPDATE users SET avatar_v = 0 WHERE id = $1`, [u.id]);
+  return json({ avatarV: 0 });
+});
+
+route('GET', '/api/users/:id/avatar', async (req, [id]) => {
+  await requireUser(req);
+  const m = await one<{ mime: string; data: Buffer }>(`SELECT mime, data FROM user_avatars WHERE user_id = $1`, [uuid(id, 'user')]);
+  if (!m) throw new HttpError(404, 'Photo not found.');
+  return new Response(new Uint8Array(m.data), { headers: { 'content-type': m.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
+});
+
 function cleanPoints(v: unknown, max: number): [number, number][] {
   if (!Array.isArray(v)) return [];
   const out: [number, number][] = [];
@@ -276,13 +312,28 @@ interface UserRow {
   follows_me: boolean;
 }
 
-function friendDto(r: UserRow) {
+type Look = Map<string, { av: number; dev: boolean }>;
+
+/** Profile photo version and developer badge for a set of users, in one query. */
+async function looks(ids: (string | null | undefined)[]): Promise<Look> {
+  const list = [...new Set(ids.filter((x): x is string => !!x))];
+  const out: Look = new Map();
+  if (!list.length) return out;
+  const rows = await q<{ id: string; email: string; handle: string; avatar_v: number }>(`SELECT id, email, handle, avatar_v FROM users WHERE id = ANY($1::uuid[])`, [list]);
+  for (const r of rows) out.set(r.id, { av: r.avatar_v ?? 0, dev: isDeveloper(r.email, r.handle) });
+  return out;
+}
+
+function friendDto(r: UserRow, look?: Look) {
   const fresh = r.live_at && Date.now() - new Date(r.live_at).getTime() < 120_000;
+  const l = look?.get(r.id);
   return {
     id: r.id,
     name: r.name,
     handle: r.handle,
     hue: r.hue,
+    av: l?.av ?? 0,
+    dev: l?.dev ?? false,
     gym: r.gym,
     xp: r.xp,
     status: r.i_follow && r.follows_me ? 'mutual' : r.i_follow ? 'following' : 'follower',
@@ -375,7 +426,7 @@ route('GET', '/api/social', async (req) => {
       )
     : [];
 
-  const people: Record<string, { name: string; hue: number }> = {};
+  const people: Record<string, { name: string; hue: number; av?: number; dev?: boolean }> = {};
   const addPerson = (id: string | null, name: string | null, hue: number | null) => {
     if (id && name) people[id] = { name, hue: hue ?? 90 };
   };
@@ -385,10 +436,14 @@ route('GET', '/api/social', async (req) => {
   notifications.forEach((n) => addPerson(n.from_user, n.name, n.hue));
   polls.forEach((p) => addPerson(p.user_id, p.name, p.hue));
   votes.forEach((v) => addPerson(v.user_id, v.name, v.hue));
+  const look = await looks(Object.keys(people));
+  for (const [id, l] of look) {
+    if (people[id]) Object.assign(people[id], l.av ? { av: l.av } : {}, l.dev ? { dev: true } : {});
+  }
 
   return json({
     meId: u.id,
-    friends: friends.map(friendDto),
+    friends: friends.map((f) => friendDto(f, look)),
     people,
     posts: posts.map((p) => ({
       ...p.payload,
@@ -430,7 +485,8 @@ route('GET', '/api/users/search', async (req) => {
       ORDER BY (LOWER(u.handle) = $3) DESC, u.name LIMIT 20`,
     [u.id, like, term],
   );
-  return json({ users: rows.map((r) => ({ ...friendDto(r), status: r.i_follow && r.follows_me ? 'mutual' : r.i_follow ? 'following' : r.follows_me ? 'follower' : 'none', live: null })) });
+  const look = await looks(rows.map((r) => r.id));
+  return json({ users: rows.map((r) => ({ ...friendDto(r, look), status: r.i_follow && r.follows_me ? 'mutual' : r.i_follow ? 'following' : r.follows_me ? 'follower' : 'none', live: null })) });
 });
 
 route('POST', '/api/follow/:id', async (req, [id]) => {
@@ -467,7 +523,7 @@ route('GET', '/api/users/:id', async (req, [id]) => {
     `SELECT payload FROM posts WHERE user_id = $1 AND payload->'routine' IS NOT NULL AND (privacy = 'public' OR $2::boolean) ORDER BY created_at DESC LIMIT 5`,
     [r.id, r.i_follow && r.follows_me],
   );
-  return json({ user: friendDto(r), routines: routines.map((p) => p.payload.routine).filter(Boolean) });
+  return json({ user: friendDto(r, await looks([r.id])), routines: routines.map((p) => p.payload.routine).filter(Boolean) });
 });
 
 route('POST', '/api/invite/:id', async (req, [id]) => {
@@ -655,8 +711,9 @@ route('GET', '/api/clubs/:id/messages', async (req, [id]) => {
         WHERE m.club_id = $1 ORDER BY m.created_at DESC LIMIT 100) t ORDER BY created_at`,
     [id],
   );
-  const people: Record<string, { name: string; hue: number }> = {};
+  const people: Record<string, { name: string; hue: number; av?: number; dev?: boolean }> = {};
   rows.forEach((r) => (people[r.user_id] = { name: r.name, hue: r.hue }));
+  for (const [pid, l] of await looks(Object.keys(people))) Object.assign(people[pid], { av: l.av, dev: l.dev });
   return json({ messages: rows.map((r) => ({ id: r.id, clubId: id, author: r.user_id, text: r.text, at: r.created_at })), people });
 });
 

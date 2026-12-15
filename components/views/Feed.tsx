@@ -14,7 +14,8 @@ import { RouteCard, LiveMutuals } from '../LiveTracking';
 import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
-import { Avatar, CardHead, Modal, Segmented, useToast } from '../ui';
+import { NameWithCheck } from '../Badges';
+import { Avatar, avatarUrl, CardHead, Modal, Segmented, useToast } from '../ui';
 
 export function FeedView() {
   const [tab, setTab] = useState<'feed' | 'mutuals'>('feed');
@@ -61,10 +62,10 @@ export function usePerson() {
   const { state } = useStore();
   return useCallback(
     (id: string) => {
-      if (id === 'me') return { name: state.user.name, hue: state.user.hue, me: true };
+      if (id === 'me') return { name: state.user.name, hue: state.user.hue, me: true, src: avatarUrl(state.user.id, state.user.avatarV), dev: state.user.dev };
       const f = state.friends.find((x) => x.id === id);
       const p = state.people[id];
-      return { name: f?.name ?? p?.name ?? 'TRAAX athlete', hue: f?.hue ?? p?.hue ?? 200, me: false };
+      return { name: f?.name ?? p?.name ?? 'TRAAX athlete', hue: f?.hue ?? p?.hue ?? 200, me: false, src: avatarUrl(id, f?.av || p?.av), dev: !!(f?.dev || p?.dev) };
     },
     [state.user, state.friends, state.people],
   );
@@ -82,7 +83,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [profile, setProfile] = useState<Friend | null>(null);
   const posts = [...state.posts].sort((a, b) => b.at.localeCompare(a.at));
   const mutuals = state.friends.filter((f) => f.status === 'mutual');
-  const board = [...mutuals.map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true }].sort((a, b) => b.xp - a.xp).slice(0, 6);
+  const board = [...mutuals.map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false, src: avatarUrl(f.id, f.av), dev: f.dev })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true, src: avatarUrl(state.user.id, state.user.avatarV), dev: state.user.dev }].sort((a, b) => b.xp - a.xp).slice(0, 6);
 
   useEffect(() => {
     void refreshSocial();
@@ -138,7 +139,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
         <LiveMutuals />
         <div className="card p-3">
           <div className="flex items-center gap-3">
-            <Avatar name={state.user.name} me size={36} />
+            <Avatar name={state.user.name} me size={36} src={avatarUrl(state.user.id, state.user.avatarV)} />
             <input className="input border-transparent bg-transparent px-1" placeholder={shot ? 'Add a caption' : 'How is your training going?'} value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
             <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => setCamera(true)} aria-label="Open dual camera" title="Dual Cam">
               <Camera size={17} />
@@ -199,10 +200,10 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     }}
                     aria-label={`Open ${a.name}`}
                   >
-                    <Avatar name={a.name} hue={a.hue} me={a.me} size={40} />
+                    <Avatar name={a.name} hue={a.hue} me={a.me} size={40} src={a.src} />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold">{a.me ? 'You' : a.name}</div>
+                    <NameWithCheck name={a.me ? 'You' : a.name} dev={a.dev} className="max-w-full font-semibold" />
                     <div className="flex items-center gap-1.5 truncate text-xs text-muted">
                       {timeAgo(p.at)}
                       {p.location && (
@@ -243,7 +244,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 </div>
                 {p.media?.includes('a') ? (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
-                    <DualPhoto srcA={`/api/posts/${p.id}/media/a`} srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null} />
+                    <DualPhoto srcA={`/api/posts/${p.id}/media/a`} srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null} saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`} />
                   </button>
                 ) : p.route && p.route.length > 1 ? (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
@@ -312,7 +313,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
             <div className="flex flex-wrap gap-3">
               {mutuals.map((f) => (
                 <button key={f.id} onClick={() => setProfile(f)} className="flex w-14 flex-col items-center gap-1 text-center">
-                  <Avatar name={f.name} hue={f.hue} size={44} online={f.online} />
+                  <Avatar name={f.name} hue={f.hue} size={44} online={f.online} src={avatarUrl(f.id, f.av)} />
                   <span className="w-full truncate text-[11px] text-muted">{f.name.split(' ')[0]}</span>
                 </button>
               ))}
@@ -325,8 +326,8 @@ function FeedList({ onFind }: { onFind: () => void }) {
             {board.map((f, i) => (
               <li key={f.id} className={cx('flex items-center gap-3 rounded-xl px-2 py-1.5', f.me && 'bg-lime/10')}>
                 <span className={cx('num w-5 text-center text-lg', i < 3 ? 'text-amber' : 'text-muted')}>{i + 1}</span>
-                <Avatar name={f.name} hue={f.hue} size={30} me={f.me} />
-                <span className="min-w-0 flex-1 truncate text-sm">{f.me ? 'You' : f.name}</span>
+                <Avatar name={f.name} hue={f.hue} size={30} me={f.me} src={f.src} />
+                <NameWithCheck name={f.me ? 'You' : f.name} dev={f.dev} size={13} className="min-w-0 flex-1 text-sm" />
                 <span className="num text-lg">{fmtNum(f.xp)}</span>
               </li>
             ))}
@@ -405,10 +406,10 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
               const ca = person(c.author);
               return (
                 <li key={c.id} className="flex gap-3 animate-fade-up">
-                  <Avatar name={ca.name} hue={ca.hue} me={ca.me} size={32} />
+                  <Avatar name={ca.name} hue={ca.hue} me={ca.me} size={32} src={ca.src} />
                   <div className="min-w-0 flex-1 rounded-2xl bg-raised px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold">{ca.me ? 'You' : ca.name}</span>
+                      <NameWithCheck name={ca.me ? 'You' : ca.name} dev={ca.dev} size={13} className="font-semibold" />
                       <span className="text-muted">{timeAgo(c.at)}</span>
                     </div>
                     <p className="text-sm text-zinc-300">{c.text}</p>
@@ -554,9 +555,9 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
         {list.map((f, i) => (
           <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className="card flex items-center gap-3 p-3 animate-fade-up">
             <button onClick={() => (f.status === 'mutual' ? setProfile(f) : undefined)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <Avatar name={f.name} hue={f.hue} size={44} online={f.status === 'mutual' ? f.online : undefined} />
+              <Avatar name={f.name} hue={f.hue} size={44} online={f.status === 'mutual' ? f.online : undefined} src={avatarUrl(f.id, f.av)} />
               <span className="min-w-0">
-                <span className="block truncate font-semibold">{f.name}</span>
+                <NameWithCheck name={f.name} dev={f.dev} className="flex font-semibold" />
                 <span className="block truncate text-xs text-muted">
                   @{f.handle}
                   {f.gym ? ` · ${f.gym}` : ''}
@@ -602,12 +603,12 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
   }, [friend]);
 
   return (
-    <Modal open={!!friend} onClose={onClose} title={friend?.name} subtitle={friend ? `@${friend.handle} · ${friend.status === 'mutual' ? 'Mutual' : 'Following'}` : undefined} size="lg">
+    <Modal open={!!friend} onClose={onClose} title={friend ? <NameWithCheck name={friend.name} dev={friend.dev} size={20} /> : undefined} subtitle={friend ? `@${friend.handle} · ${friend.status === 'mutual' ? 'Mutual' : 'Following'}` : undefined} size="lg">
       {friend && (
         <div className="grid gap-5 p-5 md:grid-cols-2">
           <div className="grid content-start gap-4">
             <div className="flex items-center gap-4">
-              <Avatar name={friend.name} hue={friend.hue} size={64} online={friend.online} />
+              <Avatar name={friend.name} hue={friend.hue} size={64} online={friend.online} src={avatarUrl(friend.id, friend.av)} />
               <div className="grid flex-1 grid-cols-3 text-center">
                 {[
                   [friend.workouts, 'Workouts'],

@@ -1,10 +1,11 @@
 'use client';
 
-import { Camera, ImagePlus, Loader2, RefreshCcw, RotateCcw, X, Zap } from 'lucide-react';
+import { Camera, Check, Download, ImagePlus, Loader2, RefreshCcw, RotateCcw, X, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/utils';
-import { Monogram } from './Logo';
+import { BRAND_GREEN, Monogram, Wordmark } from './Logo';
+import { useToast } from './ui';
 
 export interface DualShot {
   a: string;
@@ -275,7 +276,183 @@ function UploadPair({ error, onDone }: { error: string; onDone: (s: DualShot) =>
 }
 
 /** Feed display, main photo with the inset selfie in the corner. Tap the inset to swap. */
-export function DualPhoto({ srcA, srcB, className }: { srcA: string; srcB?: string | null; className?: string }) {
+// ---------------------------------------------------------------- watermark and saving
+const WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 953 182" width="953" height="182"><clipPath id="c"><rect x="-2" y="0" width="960" height="182"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="20"><polygon points="18,0 119,0 108,28 0,28" fill="#fff" stroke="none"/><rect x="73" y="10" width="30" height="172" fill="#fff" stroke="none"/><polygon points="129,0 177,0 159,28 111,28" fill="${BRAND_GREEN}" stroke="none"/><path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210"/><path d="M278,93 L340,192"/><path d="M391,196 L470.5,-14 L550,196" stroke-miterlimit="12"/><path d="M593,196 L672.5,-14 L752,196" stroke-miterlimit="12"/><path d="M792,-8 L947,190 M947,-8 L792,190"/></g></svg>`;
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not load the photo'));
+    img.src = src;
+  });
+}
+
+function coverDraw(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * s;
+  const dh = img.naturalHeight * s;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Soft blur without ctx.filter (Safari), by drawing small then scaling up. Padding lets the blur fade out. */
+function softLayer(mark: HTMLImageElement, w: number, h: number, factor: number, pad: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round((w + pad * 2) / factor));
+  c.height = Math.max(1, Math.round((h + pad * 2) / factor));
+  const x = c.getContext('2d')!;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(mark, pad / factor, pad / factor, w / factor, h / factor);
+  return c;
+}
+
+/** Flattens a dual photo into one 3:4 JPEG with the selfie inset and a soft TRAAX mark. */
+export async function composeDual(srcA: string, srcB?: string | null): Promise<Blob> {
+  const [main, inset, mark] = await Promise.all([
+    loadImage(srcA),
+    srcB ? loadImage(srcB) : Promise.resolve(null),
+    loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(WORDMARK_SVG)}`),
+  ]);
+  const W = MAIN_W;
+  const H = MAIN_H;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  coverDraw(ctx, main, 0, 0, W, H);
+  if (inset) {
+    const iw = Math.round(W * 0.28);
+    const ih = Math.round(iw * (4 / 3));
+    const x = 40;
+    const y = 40;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 24;
+    roundRect(ctx, x - 6, y - 6, iw + 12, ih + 12, 40);
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, x, y, iw, ih, 34);
+    ctx.clip();
+    coverDraw(ctx, inset, x, y, iw, ih);
+    ctx.restore();
+  }
+  // gentle shade so the mark reads on bright photos
+  const g = ctx.createLinearGradient(0, H - 300, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,.38)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, H - 300, W, 300);
+  const mw = 250;
+  const mh = mw * (182 / 953);
+  const mx = (W - mw) / 2;
+  const my = H - mh - 58;
+  ctx.globalAlpha = 0.45;
+  ctx.drawImage(softLayer(mark, mw, mh, 8, 48), mx - 48, my - 48, mw + 96, mh + 96);
+  ctx.globalAlpha = 0.75;
+  ctx.drawImage(softLayer(mark, mw, mh, 2.2, 10), mx - 10, my - 10, mw + 20, mh + 20);
+  ctx.globalAlpha = 1;
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));
+}
+
+/** Opens the share sheet on phones (Save Image puts it in the gallery), downloads elsewhere. */
+export async function saveBlob(blob: Blob, filename: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch && typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'cancelled';
+      if ((e as Error).name === 'NotAllowedError') throw e;
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'downloaded';
+}
+
+/** Soft TRAAX wordmark that sits at the bottom of every dual photo. */
+export function PhotoMark() {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-1/4 items-end justify-center bg-gradient-to-t from-black/40 to-transparent pb-[4.2%]" aria-hidden>
+      <span className="relative block">
+        <Wordmark height={14} className="wm-glow absolute inset-0" />
+        <Wordmark height={14} className="wm-soft relative" />
+      </span>
+    </div>
+  );
+}
+
+function SaveButton({ srcA, srcB, name }: { srcA: string; srcB?: string | null; name: string }) {
+  const toast = useToast();
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const pending = useRef<{ key: string; p: Promise<Blob> } | null>(null);
+  const key = `${srcA}|${srcB ?? ''}`;
+  const prepare = () => {
+    if (!pending.current || pending.current.key !== key) {
+      const p = composeDual(srcA, srcB);
+      p.catch(() => undefined);
+      pending.current = { key, p };
+    }
+    return pending.current.p;
+  };
+  return (
+    <button
+      type="button"
+      aria-label="Save photo"
+      onPointerDown={() => void prepare()}
+      onClick={async (e) => {
+        e.stopPropagation();
+        if (state === 'busy') return;
+        setState('busy');
+        try {
+          const blob = await prepare();
+          const r = await saveBlob(blob, `${name}.jpg`);
+          if (r === 'cancelled') {
+            setState('idle');
+            return;
+          }
+          setState('done');
+          if (r === 'downloaded') toast('Photo saved', 'lime');
+          setTimeout(() => setState('idle'), 1800);
+        } catch (err) {
+          setState('idle');
+          if ((err as Error).name === 'NotAllowedError') toast('Photo ready. Tap save again', 'cyan');
+          else {
+            pending.current = null;
+            toast((err as Error).message || 'Could not save the photo', 'red');
+          }
+        }
+      }}
+      className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-md transition-transform hover:bg-black/60 active:scale-90"
+    >
+      {state === 'busy' ? <Loader2 size={16} className="animate-spin" /> : state === 'done' ? <Check size={16} className="text-lime" /> : <Download size={16} />}
+    </button>
+  );
+}
+
+export function DualPhoto({ srcA, srcB, className, saveName }: { srcA: string; srcB?: string | null; className?: string; saveName?: string }) {
   const [swap, setSwap] = useState(false);
   const main = swap && srcB ? srcB : srcA;
   const inset = swap ? srcA : srcB;
@@ -283,6 +460,7 @@ export function DualPhoto({ srcA, srcB, className }: { srcA: string; srcB?: stri
     <div className={cx('relative aspect-[4/5] w-full overflow-hidden bg-[#0b1311]', className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={main} alt="Workout photo" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      <PhotoMark />
       {inset && (
         <button
           type="button"
@@ -297,6 +475,7 @@ export function DualPhoto({ srcA, srcB, className }: { srcA: string; srcB?: stri
           <img src={inset} alt="Selfie" loading="lazy" className="h-full w-full object-cover" />
         </button>
       )}
+      {saveName && <SaveButton srcA={main} srcB={inset} name={saveName} />}
     </div>
   );
 }

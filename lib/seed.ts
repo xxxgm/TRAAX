@@ -146,6 +146,8 @@ interface FriendDto {
   name: string;
   handle: string;
   hue: number;
+  av?: number;
+  dev?: boolean;
   gym: string;
   xp: number;
   status: Friend['status'];
@@ -162,6 +164,8 @@ export function toFriend(d: FriendDto): Friend {
     name: d.name,
     handle: d.handle,
     hue: d.hue,
+    av: d.av ?? 0,
+    dev: !!d.dev,
     status: d.status,
     gym: d.gym || '',
     xp: d.xp ?? 0,

@@ -16,10 +16,11 @@ export interface SessionUser {
   level: string;
   gym: string;
   xp: number;
+  avatar_v: number;
   created_at: string;
 }
 
-export const USER_COLUMNS = 'id, email, name, handle, hue, goal, level, gym, xp, created_at';
+export const USER_COLUMNS = 'id, email, name, handle, hue, goal, level, gym, xp, avatar_v, created_at';
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -130,6 +131,36 @@ export async function clearAttempts(email: string): Promise<void> {
   await q(`DELETE FROM auth_attempts WHERE LOWER(email) = $1`, [email]);
 }
 
+/**
+ * TRAAX developers get a verified badge. Set TRAAX_DEVELOPERS to a comma separated list of
+ * emails or usernames (for example "you@mail.com,@yourname"). Usernames cannot be changed in
+ * the app, so either form is safe.
+ */
+const DEFAULT_DEVELOPERS: string[] = [];
+const DEVELOPERS = new Set(
+  [...DEFAULT_DEVELOPERS, ...(process.env.TRAAX_DEVELOPERS ?? '').split(',')]
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+export function isDeveloper(email: string, handle: string): boolean {
+  if (!DEVELOPERS.size) return false;
+  return DEVELOPERS.has(email.toLowerCase()) || DEVELOPERS.has(`@${handle.toLowerCase()}`) || DEVELOPERS.has(handle.toLowerCase());
+}
+
 export function publicUser(u: SessionUser) {
-  return { id: u.id, email: u.email, name: u.name, handle: u.handle, hue: u.hue, goal: u.goal, level: u.level, gym: u.gym, xp: u.xp, createdAt: u.created_at };
+  return {
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    handle: u.handle,
+    hue: u.hue,
+    goal: u.goal,
+    level: u.level,
+    gym: u.gym,
+    xp: u.xp,
+    avatarV: u.avatar_v ?? 0,
+    dev: isDeveloper(u.email, u.handle),
+    createdAt: u.created_at,
+  };
 }

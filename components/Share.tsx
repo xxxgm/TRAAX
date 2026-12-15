@@ -96,7 +96,7 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
       <div className="grid gap-4 p-5">
         <div className="overflow-hidden rounded-2xl border border-line bg-raised">
           {shot ? (
-            <DualPhoto srcA={shot.a} srcB={shot.b} />
+            <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" />
           ) : route.length > 1 ? (
             <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
           ) : (

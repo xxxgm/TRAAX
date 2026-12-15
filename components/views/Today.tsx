@@ -15,7 +15,7 @@ import { Heatmap, Sparkline } from '../charts';
 import { LiveMutuals } from '../LiveTracking';
 import { CountUp, Reveal } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
-import { Avatar, useToast } from '../ui';
+import { Avatar, avatarUrl, useToast } from '../ui';
 
 function greeting(h: number) {
   if (h < 11) return 'Good morning';
@@ -387,7 +387,7 @@ export function TodayView() {
           {mutuals.length > 0 && (
             <div className="mt-4 flex -space-x-2 border-t border-white/5 pt-4">
               {mutuals.slice(0, 7).map((f) => (
-                <Avatar key={f.id} name={f.name} hue={f.hue} size={32} online={f.online} />
+                <Avatar key={f.id} name={f.name} hue={f.hue} size={32} online={f.online} src={avatarUrl(f.id, f.av)} />
               ))}
             </div>
           )}

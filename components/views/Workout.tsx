@@ -28,7 +28,7 @@ import { ExerciseModal } from '../ExerciseModal';
 import { usePartnerLive } from '../LiveSync';
 import { ExercisePicker } from '../ExercisePicker';
 import { CircularTimer, RestTimerPanel, useRest } from '../RestTimer';
-import { Avatar, Modal, Progress, Toggle, useToast } from '../ui';
+import { Avatar, avatarUrl, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
 import { SplitText } from '../motion';
 
@@ -494,7 +494,7 @@ function TogetherCard({
           {partner && (
             <div className="rounded-2xl border border-line bg-raised p-3">
               <div className="flex items-center gap-3">
-                <Avatar name={partner.name} hue={partner.hue} size={40} online={!!live || partner.online} />
+                <Avatar name={partner.name} hue={partner.hue} size={40} online={!!live || partner.online} src={avatarUrl(partner.id, partner.av)} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{partner.name}</div>
                   <div className="truncate text-xs text-muted">{!live ? 'Not training right now' : partnerRestLeft > 0 ? `Resting · ${fmtClock(partnerRestLeft)}` : live.activity}</div>

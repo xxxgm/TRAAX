@@ -190,6 +190,10 @@ export interface Friend {
   name: string;
   handle: string;
   hue: number;
+  /** Profile photo version, 0 when there is none. */
+  av: number;
+  /** TRAAX developer, shown with a verified badge. */
+  dev: boolean;
   status: FriendStatus | 'none';
   gym: string;
   streak: number;
@@ -212,6 +216,8 @@ export interface PublicStats {
 }
 
 export interface Person {
+  av?: number;
+  dev?: boolean;
   name: string;
   hue: number;
 }
@@ -381,6 +387,8 @@ export interface UserProfile {
   goal: string;
   level: string;
   gym: string;
+  avatarV: number;
+  dev: boolean;
   createdAt: string;
 }
 

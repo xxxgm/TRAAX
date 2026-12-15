@@ -10,7 +10,7 @@ import type { Area, FoodLog, FoodTag, MenuItem, Restaurant } from '@/lib/types';
 import { cx, uid } from '@/lib/utils';
 import { FoodArt } from '../Art';
 import { Reveal, SplitText } from '../motion';
-import { Avatar, CardHead, Modal, Pill, Progress, useToast } from '../ui';
+import { Avatar, avatarUrl, CardHead, Modal, Pill, Progress, useToast } from '../ui';
 
 const TAGS: FoodTag[] = ['High Protein', 'Clean Eating', 'Balinese', 'Cafe'];
 const TAG_COLOR: Record<FoodTag, string> = { 'High Protein': '#A3E635', 'Clean Eating': '#5ED6B4', Balinese: '#F59E0B', Cafe: '#a1a1aa' };
@@ -422,9 +422,9 @@ function PollCard({ compact = false }: { compact?: boolean }) {
   const toast = useToast();
   const person = useCallback(
     (id: string) => {
-      if (id === 'me') return { name: state.user.name, hue: state.user.hue };
+      if (id === 'me') return { name: state.user.name, hue: state.user.hue, src: avatarUrl(state.user.id, state.user.avatarV) };
       const f = state.friends.find((x) => x.id === id);
-      return { name: f?.name ?? state.people[id]?.name ?? 'Mutual', hue: f?.hue ?? state.people[id]?.hue ?? 200 };
+      return { name: f?.name ?? state.people[id]?.name ?? 'Mutual', hue: f?.hue ?? state.people[id]?.hue ?? 200, src: avatarUrl(id, f?.av || state.people[id]?.av) };
     },
     [state.user, state.friends, state.people],
   );
@@ -525,7 +525,7 @@ function PollCard({ compact = false }: { compact?: boolean }) {
                   <div className="flex -space-x-2">
                     {o.voters.slice(0, 5).map((v) => {
                       const pp = person(v);
-                      return <Avatar key={v} name={pp.name} hue={pp.hue} me={v === 'me'} size={24} />;
+                      return <Avatar key={v} name={pp.name} hue={pp.hue} me={v === 'me'} size={24} src={pp.src} />;
                     })}
                   </div>
                   <button

@@ -10,7 +10,7 @@ import { useNow, useStore } from '@/lib/store';
 import type { Friend, LiveGps, LiveStatus } from '@/lib/types';
 import { cx, fmtClock, fmtPace } from '@/lib/utils';
 import { Monogram } from './Logo';
-import { Avatar } from './ui';
+import { Avatar, avatarUrl } from './ui';
 
 // ------------------------------------------------------------------ map
 
@@ -387,7 +387,7 @@ export function LiveTrackCard({ friend, initial }: { friend: Friend; initial: Li
       {open && <LiveMap segments={[gps.points]} live={gps.tracking} interactive={false} className="h-44 md:h-52" />}
       <div className="p-4">
         <div className="flex items-center gap-3">
-          <Avatar name={friend.name} hue={friend.hue} size={40} online />
+          <Avatar name={friend.name} hue={friend.hue} size={40} online src={avatarUrl(friend.id, friend.av)} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">{friend.name}</div>
             <div className="flex items-center gap-1.5 text-[11.5px] text-muted">

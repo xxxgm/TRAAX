@@ -8,7 +8,7 @@ import { useStore } from '@/lib/store';
 import type { ChatMessage, Club, Person } from '@/lib/types';
 import { cx, fmtNum, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
 import { CountUp, Reveal, SectionHead, SplitText } from '../motion';
-import { Avatar, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
+import { Avatar, avatarUrl, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
 export function ChallengesView() {
   const { state, update, refreshSocial } = useStore();
@@ -47,7 +47,7 @@ export function ChallengesView() {
   const level = Math.floor(state.xp / 1000) + 1;
   const xpIn = state.xp % 1000;
 
-  const board = [...state.friends.filter((f) => f.status === 'mutual').map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true }].sort((a, b) => b.xp - a.xp);
+  const board = [...state.friends.filter((f) => f.status === 'mutual').map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false, src: avatarUrl(f.id, f.av) })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true, src: avatarUrl(state.user.id, state.user.avatarV) }].sort((a, b) => b.xp - a.xp);
   const myRank = board.findIndex((b) => b.me) + 1;
 
   const totalKm = state.workouts.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0);
@@ -180,7 +180,7 @@ export function ChallengesView() {
             {[board[1], board[0], board[2]].map((b, i) =>
               b ? (
                 <div key={b.id} className="flex flex-col items-center">
-                  <Avatar name={b.name} hue={b.hue} me={b.me} size={i === 1 ? 56 : 44} />
+                  <Avatar name={b.name} hue={b.hue} me={b.me} size={i === 1 ? 56 : 44} src={b.src} />
                   <div className="mt-1 w-full truncate text-xs font-semibold">{b.me ? 'You' : b.name}</div>
                   <div
                     style={{ animationDelay: `${300 + i * 120}ms` }}
@@ -201,7 +201,7 @@ export function ChallengesView() {
             {board.slice(3).map((b, i) => (
               <li key={b.id} className={cx('flex items-center gap-3 rounded-xl px-2 py-1.5', b.me && 'bg-lime/10')}>
                 <span className="num w-5 text-center text-lg text-muted">{i + 4}</span>
-                <Avatar name={b.name} hue={b.hue} me={b.me} size={28} />
+                <Avatar name={b.name} hue={b.hue} me={b.me} size={28} src={b.src} />
                 <span className="min-w-0 flex-1 truncate text-sm">{b.me ? 'You' : b.name}</span>
                 <span className="num text-lg">{fmtNum(b.xp)} XP</span>
               </li>
@@ -631,7 +631,7 @@ function SquadChat({ club, onClose }: { club: Club | null; onClose: () => void }
           const p = people[m.author];
           return (
             <div key={m.id} className={cx('flex items-end gap-2 animate-fade-up', me && 'flex-row-reverse')}>
-              <Avatar name={me ? state.user.name : p?.name ?? 'Member'} hue={p?.hue ?? 90} me={me} size={28} />
+              <Avatar name={me ? state.user.name : p?.name ?? 'Member'} hue={p?.hue ?? 90} me={me} size={28} src={me ? avatarUrl(state.user.id, state.user.avatarV) : avatarUrl(m.author, p?.av)} />
               <div className={cx('max-w-[75%] rounded-2xl px-3 py-2 text-sm', me ? 'rounded-br-md bg-lime text-obsidian' : 'rounded-bl-md bg-raised')}>
                 {!me && <div className="text-[11px] font-semibold text-lime">{p?.name}</div>}
                 {m.text}

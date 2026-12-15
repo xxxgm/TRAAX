@@ -2,7 +2,7 @@
 
 import { Bell, Bike, Camera, Droplets, Footprints, HeartPulse, KeyRound, Link2, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Trash2, UserX, Volume2, Watch } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { playRestAlert, unlockAudio } from '@/lib/audio';
 import { useNow, useStore } from '@/lib/store';
@@ -11,7 +11,8 @@ import { addDays, cx, dayKey, fmtClock, fmtDate, fmtNum, startOfDay, uid, weekly
 import { BarChart, LineChart, Ring } from '../charts';
 import { REST_PRESETS, useRest } from '../RestTimer';
 import { CountUp, Reveal, SplitText } from '../motion';
-import { Avatar, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
+import { BadgeHalo, BadgesSheet, computeBadges, DevCheck, useBadgeSheet } from '../Badges';
+import { Avatar, avatarUrl, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
 const TABS = ['body', 'nutrition', 'gear', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -32,19 +33,39 @@ export function ProfileView() {
   const u = state.user;
   const streak = weeklyStreaks(state.workouts, new Date());
   const prs = state.workouts.reduce((a, w) => a + w.prs.length, 0);
+  const badges = useMemo(() => computeBadges(state.workouts), [state.workouts]);
+  const sheet = useBadgeSheet();
+  const photo = useProfilePhoto();
 
   return (
     <div className="grid gap-5">
       <Reveal className="tile tile-teal p-5 md:p-7">
         <div className="relative flex flex-col gap-6 md:flex-row md:items-end">
-          <div className="flex items-center gap-4">
-            <Avatar name={u.name} me size={80} />
+          <div className="flex flex-col items-center gap-3 text-center md:flex-row md:gap-5 md:text-left">
+            <BadgeHalo
+              name={u.name}
+              src={avatarUrl(u.id, u.avatarV)}
+              badges={badges}
+              dev={u.dev}
+              size={104}
+              onPhoto={() => photo.setOpen(true)}
+              onPick={photo.pick}
+              onBadge={(b) => sheet.show(b.id)}
+            />
             <div className="min-w-0">
               <div className="eyebrow">@{u.handle}</div>
-              <h1 className="display-i text-[34px] md:text-[44px]">
-                <SplitText text={u.name} />
+              <h1 className="display-i flex items-center justify-center gap-2 text-[34px] md:justify-start md:text-[44px]">
+                <span>
+                  <SplitText text={u.name} />
+                </span>
+                {u.dev && <DevCheck size={26} className="shrink-0" />}
               </h1>
-              <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+              {u.dev && (
+                <button onClick={() => sheet.show()} className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-lime/40 bg-lime/10 px-2.5 py-1 text-[11px] font-semibold text-lime">
+                  <DevCheck size={13} label={false} /> TRAAX Developer
+                </button>
+              )}
+              <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-xs md:justify-start">
                 <span className="rounded-full bg-lime/15 px-2 py-0.5 font-semibold text-lime">{u.goal}</span>
                 <span className="rounded-full bg-raised px-2 py-0.5 text-zinc-300">{u.level}</span>
                 {u.gym && <span className="rounded-full bg-raised px-2 py-0.5 text-zinc-300">{u.gym}</span>}
@@ -69,6 +90,9 @@ export function ProfileView() {
           </div>
         </div>
       </Reveal>
+
+      <BadgesSheet open={sheet.open} onClose={sheet.close} badges={badges} dev={u.dev} focus={sheet.focus} />
+      {photo.ui}
 
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         {TABS.map((t) => (
@@ -962,4 +986,99 @@ function Row({ label, control, icon }: { label: string; control: ReactNode; icon
       {control}
     </div>
   );
+}
+
+// ---------------------------------------------------------------- profile photo
+/** Square crop, 512 px JPEG, small enough to load fast in every list. */
+function squareJpeg(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 512, 512);
+      resolve(c.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read that image. Try a JPEG or PNG.'));
+    };
+    img.src = url;
+  });
+}
+
+function useProfilePhoto() {
+  const { state, setUser } = useStore();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const u = state.user;
+  const src = avatarUrl(u.id, u.avatarV);
+
+  const pick = () => input.current?.click();
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const dataUrl = await squareJpeg(file);
+      const r = await api<{ avatarV: number }>('PUT', '/api/avatar', { dataUrl });
+      setUser({ ...u, avatarV: r.avatarV });
+      toast('Profile photo updated', 'lime');
+      setOpen(false);
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api('DELETE', '/api/avatar');
+      setUser({ ...u, avatarV: 0 });
+      toast('Profile photo removed', 'lime');
+      setOpen(false);
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ui = (
+    <>
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} aria-hidden tabIndex={-1} />
+      <Modal open={open} onClose={() => setOpen(false)} title="Profile Photo" subtitle="Shown on your posts, comments and live sessions" size="sm">
+        <div className="grid justify-items-center gap-5 p-5">
+          <div className="relative">
+            <Avatar name={u.name} me size={168} src={src} />
+            {busy && (
+              <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55">
+                <Loader2 className="animate-spin" />
+              </span>
+            )}
+          </div>
+          <div className="grid w-full gap-2">
+            <button className="btn-primary w-full" disabled={busy} onClick={pick}>
+              <Camera size={16} /> {src ? 'Change Photo' : 'Add Photo'}
+            </button>
+            {src && (
+              <button className="btn-ghost w-full text-alert" disabled={busy} onClick={() => void remove()}>
+                <Trash2 size={16} /> Remove Photo
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+  return { ui, pick, setOpen };
 }

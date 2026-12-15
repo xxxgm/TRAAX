@@ -37,7 +37,7 @@ import { Logo, Monogram } from './Logo';
 import { GpsEngine } from './LiveTracking';
 import { RestAlertModal, RestWatcher, useRest } from './RestTimer';
 import { SummaryModal } from './Share';
-import { Avatar, Modal, useToast } from './ui';
+import { Avatar, avatarUrl, Modal, useToast } from './ui';
 
 export const NAV = [
   { href: '/', label: 'Today', icon: Home },
@@ -148,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </button>
           <Link href="/profile" aria-label="Profile">
-            <Avatar name={state.user.name} me size={38} />
+            <Avatar name={state.user.name} me size={38} src={avatarUrl(state.user.id, state.user.avatarV)} />
           </Link>
         </div>
       </header>
@@ -175,7 +175,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {unread > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-alert" />}
           </button>
           <Link href="/profile" aria-label="Profile">
-            <Avatar name={state.user.name} me size={30} />
+            <Avatar name={state.user.name} me size={30} src={avatarUrl(state.user.id, state.user.avatarV)} />
           </Link>
         </div>
       </header>
@@ -413,7 +413,7 @@ function NotificationsModal({ open, onClose }: { open: boolean; onClose: () => v
           return (
             <li key={n.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className={cx('flex gap-3 rounded-2xl border p-3 animate-fade-up', n.read ? 'border-line bg-surface' : 'border-lime/30 bg-lime/[0.05]')}>
               {p ? (
-                <Avatar name={p.name} hue={p.hue} size={36} />
+                <Avatar name={p.name} hue={p.hue} size={36} src={avatarUrl(n.from, p.av)} />
               ) : (
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-raised text-lime">
                   <Trophy size={16} />
@@ -462,6 +462,7 @@ interface PersonHit {
   name: string;
   handle: string;
   hue: number;
+  av?: number;
 }
 
 function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -523,7 +524,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
               }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5"
             >
-              <Avatar name={p.name} hue={p.hue} size={30} />
+              <Avatar name={p.name} hue={p.hue} size={30} src={avatarUrl(p.id, p.av)} />
               <span className="text-sm font-medium">{p.name}</span>
               <span className="text-xs text-muted">@{p.handle}</span>
             </button>

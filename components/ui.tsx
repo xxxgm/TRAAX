@@ -123,7 +123,27 @@ export function Segmented<T extends string>({
 }
 
 // ---------------- Avatar ----------------
-export function Avatar({ name, hue = 90, size = 36, online, me = false }: { name: string; hue?: number; size?: number; online?: boolean; me?: boolean }) {
+/** URL of a user's profile photo, or undefined when they have none. */
+export function avatarUrl(id: string | undefined, v: number | undefined): string | undefined {
+  return id && v ? `/api/users/${id}/avatar?v=${v}` : undefined;
+}
+
+export function Avatar({
+  name,
+  hue = 90,
+  size = 36,
+  online,
+  me = false,
+  src,
+}: {
+  name: string;
+  hue?: number;
+  size?: number;
+  online?: boolean;
+  me?: boolean;
+  src?: string;
+}) {
+  const [broken, setBroken] = useState<string | null>(null);
   const ini = name
     .split(/\s+/)
     .filter(Boolean)
@@ -131,18 +151,24 @@ export function Avatar({ name, hue = 90, size = 36, online, me = false }: { name
     .map((p) => p[0])
     .join('')
     .toUpperCase();
+  const showImg = !!src && broken !== src;
   return (
     <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
-      <span
-        className="grid h-full w-full place-items-center rounded-full font-bold"
-        style={{
-          background: me ? '#A3E635' : `linear-gradient(140deg, hsl(${hue} 55% 46%), hsl(${hue + 30} 50% 30%))`,
-          color: me ? '#0A0A0B' : '#fff',
-          fontSize: size * 0.36,
-        }}
-      >
-        {ini}
-      </span>
+      {showImg ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={name} loading="lazy" decoding="async" onError={() => setBroken(src!)} className="h-full w-full rounded-full bg-raised object-cover" />
+      ) : (
+        <span
+          className="grid h-full w-full place-items-center rounded-full font-bold"
+          style={{
+            background: me ? '#A3E635' : `linear-gradient(140deg, hsl(${hue} 55% 46%), hsl(${hue + 30} 50% 30%))`,
+            color: me ? '#0A0A0B' : '#fff',
+            fontSize: size * 0.36,
+          }}
+        >
+          {ini}
+        </span>
+      )}
       {online !== undefined && (
         <span
           className={cx('absolute bottom-0 right-0 rounded-full border-2 border-[#161618]', online ? 'bg-lime' : 'bg-zinc-600')}
