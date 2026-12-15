@@ -163,7 +163,7 @@ export function LineChart({
   const x = (i: number) => padL + (n <= 1 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (n - 1));
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo));
-  const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(3, Math.floor(W / 90))));
+  const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(3, Math.floor(W / 72))));
   return (
     <div className="relative" ref={box}>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" onMouseLeave={() => setHover(null)}>
@@ -177,14 +177,14 @@ export function LineChart({
         </defs>
         {ticks.map((t, i) => (
           <g key={i}>
-            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#26262A" strokeDasharray="3 5" />
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#1d2826" strokeDasharray="3 5" />
             <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6b6b73" className="tnum">
               {yFormat(t)}
             </text>
           </g>
         ))}
         {labels.map((l, i) =>
-          i % labelEvery === 0 || i === labels.length - 1 ? (
+          (labels.length - 1 - i) % labelEvery === 0 ? (
             <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="#6b6b73">
               {l}
             </text>
@@ -265,16 +265,25 @@ export function BarChart({
   const padB = 24;
   const padT = 16;
   const totals = data.map((d) => (d.stack ? d.stack.reduce((a, s) => a + s.value, 0) : d.value));
-  const max = Math.max(1, ...totals, refLine?.value ?? 0) * 1.1;
+  const top = Math.max(1, ...totals, refLine?.value ?? 0);
+  // round tick steps (1, 2 or 5 times a power of ten) so axis labels read cleanly
+  const raw = top / 3;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 5, 10].find((m) => m * mag >= raw) ?? 10) * Math.max(1, mag);
+  const max = Math.ceil((top * 1.05) / step) * step;
   const bw = (W - padL - 8) / Math.max(1, data.length);
   const y = (v: number) => padT + (1 - v / max) * (H - padT - padB);
-  const ticks = [0, 0.5, 1].map((t) => t * max);
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
+  // show only as many x labels as fit, always keeping the latest one
+  const longest = Math.max(1, ...data.map((d) => d.label.length));
+  const every = Math.max(1, Math.ceil((longest * 6.4 + 10) / Math.max(1, bw)));
+  const showLabel = (i: number) => (data.length - 1 - i) % every === 0;
   return (
     <div className="relative" ref={box}>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" onMouseLeave={() => setHover(null)}>
         {ticks.map((t, i) => (
           <g key={i}>
-            <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="#26262A" strokeDasharray="3 5" />
+            <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="#1d2826" strokeDasharray="3 5" />
             <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6b6b73" className="tnum">
               {yFormat(t)}
             </text>
@@ -299,9 +308,11 @@ export function BarChart({
                   {yFormat(totals[i])}
                 </text>
               )}
-              <text x={x0 + w / 2} y={H - 6} textAnchor="middle" fontSize="11" fill={hover === i ? '#e4e4e7' : '#6b6b73'}>
-                {d.label}
-              </text>
+              {(showLabel(i) || hover === i) && (
+                <text x={x0 + w / 2} y={H - 6} textAnchor="middle" fontSize="10.5" fill={hover === i ? '#eef1e8' : '#6b7771'}>
+                  {d.label}
+                </text>
+              )}
             </g>
           );
         })}

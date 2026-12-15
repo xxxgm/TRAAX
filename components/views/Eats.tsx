@@ -88,7 +88,7 @@ export function EatsView() {
   return (
     <div>
       <div className="mb-6">
-        <div className="eyebrow">30 post-workout spots across Denpasar, Badung, Jimbaran, Gianyar and Klungkung</div>
+        <div className="eyebrow">30 post-workout spots across Bali</div>
         <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
           <SplitText text="Bali Eats" />
         </h1>

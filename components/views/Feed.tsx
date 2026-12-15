@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Camera, Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { toFriend } from '@/lib/seed';
@@ -9,7 +9,9 @@ import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { SceneArt } from '../Art';
-import { LiveMap, LiveMutuals } from '../LiveTracking';
+import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
+import { RouteCard, LiveMutuals } from '../LiveTracking';
+import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, Segmented, useToast } from '../ui';
@@ -75,6 +77,8 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [detail, setDetail] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [posting, setPosting] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [shot, setShot] = useState<DualShot | null>(null);
   const [profile, setProfile] = useState<Friend | null>(null);
   const posts = [...state.posts].sort((a, b) => b.at.localeCompare(a.at));
   const mutuals = state.friends.filter((f) => f.status === 'mutual');
@@ -113,11 +117,12 @@ function FeedList({ onFind }: { onFind: () => void }) {
     toast(`${p.routine.name} copied to your routines`);
   };
   const postStatus = async () => {
-    if (!status.trim() || posting) return;
+    if ((!status.trim() && !shot) || posting) return;
     setPosting(true);
     try {
-      await api('POST', '/api/posts', { title: '', caption: status.trim(), kind: 'gym', durationMin: 0, volume: 0, exercises: [], privacy: 'mutuals', location: '', scene: 'gym' });
+      await api('POST', '/api/posts', { title: '', caption: status.trim(), kind: 'gym', durationMin: 0, volume: 0, exercises: [], privacy: 'mutuals', location: '', scene: 'gym', media: shot ? { a: shot.a, b: shot.b } : undefined });
       setStatus('');
+      setShot(null);
       await refreshSocial();
       toast('Posted to your mutuals');
     } catch (e) {
@@ -131,13 +136,42 @@ function FeedList({ onFind }: { onFind: () => void }) {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="mx-auto grid w-full max-w-2xl content-start gap-4">
         <LiveMutuals />
-        <div className="card flex items-center gap-3 p-3">
-          <Avatar name={state.user.name} me size={36} />
-          <input className="input border-transparent bg-transparent px-1" placeholder="How is your training going?" value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
-          <button className="btn-primary px-3 py-2" disabled={!status.trim() || posting} onClick={() => void postStatus()} aria-label="Post">
-            {posting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-          </button>
+        <div className="card p-3">
+          <div className="flex items-center gap-3">
+            <Avatar name={state.user.name} me size={36} />
+            <input className="input border-transparent bg-transparent px-1" placeholder={shot ? 'Add a caption' : 'How is your training going?'} value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
+            <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => setCamera(true)} aria-label="Open dual camera" title="Dual Cam">
+              <Camera size={17} />
+            </button>
+            <button className="btn-primary px-3 py-2" disabled={(!status.trim() && !shot) || posting} onClick={() => void postStatus()} aria-label="Post">
+              {posting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            </button>
+          </div>
+          {shot && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">
+              <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={shot.a} alt="Main photo" className="h-full w-full object-cover" />
+                {shot.b && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={shot.b} alt="Selfie" className="absolute left-1 top-1 h-7 w-[22px] rounded-md border border-black object-cover" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 text-xs text-muted">Dual photo ready. Add a caption or post it as it is.</div>
+              <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/5" onClick={() => setShot(null)} aria-label="Remove photo">
+                <X size={15} />
+              </button>
+            </div>
+          )}
         </div>
+        <DualCamera
+          open={camera}
+          onClose={() => setCamera(false)}
+          onDone={(s) => {
+            setShot(s);
+            setCamera(false);
+          }}
+        />
         {posts.length === 0 && (
           <Reveal className="card flex flex-col items-center px-6 py-14 text-center">
             <div className="relative mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-lime/10 text-lime">
@@ -207,28 +241,46 @@ function FeedList({ onFind }: { onFind: () => void }) {
                   {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
                   <p className="text-sm text-zinc-300">{p.caption}</p>
                 </div>
-                {!isStatus && (
-                  <>
-                    <button className="block w-full overflow-hidden" onClick={() => setDetail(p.id)} aria-label="Open post">
-                      {p.route && p.route.length > 1 ? <LiveMap segments={[p.route]} interactive={false} className="h-48 w-full md:h-60" /> : <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />}
-                    </button>
-                    <div className="grid grid-cols-3 divide-x divide-line border-b border-line text-center">
-                      <div className="py-3">
-                        <div className="num text-2xl">{p.durationMin} min</div>
-                        <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
-                      </div>
-                      <div className="py-3">
-                        <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#5ED6B4' }}>
-                          {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
+                {p.media?.includes('a') ? (
+                  <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
+                    <DualPhoto srcA={`/api/posts/${p.id}/media/a`} srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null} />
+                  </button>
+                ) : p.route && p.route.length > 1 ? (
+                  <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
+                    <RouteCard segments={[p.route]} distanceKm={p.distanceKm ?? 0} durationSec={p.durationSec ?? p.durationMin * 60} title={p.title} />
+                  </button>
+                ) : (
+                  !isStatus && (
+                    <>
+                      <button className="block w-full overflow-hidden" onClick={() => setDetail(p.id)} aria-label="Open post">
+                        <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />
+                      </button>
+                      <div className="grid grid-cols-3 divide-x divide-line border-b border-line text-center">
+                        <div className="py-3">
+                          <div className="num text-2xl">{p.durationMin} min</div>
+                          <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
                         </div>
-                        <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
+                        <div className="py-3">
+                          <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#5ED6B4' }}>
+                            {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
+                          </div>
+                          <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
+                        </div>
+                        <div className="py-3">
+                          <div className="num text-2xl">{p.exercises.length}</div>
+                          <div className="text-[10px] uppercase tracking-wide text-muted">Exercises</div>
+                        </div>
                       </div>
-                      <div className="py-3">
-                        <div className="num text-2xl">{p.exercises.length}</div>
-                        <div className="text-[10px] uppercase tracking-wide text-muted">Exercises</div>
-                      </div>
-                    </div>
-                  </>
+                    </>
+                  )
+                )}
+                {(p.media?.includes('a') || (p.route && p.route.length > 1)) && (
+                  <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-2">
+                    <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                      <Monogram size={11} /> {p.media?.includes('a') ? 'Shot on TRAAX' : 'Tracked on TRAAX'}
+                    </span>
+                    {p.media?.includes('a') && !isStatus && <span className="truncate text-[11px] text-muted">{p.title}</span>}
+                  </div>
                 )}
                 <footer className="flex items-center gap-1 p-2">
                   <button onClick={() => void clap(p)} className={cx('flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors', p.clapped ? 'text-lime' : 'text-zinc-400 hover:bg-white/5')}>
@@ -330,7 +382,7 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
           <p className="text-sm text-zinc-300">{p.caption}</p>
           {p.exercises.length > 0 && (
             <>
-              <div className="eyebrow mb-2 mt-4">Full exercise breakdown</div>
+              <div className="eyebrow mb-2 mt-4">Full Exercise Breakdown</div>
               <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-raised">
                 {p.exercises.map((e, i) => (
                   <li key={i} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
@@ -559,7 +611,7 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
               <div className="grid flex-1 grid-cols-3 text-center">
                 {[
                   [friend.workouts, 'Workouts'],
-                  [friend.streak, 'Week streak'],
+                  [friend.streak, 'Week Streak'],
                   [fmtNum(friend.xp), 'XP'],
                 ].map(([v, l]) => (
                   <div key={l}>
@@ -578,7 +630,7 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
               <span className={friend.online ? 'text-lime' : ''}>{friend.activity}</span>
             </div>
             <div>
-              <div className="eyebrow mb-2">Volume in the last 7 days</div>
+              <div className="eyebrow mb-2">Volume in the Last 7 Days</div>
               {[
                 { l: friend.name.split(' ')[0], v: friend.weeklyVolume, c: '#5ED6B4' },
                 { l: 'You', v: myWeekVol, c: '#A3E635' },
@@ -596,7 +648,7 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
             </div>
             {routines.length > 0 && (
               <div>
-                <div className="eyebrow mb-2">Shared routines</div>
+                <div className="eyebrow mb-2">Shared Routines</div>
                 <div className="grid gap-2">
                   {routines.map((r, i) => (
                     <div key={`${r.id}-${i}`} className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">
@@ -621,11 +673,11 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
           </div>
           <div className="grid content-start gap-4">
             <div>
-              <div className="eyebrow mb-2">{friend.name.split(' ')[0]}’s 3-month activity</div>
+              <div className="eyebrow mb-2">{friend.name.split(' ')[0]}’s 3-Month Activity</div>
               <Heatmap cells={friendCells(friend, now)} compact />
             </div>
             <div>
-              <div className="eyebrow mb-2">Your 3-month activity</div>
+              <div className="eyebrow mb-2">Your 3-Month Activity</div>
               <Heatmap cells={mine} compact />
             </div>
           </div>

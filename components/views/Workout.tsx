@@ -50,7 +50,7 @@ function StartScreen() {
       <section className="relative overflow-hidden rounded-3xl border border-line bg-surface p-6 md:p-8">
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-lime/10 blur-3xl" />
         <div className="relative">
-          <div className="eyebrow">Gym · Cardio · Sports in one session</div>
+          <div className="eyebrow">Gym, cardio and sports in one session</div>
           <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
             <SplitText text="Start Workout" />
           </h1>
@@ -65,7 +65,7 @@ function StartScreen() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">Quick start</h2>
+        <h2 className="mb-3 text-lg font-bold">Quick Start</h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {QUICK.map((id) => {
             const ex = EXERCISE_MAP[id];
@@ -84,7 +84,7 @@ function StartScreen() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Your routines</h2>
+          <h2 className="mb-3 font-semibold">Your Routines</h2>
           <ul className="grid gap-2">
             {state.routines.map((r) => (
               <li key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">
@@ -101,7 +101,7 @@ function StartScreen() {
           </ul>
         </section>
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Repeat recent</h2>
+          <h2 className="mb-3 font-semibold">Repeat Recent</h2>
           <ul className="grid gap-2">
             {recent.map((w) => (
               <li key={w.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">

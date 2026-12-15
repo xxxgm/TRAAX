@@ -195,8 +195,8 @@ export function CalendarView() {
           </div>
         </section>
         <section className="card p-5">
-          <h2 className="section-title">Weekly consistency</h2>
-          <p className="text-xs text-muted">Sessions per week · target 3</p>
+          <h2 className="section-title">Weekly Consistency</h2>
+          <p className="text-xs text-muted">Sessions per week, target 3</p>
           <div className="mt-3">
             <BarChart data={weeks} height={170} refLine={{ value: 3, label: 'Target', color: '#F59E0B' }} />
           </div>

@@ -124,7 +124,7 @@ export function ExercisesView() {
       {view === 'body' ? (
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,420px)_1fr]">
           <div className="card p-5">
-            <div className="eyebrow mb-1">Interactive muscle selector</div>
+            <div className="eyebrow mb-1">Interactive Muscle Selector</div>
             <p className="mb-4 text-sm text-muted">Tap a muscle on the front or back view.</p>
             <BodyPair colorFor={(m) => (m === muscle ? '#EF4444' : undefined)} onSelect={setMuscle} selected={muscle} />
             <div className="mt-4 flex flex-wrap gap-1.5">

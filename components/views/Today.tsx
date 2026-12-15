@@ -151,7 +151,7 @@ export function TodayView() {
               </span>
             </div>
             <div className="mt-auto pt-6">
-              <div className="text-[13px] font-medium opacity-70">Coach insight</div>
+              <div className="text-[13px] font-medium opacity-70">Coach Insight</div>
               <div className="display mt-1 text-[26px]">{insight.title}</div>
               <p className="mt-1.5 text-[14px] leading-relaxed opacity-80">{insight.body}</p>
               <div className="mt-3 text-[13px] font-semibold underline decoration-[#0f2a22]/30 underline-offset-4">Generate a plan</div>
@@ -159,7 +159,7 @@ export function TodayView() {
           </button>
         </Reveal>
 
-        <StatTile delay={1} href="/analytics" label="Weekly volume" sub={volDelta === null ? 'This week' : `${volDelta >= 0 ? '+' : ''}${volDelta}% vs last week`} value={<CountUp value={volThis} />} unit="kg">
+        <StatTile delay={1} href="/analytics" label="Weekly Volume" sub={volDelta === null ? 'This week' : `${volDelta >= 0 ? '+' : ''}${volDelta}% vs last week`} value={<CountUp value={volThis} />} unit="kg">
           <div className="flex h-8 items-end gap-1">
             {dayVol.map((v, i) => (
               <span key={i} className={cx('w-1.5 rounded-full', v ? 'bg-lime' : 'bg-white/10')} style={{ height: `${v ? Math.max(18, (v / Math.max(...dayVol, 1)) * 100) : 18}%` }} />
@@ -167,7 +167,7 @@ export function TodayView() {
           </div>
         </StatTile>
 
-        <StatTile delay={2} href="/calendar" label="Week streak" sub={`Best ${streak.longest} weeks`} value={<CountUp value={streak.current} />} unit="wk">
+        <StatTile delay={2} href="/calendar" label="Week Streak" sub={`Best ${streak.longest} weeks`} value={<CountUp value={streak.current} />} unit="wk">
           <div className="flex gap-1">
             {Array.from({ length: 8 }, (_, i) => (
               <span key={i} className={cx('h-2.5 w-2.5 rounded-full border', i < Math.min(8, streak.current) ? 'border-lime bg-lime' : 'border-white/15')} />
@@ -175,7 +175,7 @@ export function TodayView() {
           </div>
         </StatTile>
 
-        <StatTile delay={3} href="/analytics#recovery" label="Recovery today" sub={`${freshCount} of 18 muscles fresh`} value={<CountUp value={freshPct} />} unit="%">
+        <StatTile delay={3} href="/analytics#recovery" label="Recovery Today" sub={`${freshCount} of 18 muscles fresh`} value={<CountUp value={freshPct} />} unit="%">
           <div className="flex gap-1.5">
             {Array.from({ length: 5 }, (_, i) => (
               <span key={i} className={cx('h-3.5 w-3.5 rounded-full border-2', i < Math.round(freshPct / 20) ? 'border-celadon bg-celadon/30' : 'border-white/15')} />
@@ -189,7 +189,7 @@ export function TodayView() {
           </div>
         </StatTile>
 
-        <StatTile delay={3} href="/profile#body" label="Body weight" sub={weights.length > 1 ? `${weights.length} check-ins` : 'Log a weigh-in'} value={wNow !== undefined ? wNow.toFixed(1) : '--'} unit={wNow !== undefined ? 'kg' : ''}>
+        <StatTile delay={3} href="/profile#body" label="Body Weight" sub={weights.length > 1 ? `${weights.length} check-ins` : 'Log a weigh-in'} value={wNow !== undefined ? wNow.toFixed(1) : '--'} unit={wNow !== undefined ? 'kg' : ''}>
           <div className="h-8 w-24">{weights.length > 1 ? <Sparkline values={weights} color="#B6D298" height={32} /> : null}</div>
         </StatTile>
 

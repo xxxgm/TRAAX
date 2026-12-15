@@ -140,7 +140,7 @@ export function ChallengesView() {
               </div>
             </div>
             <div className="mt-5">
-              <div className="eyebrow mb-2">Your month, day by day</div>
+              <div className="eyebrow mb-2">Your Month, Day by Day</div>
               <div className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-1">
                 {Array.from({ length: daysInMonth }, (_, i) => {
                   const day = i + 1;
@@ -163,7 +163,7 @@ export function ChallengesView() {
               {[
                 { l: 'Reward', v: '+500 XP', c: 'text-lime' },
                 { l: 'Badge', v: 'Grinder', c: 'text-amber' },
-                { l: 'Needed per week', v: daysLeft > 0 ? Math.max(0, Math.ceil(((target - monthWs.length) / daysLeft) * 7)) : 0, c: 'text-cyan' },
+                { l: 'Needed per Week', v: daysLeft > 0 ? Math.max(0, Math.ceil(((target - monthWs.length) / daysLeft) * 7)) : 0, c: 'text-cyan' },
               ].map((x) => (
                 <div key={x.l} className="rounded-xl border border-line bg-obsidian/40 py-2.5">
                   <div className={cx('num text-2xl', x.c)}>{x.v}</div>
@@ -304,13 +304,13 @@ export function ChallengesView() {
                     </div>
                     {c.joined ? (
                       <div className="flex gap-1.5">
-                        <button className="btn-ghost px-2.5 py-2 text-xs" onClick={() => setNewEvent(c)} title="New event" aria-label={`New event for ${c.name}`}>
+                        <button className="btn-ghost px-2.5 py-2 text-xs" onClick={() => setNewEvent(c)} title="New Event" aria-label={`New event for ${c.name}`}>
                           <CalendarPlus size={14} />
                         </button>
                         <button className="btn-ghost px-3 py-2 text-xs" onClick={() => setChat(c)}>
                           <MessageSquare size={14} /> Chat
                         </button>
-                        <button className="btn-ghost px-2.5 py-2 text-xs" disabled={busy === c.id} onClick={() => void joinClub(c, false)} title="Leave club" aria-label={`Leave ${c.name}`}>
+                        <button className="btn-ghost px-2.5 py-2 text-xs" disabled={busy === c.id} onClick={() => void joinClub(c, false)} title="Leave Club" aria-label={`Leave ${c.name}`}>
                           <LogOut size={14} />
                         </button>
                       </div>
@@ -441,7 +441,7 @@ function NewClubModal({ open, onClose }: { open: boolean; onClose: () => void })
     <Modal
       open={open}
       onClose={onClose}
-      title="New club"
+      title="New Club"
       subtitle="Anyone on TRAAX can find and join it"
       size="sm"
       footer={
@@ -514,7 +514,7 @@ function NewEventModal({ club, onClose }: { club: Club | null; onClose: () => vo
     <Modal
       open={!!club}
       onClose={onClose}
-      title="New event"
+      title="New Event"
       subtitle={club?.name}
       size="sm"
       footer={

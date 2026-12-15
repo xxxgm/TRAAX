@@ -2,7 +2,6 @@
 
 import { ChevronDown, ExternalLink, LocateFixed, MapPin, Radio } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type * as Leaflet from 'leaflet';
 import { api } from '@/lib/api';
 import { findExercise } from '@/lib/exercises';
 import { flatten, GPS_RULES, haversine, round5, type LatLng } from '@/lib/gps';
@@ -10,44 +9,112 @@ import { mapsRouteUrl, mapsSearchUrl } from '@/lib/nutrition';
 import { useNow, useStore } from '@/lib/store';
 import type { Friend, LiveGps, LiveStatus } from '@/lib/types';
 import { cx, fmtClock, fmtPace } from '@/lib/utils';
+import { Monogram } from './Logo';
 import { Avatar } from './ui';
 
 // ------------------------------------------------------------------ map
 
-type L = typeof Leaflet;
-let leafletPromise: Promise<L> | null = null;
-function loadLeaflet(): Promise<L> {
-  if (!leafletPromise) leafletPromise = import('leaflet').then((m) => (m.default ?? m) as unknown as L);
-  return leafletPromise;
+type ML = typeof import('maplibre-gl');
+let mlPromise: Promise<ML> | null = null;
+function loadMapLibre(): Promise<ML> {
+  if (!mlPromise) mlPromise = import('maplibre-gl').then((m) => ((m as unknown as { default?: ML }).default ?? m) as ML);
+  return mlPromise;
 }
 
-// OpenStreetMap tiles need no API key. They are restyled dark in CSS (.traax-map .leaflet-tile-pane).
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+/** OpenFreeMap vector tiles, free and keyless. Recoloured to the TRAAX palette on load. */
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+/** Used only if the vector style cannot load, a muted OpenStreetMap raster. */
+const FALLBACK_STYLE = {
+  version: 8 as const,
+  sources: { osm: { type: 'raster' as const, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; OpenStreetMap' } },
+  layers: [
+    { id: 'bg', type: 'background' as const, paint: { 'background-color': '#0b1412' } },
+    { id: 'osm', type: 'raster' as const, source: 'osm', paint: { 'raster-saturation': -0.8, 'raster-brightness-max': 0.42, 'raster-contrast': 0.15 } },
+  ],
+};
+
+function themeMap(map: import('maplibre-gl').Map) {
+  const set = (id: string, prop: string, value: unknown) => {
+    try {
+      map.setPaintProperty(id, prop, value);
+    } catch {
+      /* layer without this property */
+    }
+  };
+  for (const layer of map.getStyle().layers ?? []) {
+    const id = layer.id.toLowerCase();
+    if (layer.type === 'background') set(layer.id, 'background-color', '#08110f');
+    else if (layer.type === 'fill') {
+      if (id.includes('water')) set(layer.id, 'fill-color', '#0d2a2d');
+      else if (id.includes('park') || id.includes('wood') || id.includes('grass') || id.includes('landcover')) set(layer.id, 'fill-color', '#0e1f19');
+      else if (id.includes('building')) set(layer.id, 'fill-color', '#131e1b');
+      else set(layer.id, 'fill-color', '#0b1613');
+    } else if (layer.type === 'line') {
+      if (id.includes('water') || id.includes('river')) set(layer.id, 'line-color', '#123438');
+      else if (id.includes('motorway') || id.includes('trunk') || id.includes('primary')) set(layer.id, 'line-color', '#2f4a43');
+      else if (id.includes('road') || id.includes('highway') || id.includes('street') || id.includes('bridge') || id.includes('tunnel') || id.includes('path')) set(layer.id, 'line-color', '#203330');
+      else if (id.includes('boundary')) set(layer.id, 'line-color', '#2a3b37');
+    } else if (layer.type === 'symbol') {
+      set(layer.id, 'text-color', '#8e9a93');
+      set(layer.id, 'text-halo-color', '#070b0a');
+    }
+  }
+}
+
+const emptyFC = { type: 'FeatureCollection' as const, features: [] as GeoJSON.Feature[] };
 
 /** Real map with the route drawn on top. Follows the latest point while live. */
 export function LiveMap({ segments, live, className, interactive = true, here, mode = 'walking' }: { segments: LatLng[][]; live?: boolean; className?: string; interactive?: boolean; here?: LatLng | null; mode?: 'walking' | 'bicycling' }) {
   const el = useRef<HTMLDivElement>(null);
-  const map = useRef<Leaflet.Map | null>(null);
-  const layer = useRef<Leaflet.LayerGroup | null>(null);
+  const map = useRef<import('maplibre-gl').Map | null>(null);
+  const marker = useRef<import('maplibre-gl').Marker | null>(null);
   const userMoved = useRef(false);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void loadLeaflet().then((Lf) => {
-      if (!alive || !el.current || map.current) return;
-      const m = Lf.map(el.current, { zoomControl: false, attributionControl: true, dragging: interactive, scrollWheelZoom: false, touchZoom: interactive, doubleClickZoom: interactive, boxZoom: false, keyboard: false });
-      m.attributionControl.setPrefix(false);
-      Lf.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19, crossOrigin: true }).addTo(m);
-      m.setView([-8.65, 115.22], 13);
-      m.on('dragstart', () => (userMoved.current = true));
-      layer.current = Lf.layerGroup().addTo(m);
-      map.current = m;
-      setReady(true);
-    });
+    void loadMapLibre()
+      .then((ml) => {
+        if (!alive || !el.current || map.current) return;
+        let m: import('maplibre-gl').Map;
+        try {
+          m = new ml.Map({ container: el.current, style: STYLE_URL, center: [115.22, -8.65], zoom: 13, interactive, attributionControl: false, fadeDuration: 0 });
+        } catch {
+          setFailed(true);
+          return;
+        }
+        m.addControl(new ml.AttributionControl({ compact: true }), 'top-right');
+        let styled = false;
+        const fallback = window.setTimeout(() => !styled && m.setStyle(FALLBACK_STYLE), 8000);
+        m.on('error', (e) => {
+          if (!styled && /style|tiles\.openfreemap/i.test(String((e as { error?: Error }).error?.message ?? ''))) {
+            styled = true;
+            window.clearTimeout(fallback);
+            m.setStyle(FALLBACK_STYLE);
+          }
+        });
+        m.on('style.load', () => {
+          styled = true;
+          window.clearTimeout(fallback);
+          themeMap(m);
+          if (!m.getSource('route')) {
+            m.addSource('route', { type: 'geojson', data: emptyFC });
+            m.addSource('start', { type: 'geojson', data: emptyFC });
+            m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A3E635', 'line-width': 16, 'line-opacity': 0.18, 'line-blur': 6 } });
+            m.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A3E635', 'line-width': 5 } });
+            m.addLayer({ id: 'start-dot', type: 'circle', source: 'start', paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#0F3F3F', 'circle-stroke-width': 3 } });
+          }
+          setReady(false);
+          setReady(true);
+        });
+        m.on('dragstart', () => (userMoved.current = true));
+        map.current = m;
+      })
+      .catch(() => setFailed(true));
     return () => {
       alive = false;
+      marker.current?.remove();
       map.current?.remove();
       map.current = null;
     };
@@ -58,42 +125,45 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
   const key = `${pts.length}:${last?.join(',')}:${live}`;
 
   useEffect(() => {
-    if (!ready) return;
-    void loadLeaflet().then((Lf) => {
-      const m = map.current;
-      const g = layer.current;
-      if (!m || !g) return;
-      g.clearLayers();
-      segments.forEach((seg) => {
-        if (seg.length < 2) return;
-        Lf.polyline(seg, { color: '#A3E635', weight: 14, opacity: 0.16, lineCap: 'round', lineJoin: 'round' }).addTo(g);
-        Lf.polyline(seg, { color: '#A3E635', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(g);
-      });
-      if (pts[0]) Lf.circleMarker(pts[0], { radius: 6, color: '#0F3F3F', weight: 3, fillColor: '#FFFFFF', fillOpacity: 1 }).addTo(g);
+    const m = map.current;
+    if (!ready || !m) return;
+    void loadMapLibre().then((ml) => {
+      const route = m.getSource('route') as import('maplibre-gl').GeoJSONSource | undefined;
+      const start = m.getSource('start') as import('maplibre-gl').GeoJSONSource | undefined;
+      if (!route || !start) return;
+      const lines = segments.filter((s) => s.length > 1).map((s) => s.map(([la, ln]) => [ln, la]));
+      route.setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } });
+      start.setData(pts[0] ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [pts[0][1], pts[0][0]] } } : emptyFC);
       if (last) {
-        Lf.marker(last, {
-          icon: Lf.divIcon({ className: '', html: `<span class="gps-dot${live ? ' gps-dot-live' : ''}"></span>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
-          interactive: false,
-        }).addTo(g);
+        if (!marker.current) {
+          const dot = document.createElement('span');
+          marker.current = new ml.Marker({ element: dot }).setLngLat([last[1], last[0]]).addTo(m);
+        }
+        marker.current.getElement().className = `gps-dot${live ? ' gps-dot-live' : ''}`;
+        marker.current.setLngLat([last[1], last[0]]);
       }
       if (!userMoved.current || !interactive) {
-        if (pts.length > 1 && !live) m.fitBounds(Lf.latLngBounds(pts), { padding: [28, 28], maxZoom: 17 });
-        else if (last) m.setView(last, Math.max(m.getZoom(), 16), { animate: true });
+        if (pts.length > 1 && !live) {
+          const b = new ml.LngLatBounds();
+          pts.forEach(([la, ln]) => b.extend([ln, la]));
+          m.fitBounds(b, { padding: 36, maxZoom: 16.5, duration: 0 });
+        } else if (last) m.easeTo({ center: [last[1], last[0]], zoom: Math.max(m.getZoom(), 16), duration: 600 });
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key]);
 
   return (
-    <div className={cx('traax-map relative isolate overflow-hidden bg-[#0d1513]', className)}>
+    <div className={cx('traax-map relative isolate overflow-hidden bg-[#08110f]', className)}>
       <div ref={el} className="absolute inset-0" />
+      {failed && <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs text-muted">The map needs WebGL, which this browser has turned off. Tracking still works.</div>}
       {last && (
         <a
           href={live || pts.length < 2 ? mapsSearchUrl(last.join(',')) : mapsRouteUrl(pts, mode)}
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="glass absolute left-2 top-2 z-[500] flex h-8 items-center gap-1.5 rounded-full border border-white/10 px-3 text-[11.5px] font-semibold text-zinc-100"
+          className="glass absolute left-2 top-2 z-[5] flex h-8 items-center gap-1.5 rounded-full border border-white/10 px-3 text-[11.5px] font-semibold text-zinc-100"
         >
           <ExternalLink size={13} /> {live || pts.length < 2 ? 'Google Maps' : 'Route in Google Maps'}
         </a>
@@ -104,13 +174,43 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
           aria-label="Center on my position"
           onClick={() => {
             userMoved.current = false;
-            if (last && map.current) map.current.setView(last, 17, { animate: true });
+            if (last && map.current) map.current.easeTo({ center: [last[1], last[0]], zoom: 17, duration: 500 });
           }}
-          className="glass absolute right-2 top-2 z-[500] grid h-9 w-9 place-items-center rounded-full border border-white/10 text-zinc-200"
+          className="glass absolute right-2 top-11 z-[5] grid h-9 w-9 place-items-center rounded-full border border-white/10 text-zinc-200"
         >
           <LocateFixed size={16} />
         </button>
       )}
+    </div>
+  );
+}
+
+/** Run summary card, map with stats and a small TRAAX mark, used in posts and the share sheet. */
+export function RouteCard({ segments, distanceKm, durationSec, title, className, mapClassName = 'h-56 md:h-64' }: { segments: LatLng[][]; distanceKm: number; durationSec: number; title?: string; className?: string; mapClassName?: string }) {
+  const pace = distanceKm > 0.02 ? durationSec / distanceKm : 0;
+  return (
+    <div className={cx('relative isolate overflow-hidden', className)}>
+      <LiveMap segments={segments} interactive={false} className={mapClassName} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] bg-gradient-to-t from-[#070b0a] via-[#070b0a]/80 to-transparent px-4 pb-3.5 pt-12">
+        <div className="flex items-end justify-between gap-3">
+          <div className="grid grid-cols-3 gap-5">
+            {[
+              { v: distanceKm.toFixed(2), l: 'Km' },
+              { v: pace ? fmtPace(pace) : '--', l: 'Pace' },
+              { v: fmtClock(durationSec), l: 'Time' },
+            ].map((x) => (
+              <div key={x.l}>
+                <div className="num text-[26px] leading-none text-white">{x.v}</div>
+                <div className="mt-1 text-[10.5px] uppercase tracking-[0.14em] text-white/55">{x.l}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {title && <span className="max-w-[9rem] truncate text-[11px] text-white/60">{title}</span>}
+            <Monogram size={18} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -303,13 +403,16 @@ export function LiveTrackCard({ friend, initial }: { friend: Friend; initial: Li
         </div>
         <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {[
-            { v: fmtClock(moving), l: 'Activity time' },
-            { v: gps.distanceKm.toFixed(2), l: 'Distance km' },
-            { v: pace ? fmtPace(pace) : '--', l: 'Pace per km' },
-            { v: moving > 0 ? ((gps.distanceKm / moving) * 3600).toFixed(1) : '0.0', l: 'Speed km/h' },
+            { v: fmtClock(moving), u: '', l: 'Activity Time' },
+            { v: gps.distanceKm.toFixed(2), u: 'km', l: 'Distance' },
+            { v: pace ? fmtPace(pace) : '--', u: '/km', l: 'Pace' },
+            { v: moving > 0 ? ((gps.distanceKm / moving) * 3600).toFixed(1) : '0.0', u: 'km/h', l: 'Speed' },
           ].map((x) => (
             <div key={x.l}>
-              <div className="num text-[28px] leading-none">{x.v}</div>
+              <div className="num text-[28px] leading-none">
+                {x.v}
+                {x.u && <span className="ml-1 text-xs text-muted">{x.u}</span>}
+              </div>
               <div className="mt-1 text-[11px] text-muted">{x.l}</div>
             </div>
           ))}
@@ -331,7 +434,7 @@ export function LiveMutuals({ className }: { className?: string }) {
           <span className="absolute inset-0 animate-ping2 rounded-full bg-lime" />
           <span className="relative h-2.5 w-2.5 rounded-full bg-lime" />
         </span>
-        <h2 className="display text-[22px]">Live tracking</h2>
+        <h2 className="display text-[22px]">Live Tracking</h2>
         <span className="text-[13px] text-muted">
           <MapPin size={12} className="mr-0.5 inline" />
           {live.length} mutual{live.length === 1 ? '' : 's'} out now

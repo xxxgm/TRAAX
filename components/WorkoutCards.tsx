@@ -263,8 +263,8 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
   const stats = [
     { l: 'Distance', v: dist.toFixed(2), u: 'km' },
     { l: 'Time', v: fmtClock(dur), u: '' },
-    { l: 'Avg pace', v: pace ? fmtPace(pace) : '--', u: '/km' },
-    gps ? { l: 'Elevation gain', v: String(c.elevationM), u: 'm' } : { l: 'Speed', v: dur > 0 ? ((dist / dur) * 3600).toFixed(1) : '0.0', u: 'km/h' },
+    { l: 'Avg Pace', v: pace ? fmtPace(pace) : '--', u: '/km' },
+    gps ? { l: 'Elevation Gain', v: String(c.elevationM), u: 'm' } : { l: 'Speed', v: dur > 0 ? ((dist / dur) * 3600).toFixed(1) : '0.0', u: 'km/h' },
   ];
 
   return (
@@ -278,7 +278,7 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
                 {pace ? fmtPace(pace) : '--'}
                 <span className="ml-1 text-xs text-muted">/km</span>
               </div>
-              <div className="mt-1 text-[11px] text-muted">Average pace</div>
+              <div className="mt-1 text-[11px] text-muted">Average Pace</div>
             </div>
             {c.tracking ? (
               <span className="flex items-center gap-1.5 rounded-full bg-lime/15 px-2.5 py-1 text-xs font-semibold text-lime">
@@ -323,7 +323,7 @@ function ManualCardio({ entry, upd, disabled }: { entry: WorkoutEntry; upd: Upd;
       <button className="btn-ghost" disabled={disabled} onClick={() => setOpen(true)}>
         Edit
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Edit cardio log" size="sm" footer={<button className="btn-primary w-full" onClick={() => setOpen(false)}>Done</button>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Edit Cardio Log" size="sm" footer={<button className="btn-primary w-full" onClick={() => setOpen(false)}>Done</button>}>
         <div className="grid grid-cols-2 gap-3 p-5 text-xs text-muted">
           <label>
             Distance (km)
@@ -542,7 +542,7 @@ export function GolfBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
       <div className="grid gap-2 rounded-2xl border border-line bg-raised p-3">
         {half(0)}
         {half(9)}
-        <p className="text-[11px] text-muted">Tap a hole to add a stroke (first tap sets par). Right-click or tap past 9 to reset.</p>
+        <p className="text-[11px] text-muted">Tap a hole to add a stroke. Right-click or tap past 9 to reset.</p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] uppercase tracking-wide text-muted">
         <label className="rounded-xl border border-line bg-raised px-2 py-1.5">
@@ -710,7 +710,7 @@ export function PlateCalculator({ open, initial, onClose }: { open: boolean; ini
           </div>
         </div>
         <div className="mt-4">
-          <div className="eyebrow mb-2">Each side</div>
+          <div className="eyebrow mb-2">Each Side</div>
           {plates.length === 0 ? (
             <p className="text-sm text-muted">Just the bar.</p>
           ) : (

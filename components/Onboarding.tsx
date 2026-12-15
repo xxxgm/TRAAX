@@ -100,19 +100,15 @@ export function Onboarding({ boot }: { boot: Boot }) {
           {intro ? (
             <div key="intro" className="flex flex-col items-center text-center animate-page-in">
               <Wordmark height={20} />
-              <span className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[12.5px] text-zinc-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-lime" /> Gym, cardio and sports in one log
-              </span>
-              <h1 className="display-i mt-5 text-[44px] leading-[1.02] md:text-[72px]">
-                <SplitText text="Every rep." />{' '}
+              <h1 className="display-i mt-7 text-[46px] leading-[1.04] md:text-[76px]">
+                <SplitText text="Every Rep," />{' '}
                 <span className="text-celadon">
-                  <SplitText text="Every run." delay={2} />
+                  <SplitText text="Every Run," delay={2} />
                 </span>
                 <br />
-                <SplitText text="Every rally." delay={4} />
+                <SplitText text="On TRAAX" delay={4} />
               </h1>
-              <p className="mt-4 max-w-[30rem] text-[15px] leading-relaxed text-zinc-400 md:text-[17px]">Track sets, live GPS runs and padel matches. Your recovery map, PRs and mutuals update as you train.</p>
-              <div className="mt-7 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
+              <div className="mt-9 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
                 <button className="btn-primary h-12 px-7 text-base" onClick={() => setMode('goal')}>
                   Get Started <ArrowRight size={18} />
                 </button>
@@ -138,7 +134,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
               </div>
           {mode === 'goal' && (
             <div key="goal" className="animate-page-in">
-              <h1 className="display text-[30px] md:text-[34px]">What are you training for</h1>
+              <h1 className="display text-[30px] md:text-[34px]">What Are You Training For?</h1>
               <p className="mt-2 text-sm text-muted">This shapes your Smart Routine Builder and dashboard targets. You can change it later.</p>
               <div className="mt-6 grid gap-2.5">
                 {GOALS.map((g, i) => (
@@ -227,7 +223,7 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
 
   return (
     <form key="register" onSubmit={submit} className="animate-page-in" noValidate>
-      <h1 className="display text-[30px] md:text-[34px]">Create your account</h1>
+      <h1 className="display text-[30px] md:text-[34px]">Create Your Account</h1>
       <p className="mt-2 text-sm text-muted">
         {goal} · {level}
       </p>
@@ -323,7 +319,7 @@ function LoginForm({ boot, onRegister }: { boot: Boot; onRegister: () => void })
   };
   return (
     <form key="login" onSubmit={submit} className="animate-page-in" noValidate>
-      <h1 className="display text-[30px] md:text-[34px]">Welcome back</h1>
+      <h1 className="display text-[30px] md:text-[34px]">Welcome Back</h1>
       <p className="mt-2 text-sm text-muted">Sign in to pick up where you left off.</p>
       <div className="mt-6 grid gap-3">
         <div>

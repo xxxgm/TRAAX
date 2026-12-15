@@ -171,12 +171,12 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
           )}
           {tab === 'Warm-Up' && (
             <div className="mt-4">
-              <GuidedRoutine title="5-minute guided warm-up" items={WARMUP_DRILLS.map((w) => ({ name: w.name, seconds: w.seconds, sub: w.target }))} />
+              <GuidedRoutine title="5-Minute Guided Warm-Up" items={WARMUP_DRILLS.map((w) => ({ name: w.name, seconds: w.seconds, sub: w.target }))} />
             </div>
           )}
           {tab === 'Stretch' && (
             <div className="mt-4">
-              <GuidedRoutine title="Guided static stretch" items={stretchItems} accent="#5ED6B4" />
+              <GuidedRoutine title="Guided Static Stretch" items={stretchItems} accent="#5ED6B4" />
             </div>
           )}
         </div>

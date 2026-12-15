@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Providers } from '@/components/Providers';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/outfit';
-import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './globals.css';
 
 export const metadata: Metadata = {

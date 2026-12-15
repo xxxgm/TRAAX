@@ -489,20 +489,23 @@ async function canSeePost(userId: string, postId: string): Promise<{ user_id: st
   );
 }
 
-const POST_KEYS = ['title', 'caption', 'kind', 'durationMin', 'volume', 'distanceKm', 'exercises', 'location', 'scene', 'routine', 'pr', 'route'];
+const POST_KEYS = ['title', 'caption', 'kind', 'durationMin', 'volume', 'distanceKm', 'exercises', 'location', 'scene', 'routine', 'pr', 'route', 'durationSec'];
 
 route('POST', '/api/posts', async (req) => {
   const u = await requireUser(req);
-  const b = await readJson(req, 128 * 1024);
+  const b = await readJson(req, 3 * 1024 * 1024);
   const caption = optStr(b.caption, 'Caption', 500);
   const title = optStr(b.title, 'Title', 120);
-  if (!caption && !title) throw new HttpError(400, 'Write something before posting.');
+  const media = parseMedia(b.media);
+  if (!caption && !title && !media) throw new HttpError(400, 'Write something before posting.');
   const payload: Record<string, unknown> = {};
   for (const k of POST_KEYS) if (b[k] !== undefined) payload[k] = b[k];
   payload.caption = caption;
   payload.title = title;
+  if (media) payload.media = Object.keys(media);
   const privacy = b.privacy === 'public' ? 'public' : 'mutuals';
   const row = await one<{ id: string; created_at: string }>(`INSERT INTO posts (user_id, privacy, payload) VALUES ($1, $2, $3::jsonb) RETURNING id, created_at`, [u.id, privacy, JSON.stringify(payload)]);
+  if (media) for (const [side, m] of Object.entries(media)) await q(`INSERT INTO post_media (post_id, side, mime, data) VALUES ($1, $2, $3, $4)`, [row!.id, side, m.mime, m.data]);
   if (typeof b.pr === 'string' && b.pr) {
     const mutuals = await q<{ id: string }>(
       `SELECT f1.followee_id AS id FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followee_id AND f2.followee_id = f1.follower_id WHERE f1.follower_id = $1`,
@@ -511,6 +514,31 @@ route('POST', '/api/posts', async (req) => {
     for (const m of mutuals) await notify(m.id, 'pr', `${u.name} hit a new PR. ${String(b.pr).slice(0, 80)}`, u.id);
   }
   return json({ id: row!.id, at: row!.created_at }, 201);
+});
+
+/** Accepts { a, b } as base64 image data URLs, at most 1.5 MB each once decoded. */
+function parseMedia(v: unknown): Record<string, { mime: string; data: Buffer }> | null {
+  if (!v || typeof v !== 'object') return null;
+  const out: Record<string, { mime: string; data: Buffer }> = {};
+  for (const side of ['a', 'b']) {
+    const raw = (v as Record<string, unknown>)[side];
+    if (raw === undefined || raw === null) continue;
+    const m = typeof raw === 'string' ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(raw) : null;
+    if (!m) throw new HttpError(400, 'Photos must be JPEG, PNG or WebP images.');
+    const data = Buffer.from(m[2], 'base64');
+    if (data.length > 1.5 * 1024 * 1024) throw new HttpError(413, 'A photo is too large. Try again with a smaller one.');
+    out[side] = { mime: m[1], data };
+  }
+  if (!out.a) return null;
+  return out;
+}
+
+route('GET', '/api/posts/:id/media/(a|b)', async (req, [id, side]) => {
+  const u = await requireUser(req);
+  if (!(await canSeePost(u.id, id))) throw new HttpError(404, 'Photo not found.');
+  const m = await one<{ mime: string; data: Buffer }>(`SELECT mime, data FROM post_media WHERE post_id = $1 AND side = $2`, [id, side]);
+  if (!m) throw new HttpError(404, 'Photo not found.');
+  return new Response(new Uint8Array(m.data), { headers: { 'content-type': m.mime, 'cache-control': 'private, max-age=604800, immutable' } });
 });
 
 route('DELETE', '/api/posts/:id', async (req, [id]) => {

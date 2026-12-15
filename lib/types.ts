@@ -248,6 +248,9 @@ export interface Post {
   routine?: Routine;
   pr?: string;
   route?: [number, number][];
+  durationSec?: number;
+  /** Sides of a dual camera photo stored on the server, for example ['a', 'b'] */
+  media?: string[];
 }
 
 export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';

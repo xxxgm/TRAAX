@@ -87,7 +87,7 @@ export function CreateRoutineModal({ open, onClose, initial }: { open: boolean; 
               />
             </div>
           )}
-          {items.length === 0 && !picking && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">No exercises yet. Tap “Add exercise”.</p>}
+          {items.length === 0 && !picking && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">No exercises yet. Tap Add Exercise to start.</p>}
           <ul className="grid gap-2">
             {items.map((it, i) => {
               const ex = findExercise(it.exerciseId, state.customExercises);
@@ -242,7 +242,7 @@ export function SmartRoutineModal({ open, onClose }: { open: boolean; onClose: (
             <input type="range" min={3} max={8} value={count} onChange={(e) => setCount(+e.target.value)} className="w-full" aria-label="Number of exercises" />
           </div>
           <div className="rounded-2xl border border-line bg-raised p-3">
-            <div className="eyebrow mb-2">Muscle condition</div>
+            <div className="eyebrow mb-2">Muscle Condition</div>
             <div className="grid gap-2">
               {groups.map(({ g, score }) => (
                 <div key={g} className="grid grid-cols-[84px_1fr_40px] items-center gap-2 text-xs">
@@ -255,7 +255,7 @@ export function SmartRoutineModal({ open, onClose }: { open: boolean; onClose: (
           </div>
         </div>
         <div>
-          <div className="eyebrow mb-2">Recommended routine</div>
+          <div className="eyebrow mb-2">Recommended Routine</div>
           <div className="rounded-2xl border border-lime/30 bg-lime/[0.05] p-4">
             <div className="font-semibold">{routineName}</div>
             <div className="text-xs text-muted">

@@ -14,15 +14,14 @@
     "@fontsource-variable/outfit": "5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "bcryptjs": "3.0.3",
-    "leaflet": "1.9.4",
     "lucide-react": "0.468.0",
+    "maplibre-gl": "5.24.2",
     "next": "15.5.9",
+    "pg": "8.23.1",
     "react": "19.1.1",
-    "react-dom": "19.1.1",
-    "pg": "8.23.1"
+    "react-dom": "19.1.1"
   },
   "devDependencies": {
-    "@types/leaflet": "1.9.23",
     "@types/node": "22.10.2",
     "@types/pg": "8.23.1",
     "@types/react": "19.1.12",

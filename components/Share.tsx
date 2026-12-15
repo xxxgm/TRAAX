@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarCheck, Flame, Globe2, Loader2, MapPin, Medal, Share2, Timer, Users, Weight } from 'lucide-react';
+import { CalendarCheck, Camera, Flame, Globe2, Loader2, MapPin, Medal, Share2, Timer, Users, Weight, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { findExercise } from '@/lib/exercises';
@@ -10,7 +10,8 @@ import type { Post, WorkoutLog } from '@/lib/types';
 import { fmtDuration, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
 import { SceneArt } from './Art';
 import { downsample } from '@/lib/gps';
-import { LiveMap } from './LiveTracking';
+import { DualCamera, DualPhoto, type DualShot } from './DualCamera';
+import { RouteCard } from './LiveTracking';
 import { Modal, Toggle, useToast } from './ui';
 
 export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeof findExercise>[1]) {
@@ -36,6 +37,8 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
   const [location, setLocation] = useState(state.user.gym);
   const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState<'mutuals' | 'public'>('mutuals');
+  const [camera, setCamera] = useState(false);
+  const [shot, setShot] = useState<DualShot | null>(null);
   if (!log) return null;
   const kind = workoutKind(log, state.customExercises);
   const dist = workoutDistance(log);
@@ -61,7 +64,10 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
         scene,
         pr: log.prs[0],
         route: route.length > 1 ? route : undefined,
+        durationSec: log.durationSec,
+        media: shot ? { a: shot.a, b: shot.b } : undefined,
       });
+      setShot(null);
       update((d) => {
         d.xp += 10;
       });
@@ -89,7 +95,13 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
     >
       <div className="grid gap-4 p-5">
         <div className="overflow-hidden rounded-2xl border border-line bg-raised">
-          {route.length > 1 ? <LiveMap segments={segs} interactive={false} className="h-36 w-full" /> : <SceneArt scene={scene} seed={log.id} className="h-36 w-full" />}
+          {shot ? (
+            <DualPhoto srcA={shot.a} srcB={shot.b} />
+          ) : route.length > 1 ? (
+            <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
+          ) : (
+            <SceneArt scene={scene} seed={log.id} className="h-36 w-full" />
+          )}
           <div className="flex items-center justify-between gap-3 p-3">
             <div className="min-w-0">
               <div className="truncate font-semibold">{log.title}</div>
@@ -106,6 +118,24 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
             )}
           </div>
         </div>
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <button className="btn-ghost" onClick={() => setCamera(true)}>
+            <Camera size={16} /> {shot ? 'Retake Dual Photo' : 'Add Dual Photo'}
+          </button>
+          {shot && (
+            <button className="btn-ghost px-3" onClick={() => setShot(null)} aria-label="Remove photo">
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <DualCamera
+          open={camera}
+          onClose={() => setCamera(false)}
+          onDone={(s) => {
+            setShot(s);
+            setCamera(false);
+          }}
+        />
         <div>
           <label className="label" htmlFor="cap">
             Caption
@@ -170,7 +200,7 @@ export function SummaryModal() {
       >
         {log && (
           <div className="p-5">
-            {gps?.cardio?.segments?.some((s) => s.length > 1) && <LiveMap segments={gps.cardio.segments} interactive={false} className="mb-4 h-44 w-full rounded-2xl" />}
+            {gps?.cardio?.segments?.some((s) => s.length > 1) && <RouteCard segments={gps.cardio.segments} distanceKm={dist} durationSec={log.durationSec} title={log.title} className="mb-4 rounded-2xl" mapClassName="h-52" />}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
                 { icon: Timer, label: 'Duration', value: fmtDuration(log.durationSec), c: '#e4e4e7' },

@@ -108,7 +108,7 @@ export function AnalyticsView() {
     <div className="grid gap-5 animate-fade-up">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="eyebrow">Gym, cardio and sports performance in one place</div>
+          <div className="eyebrow">Gym, cardio and sports performance</div>
           <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
             <SplitText text="Analytics" />
           </h1>
@@ -119,10 +119,10 @@ export function AnalyticsView() {
       {/* KPI */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.1fr)]">
         {[
-          { l: 'Total workouts', v: fmtNum(ws.length), d: pct(ws.length, prevWs.length), icon: Activity, c: '#e4e4e7' },
-          { l: 'Total volume', v: `${fmtNum(volume)}`, u: 'kg', d: pct(volume, prevWs.reduce((a, w) => a + w.volume, 0)), icon: Dumbbell, c: '#A3E635' },
-          { l: 'Cardio distance', v: dist.toFixed(1), u: 'km', d: pct(dist, prevWs.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0)), icon: Route, c: '#5ED6B4' },
-          { l: 'Active calories', v: fmtNum(kcal), u: 'kcal', d: pct(kcal, prevWs.reduce((a, w) => a + w.calories, 0)), icon: Flame, c: '#F59E0B' },
+          { l: 'Total Workouts', v: fmtNum(ws.length), d: pct(ws.length, prevWs.length), icon: Activity, c: '#e4e4e7' },
+          { l: 'Total Volume', v: `${fmtNum(volume)}`, u: 'kg', d: pct(volume, prevWs.reduce((a, w) => a + w.volume, 0)), icon: Dumbbell, c: '#A3E635' },
+          { l: 'Cardio Distance', v: dist.toFixed(1), u: 'km', d: pct(dist, prevWs.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0)), icon: Route, c: '#5ED6B4' },
+          { l: 'Active Calories', v: fmtNum(kcal), u: 'kcal', d: pct(kcal, prevWs.reduce((a, w) => a + w.calories, 0)), icon: Flame, c: '#F59E0B' },
         ].map((k) => (
           <div key={k.l} className="card p-4">
             <div className="flex items-center justify-between text-xs text-muted">
@@ -308,7 +308,7 @@ export function AnalyticsView() {
               minZero
             />
           ) : (
-            <p className="py-10 text-center text-sm text-muted">No GPS / distance sessions in this range.</p>
+            <p className="py-10 text-center text-sm text-muted">No GPS or distance sessions in this range.</p>
           )}
           {cardioSessions.length > 0 && (
             <div className="tnum mt-2 flex flex-wrap gap-4 text-xs text-muted">
@@ -357,7 +357,7 @@ export function AnalyticsView() {
       </section>
 
       <section className="card p-5">
-        <CardHead title="By sport" sub={`Cardio & sports breakdown · ${range}`} />
+        <CardHead title="By Sport" sub={`Cardio & sports breakdown · ${range}`} />
         {sports.length ? (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {sports.map(([name, s]) => (

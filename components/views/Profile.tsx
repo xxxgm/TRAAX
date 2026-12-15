@@ -56,7 +56,7 @@ export function ProfileView() {
             {(
               [
                 [state.workouts.length, 'Workouts', ''],
-                [streak.current, 'Week streak', ''],
+                [streak.current, 'Week Streak', ''],
                 [Math.floor(state.xp / 1000) + 1, 'Level', 'L'],
                 [prs, 'PRs', ''],
               ] as const
@@ -172,7 +172,7 @@ function BodyTab() {
           })}
         </div>
         <div className="mt-5">
-          <div className="eyebrow mb-2">Check-in history</div>
+          <div className="eyebrow mb-2">Check-In History</div>
           <div className="overflow-hidden rounded-2xl border border-line">
             <table className="tnum w-full text-sm">
               <thead className="bg-raised text-[11px] uppercase tracking-wide text-muted">
@@ -204,7 +204,7 @@ function BodyTab() {
       </section>
       <div className="grid content-start gap-5">
         <section className="card p-5">
-          <CardHead title={<span className="flex items-center gap-2"><Ruler size={16} className="text-lime" /> Log measurements</span>} sub="Weight & muscle circumference" />
+          <CardHead title={<span className="flex items-center gap-2"><Ruler size={16} className="text-lime" /> Log Measurements</span>} sub="Weight & muscle circumference" />
           <div className="grid grid-cols-2 gap-3 text-xs text-muted">
             {(['weight', 'chest', 'waist', 'arm'] as const).map((k) => (
               <label key={k}>
@@ -451,7 +451,7 @@ function NutritionTab() {
           </div>
         </div>
       </Modal>
-      <Modal open={targetsOpen} onClose={() => setTargetsOpen(false)} title="Daily targets" size="sm" footer={<button className="btn-primary w-full" onClick={() => setTargetsOpen(false)}>Done</button>}>
+      <Modal open={targetsOpen} onClose={() => setTargetsOpen(false)} title="Daily Targets" size="sm" footer={<button className="btn-primary w-full" onClick={() => setTargetsOpen(false)}>Done</button>}>
         <div className="grid grid-cols-2 gap-3 p-5 text-xs text-muted">
           {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
             <label key={k} className="capitalize">
@@ -487,7 +487,7 @@ function GearTab() {
     <div id="gear" className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="grid content-start gap-5">
         <section className="card p-5">
-          <CardHead title="Connected Services" sub="Preview of upcoming device sync, toggles are saved to your account" />
+          <CardHead title="Connected Services" sub="Device sync preview, your choices save to your account" />
           <ul className="grid gap-2">
             {services.map((s) => (
               <li key={s.k} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-3">
@@ -511,7 +511,7 @@ function GearTab() {
           </ul>
         </section>
         <section className="card p-5">
-          <CardHead title="My Gear" sub="Track mileage and hours to know when to replace" action={<button className="btn-outline px-3 py-1.5 text-xs" onClick={() => setAdding(true)}><Plus size={14} /> Add</button>} />
+          <CardHead title="My Gear" sub="Track mileage and hours, replace on time" action={<button className="btn-outline px-3 py-1.5 text-xs" onClick={() => setAdding(true)}><Plus size={14} /> Add</button>} />
           <ul className="grid gap-2">
             {state.gear.map((x) => {
               const p = (x.usage / x.limit) * 100;
@@ -569,7 +569,7 @@ function GearTab() {
           </div>
         </section>
         <section className="card p-5">
-          <CardHead title="Lock Screen Live Activity" sub="Preview of the iOS live activity widget" />
+          <CardHead title="Lock Screen Live Activity" sub="Preview of the iPhone lock screen widget" />
           <div className="rounded-3xl bg-gradient-to-br from-sky-900 via-slate-900 to-lime-900/60 p-4">
             <div className="glass rounded-2xl p-3">
               <div className="flex items-center justify-between text-xs">
@@ -593,7 +593,7 @@ function GearTab() {
       <Modal
         open={adding}
         onClose={() => setAdding(false)}
-        title="Add gear"
+        title="Add Gear"
         size="sm"
         footer={
           <button
@@ -678,7 +678,7 @@ function SettingsTab() {
         </div>
       </section>
       <section className="card p-5">
-        <CardHead title="Timer Sound" sub="Web Audio API synthesised alert" />
+        <CardHead title="Timer Sound" sub="Plays when your rest ends" />
         <Row label="Sound enabled" icon={<Volume2 size={16} />} control={<Toggle checked={s.sound} onChange={(v) => update((d) => (d.settings.sound = v))} label="Sound" />} />
         <div className="mt-3 grid gap-1.5">
           {(['beep', 'chime', 'whistle'] as SoundType[]).map((t) => (
@@ -711,7 +711,7 @@ function SettingsTab() {
         </button>
       </section>
       <section className="card p-5">
-        <CardHead title="Training profile" sub="Used by the Smart Routine Builder" />
+        <CardHead title="Training Profile" sub="Used by the Smart Routine Builder" />
         <div className="grid gap-3">
           <div>
             <span className="label">Goal</span>
@@ -756,7 +756,7 @@ function SettingsTab() {
       <Modal
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Clear your training data?"
+        title="Clear Your Training Data?"
         subtitle="Workouts, routines, food logs, body stats and gear are removed. Your account, settings, mutuals and posts stay."
         size="sm"
         footer={
@@ -802,7 +802,7 @@ function EditProfileModal({ open, onClose, onSave }: { open: boolean; onClose: (
     <Modal
       open={open}
       onClose={onClose}
-      title="Edit profile"
+      title="Edit Profile"
       size="sm"
       footer={
         <button
@@ -858,7 +858,7 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
     <Modal
       open={open}
       onClose={onClose}
-      title="Change password"
+      title="Change Password"
       size="sm"
       footer={
         <button
@@ -917,7 +917,7 @@ function DeleteAccountModal({ open, onClose }: { open: boolean; onClose: () => v
     <Modal
       open={open}
       onClose={onClose}
-      title="Delete your account?"
+      title="Delete Your Account?"
       subtitle="Everything is removed for good, your workouts, posts, clubs you created and mutual connections."
       size="sm"
       footer={

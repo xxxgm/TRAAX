@@ -196,7 +196,7 @@ export function RestAlertModal() {
           <BellRing size={30} />
         </div>
         <h2 className="text-xl font-bold">Rest Timer Finished</h2>
-        <p className="mt-1 text-sm text-muted">Your rest interval is over. Time to crush the next set.</p>
+        <p className="mt-1 text-sm text-muted">Rest is over. Time for the next set.</p>
         <div className="mt-6 grid w-full grid-cols-2 gap-2">
           <button
             className="btn-ghost"
