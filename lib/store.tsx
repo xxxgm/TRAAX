@@ -219,7 +219,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     if (!signedIn) return;
     const t = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshSocial();
-    }, 25_000);
+    }, 60_000);
     return () => window.clearInterval(t);
   }, [signedIn, refreshSocial]);
 

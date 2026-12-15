@@ -52,7 +52,7 @@ export function LiveBroadcaster() {
     wasLive.current = true;
     const send = () => void api('PUT', '/api/live', { ...JSON.parse(key), gps: gpsRef.current }).catch(() => undefined);
     const t0 = window.setTimeout(send, 600);
-    const t = window.setInterval(send, gpsLive ? 6000 : 20_000);
+    const t = window.setInterval(send, gpsLive ? 10_000 : 45_000);
     return () => {
       window.clearTimeout(t0);
       window.clearInterval(t);
@@ -84,7 +84,7 @@ export function usePartnerLive(partnerId: string | null, enabled: boolean) {
       }
     };
     void poll();
-    const t = window.setInterval(poll, 5000);
+    const t = window.setInterval(poll, 8000);
     return () => {
       alive = false;
       window.clearInterval(t);

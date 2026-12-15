@@ -14,8 +14,8 @@
   --beige: #dce2c8;
   --red: #ef4444;
   --amber: #f59e0b;
-  /* Space kept free at the bottom right for the Netlify badge on phones */
-  --nb: 64px;
+  /* Extra space reserved above the bottom edge on phones, none needed on Vercel */
+  --nb: 0px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: dark;

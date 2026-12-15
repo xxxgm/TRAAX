@@ -4,25 +4,22 @@ Responsive web app with a desktop sidebar layout and a mobile floating glass pil
 
 ## How it works
 
-- Frontend, Next.js 15 static export in `out/`
-- Backend, one Netlify Function at `netlify/functions/api.mts` that serves every `/api/*` route from `server/routes.ts`
-- Database, Netlify Database (Postgres). The schema lives in `netlify/database/migrations` and is applied automatically on every deploy
+- Frontend and backend, one Next.js 15 app. Every `/api/*` request is served by `app/api/[...path]/route.ts`, which runs `server/routes.ts` as a Vercel Function
+- Database, Postgres from Neon (Vercel Marketplace). The app reads `DATABASE_URL`
+- Schema, SQL files in `database/migrations`, applied automatically by `scripts/migrate.mjs` before every build
 - Auth, email and password only. Passwords are hashed with bcrypt, sessions use an httpOnly cookie and only a SHA-256 hash of the token is stored. Logins are rate limited per email
 - New accounts start completely empty, no demo workouts, friends, posts or polls
 
 ## Run it locally
 
-Requires Node.js 20 or 22 and a local Postgres.
+Requires Node.js 20 or newer and a Postgres database.
 
 ```bash
 npm install
-createdb traax
-psql traax -f netlify/database/migrations/20261211120000_init_traax.sql
-npm run build
-NETLIFY_DB_URL=postgres://user:pass@localhost:5432/traax PORT=8899 npx tsx server/local-dev.ts
+export DATABASE_URL=postgres://user:pass@localhost:5432/traax
+npm run migrate
+npm run dev
 ```
-
-Then open http://localhost:8899. With the Netlify CLI linked to the project you can also run `netlify dev`.
 
 Quality checks
 
@@ -49,4 +46,4 @@ Macro values on Bali Eats menus are estimates per standard portion. Device integ
 
 ## Deployment
 
-This repository is linked to the Netlify project `traax-fit`. Every push to `main` builds with `npm run build`, publishes `out/`, deploys the function and applies pending database migrations.
+Deployed on Vercel from the `main` branch of this repository. Every push builds the app, applies pending migrations to the Neon database and publishes the new version. Pull requests and other branches get their own preview deployment.

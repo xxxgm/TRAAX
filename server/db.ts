@@ -1,13 +1,23 @@
-import { getDatabase } from '@netlify/database';
+import { Pool } from 'pg';
 
 type Queryable = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
-type PoolLike = Queryable & { connect: () => Promise<Queryable & { release: () => void }> };
 
-let pool: PoolLike | null = null;
+let pool: Pool | null = null;
 
-/** Lazily create the connection pool so configuration errors surface inside a request. */
-export function getPool(): PoolLike {
-  if (!pool) pool = getDatabase().pool as unknown as PoolLike;
+/** Connection string from the Neon integration on Vercel, or a local database in development. */
+function connectionString() {
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.NETLIFY_DB_URL;
+  if (!url) throw new Error('DATABASE_URL is not set. Connect a Postgres database to this project.');
+  return url;
+}
+
+/** Lazily create a small pool, reused across warm function invocations. */
+export function getPool(): Pool {
+  if (!pool) {
+    const url = connectionString();
+    const local = /localhost|127\.0\.0\.1/.test(url);
+    pool = new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000, ssl: local ? undefined : { rejectUnauthorized: false } });
+  }
   return pool;
 }
 

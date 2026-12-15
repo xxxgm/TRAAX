@@ -585,7 +585,7 @@ function SquadChat({ club, onClose }: { club: Club | null; onClose: () => void }
     if (!club) return;
     setLoading(true);
     void load().finally(() => setLoading(false));
-    const t = window.setInterval(() => void load(), 4000);
+    const t = window.setInterval(() => void load(), 6000);
     return () => window.clearInterval(t);
   }, [club, load]);
 

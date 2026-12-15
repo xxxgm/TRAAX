@@ -274,7 +274,7 @@ export function LiveTrackCard({ friend, initial }: { friend: Friend; initial: Li
         /* keep last known */
       }
     };
-    const t = window.setInterval(poll, 5000);
+    const t = window.setInterval(poll, 10_000);
     return () => {
       alive = false;
       window.clearInterval(t);
