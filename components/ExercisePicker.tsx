@@ -61,7 +61,7 @@ export function ExercisePicker({
               >
                 <span
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-black"
-                  style={{ background: e.category === 'gym' ? 'rgba(163,230,53,.12)' : 'rgba(56,189,248,.12)', color: e.category === 'gym' ? '#A3E635' : '#38BDF8' }}
+                  style={{ background: e.category === 'gym' ? 'rgba(163,230,53,.12)' : 'rgba(94,214,180,.12)', color: e.category === 'gym' ? '#A3E635' : '#5ED6B4' }}
                 >
                   {e.name[0]}
                 </span>

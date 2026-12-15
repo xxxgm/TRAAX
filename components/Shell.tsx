@@ -34,6 +34,7 @@ import { cx, fmtClock, timeAgo } from '@/lib/utils';
 import { ExerciseModal } from './ExerciseModal';
 import { LiveBroadcaster } from './LiveSync';
 import { Logo, Monogram } from './Logo';
+import { GpsEngine } from './LiveTracking';
 import { RestAlertModal, RestWatcher, useRest } from './RestTimer';
 import { SummaryModal } from './Share';
 import { Avatar, Modal, useToast } from './ui';
@@ -89,15 +90,16 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <RestWatcher />
       <LiveBroadcaster />
+      <GpsEngine />
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-line bg-[#0c0c0e]/95 px-4 py-6 backdrop-blur lg:flex">
-        <Link href="/" className="mb-8 px-2">
-          <Logo size={30} />
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-white/[0.06] bg-[#070b0a]/80 px-4 py-6 backdrop-blur-xl lg:flex">
+        <Link href="/" className="mb-9 mt-1 px-3" aria-label="TRAAX home">
+          <Logo size={16} />
         </Link>
         <nav className="relative grid gap-1">
           {activeIndex >= 0 && (
             <span
-              className="absolute left-0 right-0 top-0 h-11 rounded-xl border border-lime/20 bg-lime/10 transition-transform duration-500"
+              className="absolute left-0 right-0 top-0 h-11 rounded-full border border-white/10 bg-white/[0.06] transition-transform duration-500"
               style={{ transform: `translateY(${activeIndex * 48}px)`, transitionTimingFunction: 'cubic-bezier(.16,1,.3,1)' }}
               aria-hidden
             />
@@ -108,7 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
-                className={cx('focus-ring group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition-colors', on ? 'text-lime' : 'text-zinc-400 hover:text-zinc-100')}
+                className={cx('focus-ring group relative flex h-11 items-center gap-3 rounded-full px-4 text-[14px] font-medium transition-colors', on ? 'text-white' : 'text-zinc-400 hover:text-zinc-100')}
               >
                 <n.icon size={18} className={cx('transition-transform duration-300 group-hover:scale-110', on ? 'text-lime' : 'text-zinc-500 group-hover:text-zinc-300')} />
                 {n.label}
@@ -127,8 +129,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Desktop top bar */}
-      <header className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-line bg-obsidian/75 px-8 backdrop-blur-xl lg:ml-[252px] lg:flex">
-        <button onClick={() => setSearchOpen(true)} className="focus-ring flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 text-sm text-dim transition-colors hover:border-zinc-600">
+      <header className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/[0.05] bg-obsidian/60 px-8 backdrop-blur-xl lg:ml-[252px] lg:flex">
+        <button onClick={() => setSearchOpen(true)} className="focus-ring flex h-10 w-full max-w-md items-center gap-2.5 rounded-full border border-white/[0.07] bg-surface/70 px-4 text-sm text-dim transition-colors hover:border-white/15">
           <Search size={16} /> Search exercises, people, places
           <kbd className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted">/</kbd>
         </button>
@@ -136,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href="/workout" className="btn-primary h-10">
             <Activity size={16} /> {state.active ? 'Resume Workout' : 'Start Workout'}
           </Link>
-          <button onClick={() => setNotifOpen(true)} className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface text-zinc-300 hover:text-white" aria-label="Notifications">
+          <button onClick={() => setNotifOpen(true)} className="focus-ring relative grid h-10 w-10 place-items-center rounded-full border border-white/[0.07] bg-surface/70 text-zinc-300 hover:text-white" aria-label="Notifications">
             <Bell size={18} />
             {unread > 0 && (
               <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-alert px-1 text-[10px] font-bold text-white">
@@ -152,10 +154,16 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Mobile header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line/60 bg-obsidian/80 px-4 backdrop-blur-xl lg:hidden">
-        <Link href="/" className="flex items-center gap-2">
-          <Monogram size={24} />
-          <span className="display text-[22px]">{title === 'Today' ? 'TRAAX' : title}</span>
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/[0.05] bg-obsidian/70 px-4 backdrop-blur-xl lg:hidden">
+        <Link href="/" className="flex items-center gap-2.5" aria-label="TRAAX home">
+          {title === 'Today' ? (
+            <Logo size={14} />
+          ) : (
+            <>
+              <Monogram size={22} />
+              <span className="display text-[19px]">{title}</span>
+            </>
+          )}
         </Link>
         <div className="ml-auto flex items-center gap-1.5">
           <SyncDot sync={sync} />
@@ -173,7 +181,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="lg:ml-[252px]">
-        <div key={path} className="mx-auto w-full max-w-[1320px] animate-page-in px-4 pb-36 pt-5 md:px-6 lg:px-10 lg:pb-14 lg:pt-8">
+        <div key={path} className="mx-auto w-full max-w-[1320px] animate-page-in px-4 pb-[calc(9rem+var(--nb))] pt-5 md:px-6 lg:px-10 lg:pb-28 lg:pt-8">
           {children}
         </div>
       </main>
@@ -246,7 +254,7 @@ function BottomNav({ path, onMore }: { path: string; onMore: () => void }) {
   ];
   const moreActive = !['/', '/feed', '/analytics', '/workout'].includes(path);
   return (
-    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-3 lg:hidden" aria-label="Primary">
+    <nav className="pb-safe fixed inset-x-0 bottom-[var(--nb)] z-40 flex justify-center px-4 pb-3 lg:hidden" aria-label="Primary">
       <div className="glass flex w-full max-w-md items-center justify-between rounded-full border border-white/10 px-2 py-1.5 shadow-[0_10px_40px_rgba(0,0,0,.6)]">
         {items.slice(0, 2).map((n) => (
           <NavBtn key={n.href} href={n.href} label={n.label} icon={n.icon} on={isActive(path, n.href)} />
@@ -331,7 +339,7 @@ function LiveActivity({ path }: { path: string }) {
   return (
     <Link
       href="/workout"
-      className="glass fixed bottom-[92px] left-1/2 z-40 flex w-[min(92vw,380px)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl animate-fade-up lg:bottom-6 lg:left-auto lg:right-6 lg:translate-x-0"
+      className="glass fixed bottom-[calc(92px+var(--nb))] left-1/2 z-40 flex w-[min(92vw,380px)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl animate-fade-up lg:bottom-6 lg:left-[276px] lg:translate-x-0"
     >
       <span className="grid h-10 w-10 place-items-center rounded-full bg-lime text-obsidian">
         <Dumbbell size={18} />

@@ -1,14 +1,14 @@
 'use client';
 
 import { Calculator, Check, Info, MoreVertical, Pause, Play, Plus, Repeat, X } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { startRest } from '@/lib/actions';
 import { unlockAudio } from '@/lib/audio';
 import { EXERCISES, findExercise, MUSCLE_LABEL } from '@/lib/exercises';
 import { useNow, useStore } from '@/lib/store';
 import type { Exercise, SetTag, WorkoutEntry } from '@/lib/types';
 import { cx, epley, fmtClock, fmtPace, lastSetsFor, uid } from '@/lib/utils';
-import { RouteMap } from './Art';
+import { LiveMap, useGpsSignal, warmUpGps } from './LiveTracking';
 import { Donut } from './charts';
 import { Modal, NumberStepper, useToast } from './ui';
 
@@ -21,20 +21,6 @@ const TAG_STYLE: Record<SetTag, { bg: string; fg: string; label: string }> = {
   F: { bg: '#EF4444', fg: '#ffffff', label: 'Failure' },
 };
 const NEXT_TAG: Record<SetTag, SetTag> = { N: 'W', W: 'D', D: 'F', F: 'N' };
-
-/** Live sensor rates for simulated GPS / machine tracking (seconds per km). */
-function secPerKm(ex: Exercise): number {
-  const n = ex.id;
-  if (n.includes('cycling') || n.includes('bike') || n.includes('spinning')) return 133;
-  if (n.includes('walking')) return 600;
-  if (n.includes('hiking')) return 720;
-  if (n.includes('trail')) return 380;
-  if (n.includes('rowing')) return 260;
-  if (n.includes('swimming')) return 1500;
-  if (n.includes('sprint')) return 250;
-  if (n.includes('elliptical') || n.includes('stair')) return 480;
-  return 330;
-}
 
 export function EntryShell({
   ex,
@@ -57,7 +43,7 @@ export function EntryShell({
         <button className="min-w-0 text-left" onClick={onInfo}>
           <div className="flex items-center gap-2">
             {label && <span className="tnum rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-black text-obsidian">{label}</span>}
-            <h3 className="truncate text-[16px] font-semibold hover:underline" style={{ color: accent === '#38BDF8' ? '#7dd3fc' : undefined }}>
+            <h3 className="truncate text-[16px] font-semibold hover:underline" style={{ color: accent === '#5ED6B4' ? '#9ee8d0' : undefined }}>
               {ex.name}
             </h3>
             <Info size={14} className="shrink-0 text-dim" />
@@ -227,27 +213,25 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
 export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exercise; upd: Upd }) {
   const now = useNow(1000);
   const c = entry.cardio!;
-  const rate = secPerKm(ex);
+  const gps = ex.track === 'gps';
+  const signal = useGpsSignal();
   const liveSec = c.tracking && c.startedAt ? (now - c.startedAt) / 1000 : 0;
   const dur = c.durationSec + liveSec;
-  const dist = c.distanceKm + liveSec / rate;
-  const wobble = Math.sin(now / 9000) * 0.06;
-  const pace = dist > 0 ? (dur / dist) * (1 + (c.tracking ? wobble : 0)) : 0;
-  const hr = c.tracking ? Math.round(138 + Math.min(24, dur / 60) + Math.sin(now / 5000) * 4) : c.avgHr;
-  const elev = Math.round(c.elevationM + liveSec * 0.05);
-  const gps = ex.track === 'gps';
-  const isCyan = '#38BDF8';
+  const dist = c.distanceKm;
+  const pace = dist > 0.02 ? dur / dist : 0;
+  const segments = c.segments ?? [];
 
-  const toggle = () =>
+  useEffect(() => {
+    if (gps) warmUpGps();
+  }, [gps]);
+
+  const toggle = () => {
+    unlockAudio();
     upd((e) => {
       const k = e.cardio!;
       const t = Date.now();
       if (k.tracking && k.startedAt) {
-        const s = (t - k.startedAt) / 1000;
-        k.durationSec += Math.round(s);
-        k.distanceKm = Math.round((k.distanceKm + s / rate) * 100) / 100;
-        k.elevationM = Math.round(k.elevationM + s * 0.05);
-        k.avgHr = Math.round(138 + Math.min(24, k.durationSec / 60));
+        k.durationSec += Math.round((t - k.startedAt) / 1000);
         k.tracking = false;
         k.startedAt = null;
       } else {
@@ -255,53 +239,69 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
         k.startedAt = t;
       }
     });
+  };
+
+  const status =
+    !gps || (!c.tracking && signal.s !== 'ok' && signal.s !== 'denied')
+      ? null
+      : signal.s === 'denied'
+        ? { t: 'Location is blocked. Allow location for this site in your browser settings.', c: 'text-alert' }
+        : signal.s === 'unavailable'
+          ? { t: 'No GPS signal on this device yet. Move outdoors with a clear view of the sky.', c: 'text-amber' }
+          : signal.s === 'locating' || signal.acc === null
+            ? { t: 'Finding your position', c: 'text-muted' }
+            : signal.acc > 35
+              ? { t: `Weak signal, accuracy ${signal.acc} m. Points are saved once it improves.`, c: 'text-amber' }
+              : { t: c.tracking ? `GPS locked, accuracy ${signal.acc} m` : `GPS ready, accuracy ${signal.acc} m`, c: 'text-lime' };
+
+  const stats = [
+    { l: 'Distance', v: dist.toFixed(2), u: 'km' },
+    { l: 'Time', v: fmtClock(dur), u: '' },
+    { l: 'Avg pace', v: pace ? fmtPace(pace) : '--', u: '/km' },
+    gps ? { l: 'Elevation gain', v: String(c.elevationM), u: 'm' } : { l: 'Speed', v: dur > 0 ? ((dist / dur) * 3600).toFixed(1) : '0.0', u: 'km/h' },
+  ];
 
   return (
     <div>
       {gps && (
-        <div className="relative mb-3 overflow-hidden rounded-2xl border border-line">
-          <RouteMap seed={entry.id} progress={Math.min(1, dist / Math.max(5, dist + 1))} live={c.tracking} className="h-44 w-full md:h-56" />
-          <div className="glass absolute bottom-2 left-2 right-2 flex items-center justify-between rounded-xl px-3 py-2">
+        <div className="relative isolate mb-3 overflow-hidden rounded-[22px] border border-white/[0.08]">
+          <LiveMap segments={segments} live={c.tracking} here={signal.here} mode={ex.pose === 'cycle' ? 'bicycling' : 'walking'} className="h-56 md:h-72" />
+          <div className="glass absolute bottom-2 left-2 right-2 z-[500] flex items-center justify-between rounded-2xl px-3.5 py-2.5">
             <div>
-              <div className="tnum text-2xl font-bold">
-                {fmtPace(pace)}
-                <span className="text-sm text-muted">/km</span>
+              <div className="num text-[30px] leading-none">
+                {pace ? fmtPace(pace) : '--'}
+                <span className="ml-1 text-xs text-muted">/km</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wide text-muted">Live pace</div>
+              <div className="mt-1 text-[11px] text-muted">Average pace</div>
             </div>
-            {c.tracking && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan">
-                <span className="h-2 w-2 animate-pulse2 rounded-full bg-cyan" /> GPS tracking
+            {c.tracking ? (
+              <span className="flex items-center gap-1.5 rounded-full bg-lime/15 px-2.5 py-1 text-xs font-semibold text-lime">
+                <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> Live
               </span>
+            ) : (
+              <span className="text-xs text-muted">{segments.some((s) => s.length) ? 'Paused' : 'Ready'}</span>
             )}
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { l: 'Distance', v: dist.toFixed(2), u: 'km' },
-          { l: 'Time', v: fmtClock(dur), u: '' },
-          { l: 'Speed', v: dur > 0 ? ((dist / dur) * 3600).toFixed(1) : '0.0', u: 'km/h' },
-          { l: gps ? 'Elevation' : 'Heart Rate', v: gps ? String(elev) : String(hr || 0), u: gps ? 'm' : 'bpm' },
-        ].map((s) => (
-          <div key={s.l} className="rounded-xl border border-line bg-raised px-3 py-2">
-            <div className="text-[10px] uppercase tracking-wide text-muted">{s.l}</div>
-            <div className="tnum text-lg font-bold" style={{ color: s.l === 'Distance' ? isCyan : undefined }}>
+      {status && <p className={cx('mb-3 text-xs', status.c)}>{status.t}</p>}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-white/[0.06] bg-raised/60 p-3.5 sm:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.l}>
+            <div className="num text-[26px] leading-none">
               {s.v}
-              <span className="ml-1 text-xs font-medium text-muted">{s.u}</span>
+              {s.u && <span className="ml-1 text-xs text-muted">{s.u}</span>}
             </div>
+            <div className="mt-1 text-[11px] text-muted">{s.l}</div>
           </div>
         ))}
       </div>
-      {gps && (
-        <div className="tnum mt-2 text-xs text-muted">
-          Heart rate <span className="font-semibold text-alert">{hr || '--'} bpm</span>
-        </div>
-      )}
+      {!gps && <p className="mt-2 text-xs text-muted">Indoor machines are timed live. Add distance from the machine display with Edit.</p>}
+      {gps && !c.tracking && dur === 0 && <p className="mt-2 text-xs text-muted">Keep TRAAX open on screen while you move. Phones pause GPS for websites when the screen locks.</p>}
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-        <button className={c.tracking ? 'btn-ghost' : 'btn-cyan'} onClick={toggle}>
+        <button className={c.tracking ? 'btn-ghost' : 'btn-primary'} onClick={toggle}>
           {c.tracking ? <Pause size={16} /> : <Play size={16} />}
-          {c.tracking ? 'Pause' : c.durationSec > 0 ? 'Resume' : gps ? 'Start GPS' : 'Start'}
+          {c.tracking ? 'Pause' : c.durationSec > 0 ? 'Resume' : gps ? 'Start GPS' : 'Start timer'}
         </button>
         <ManualCardio entry={entry} upd={upd} disabled={c.tracking} />
       </div>
@@ -635,7 +635,7 @@ export function DurationBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) 
 // ---------------- Plate calculator ----------------
 const PLATES: { kg: number; color: string; h: number }[] = [
   { kg: 25, color: '#EF4444', h: 92 },
-  { kg: 20, color: '#38BDF8', h: 92 },
+  { kg: 20, color: '#5ED6B4', h: 92 },
   { kg: 15, color: '#F59E0B', h: 80 },
   { kg: 10, color: '#A3E635', h: 68 },
   { kg: 5, color: '#e4e4e7', h: 52 },

@@ -86,6 +86,8 @@ export interface CardioData {
   elevationM: number;
   tracking: boolean;
   startedAt: number | null;
+  /** Real GPS route, one array per uninterrupted segment, [lat, lng] rounded to 5 decimals. */
+  segments?: [number, number][][];
 }
 
 export interface RacketData {
@@ -164,12 +166,23 @@ export interface Routine {
 
 export type FriendStatus = 'mutual' | 'following' | 'follower';
 
+export interface LiveGps {
+  label: string;
+  points: [number, number][];
+  distanceKm: number;
+  movingSec: number;
+  startedAt: number | null;
+  tracking: boolean;
+  updatedAt: number;
+}
+
 export interface LiveStatus {
   title: string;
   activity: string;
   progress: number;
   restEndsAt: number | null;
   partnerId: string | null;
+  gps?: LiveGps | null;
 }
 
 export interface Friend {
@@ -234,6 +247,7 @@ export interface Post {
   scene: 'gym' | 'padel' | 'run' | 'court' | 'cycle';
   routine?: Routine;
   pr?: string;
+  route?: [number, number][];
 }
 
 export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';
@@ -257,6 +271,9 @@ export interface FoodLog {
   at: string;
   meal: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
   source?: string;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
 }
 
 export interface MacroTargets {

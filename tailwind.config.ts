@@ -5,21 +5,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        obsidian: '#0A0A0B',
-        surface: '#161618',
-        line: '#26262A',
-        raised: '#1E1E22',
+        obsidian: '#070B0A',
+        surface: '#0E1413',
+        line: '#1D2826',
+        raised: '#141C1A',
         lime: { DEFAULT: '#A3E635', soft: 'rgba(163,230,53,0.12)' },
-        cyan: { DEFAULT: '#38BDF8', soft: 'rgba(56,189,248,0.12)' },
+        cyan: { DEFAULT: '#5ED6B4', soft: 'rgba(94,214,180,0.12)' },
+        teal: { DEFAULT: '#0F3F3F', 600: '#134A47', 400: '#2F7566' },
+        celadon: '#B6D298',
+        beige: '#DCE2C8',
         alert: '#EF4444',
         amber: '#F59E0B',
         paper: '#F8FAFC',
-        muted: '#8A8A93',
-        dim: '#5C5C64',
+        muted: '#8E9A93',
+        dim: '#5A6661',
       },
       fontFamily: {
-        sans: ["'SF Pro Display'", '-apple-system', 'BlinkMacSystemFont', "'Plus Jakarta Sans Variable'", "'Segoe UI'", 'sans-serif'],
-        display: ["'Barlow Condensed'", "'SF Pro Display'", 'sans-serif'],
+        sans: ["'Plus Jakarta Sans Variable'", '-apple-system', 'BlinkMacSystemFont', "'Segoe UI'", 'sans-serif'],
+        display: ["'Outfit Variable'", "'Plus Jakarta Sans Variable'", 'sans-serif'],
       },
       borderRadius: { xl2: '1.25rem' },
       keyframes: {

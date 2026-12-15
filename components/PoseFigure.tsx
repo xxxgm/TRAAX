@@ -203,7 +203,7 @@ export function PoseFigure({ ex, mode = 'animated' }: { ex: Exercise; mode?: Pos
           <path d="M58,158 L92,104 L150,96 L158,158 M92,104 L100,150 L150,96" />
         </g>
       )}
-      {ex.pose === 'swim' && <path d="M10,96 Q30,90 50,96 T90,96 T130,96 T170,96 T190,96" stroke="#38BDF8" strokeWidth="2.5" fill="none" opacity=".7" />}
+      {ex.pose === 'swim' && <path d="M10,96 Q30,90 50,96 T90,96 T130,96 T170,96 T190,96" stroke="#5ED6B4" strokeWidth="2.5" fill="none" opacity=".7" />}
       {cable && <line x1={F.w[0]} y1={F.w[1]} x2={F.w[0]} y2="0" stroke="#64748b" strokeWidth="1.5" strokeDasharray="3 3" />}
 
       {/* far limbs */}
@@ -235,7 +235,7 @@ export function PoseFigure({ ex, mode = 'animated' }: { ex: Exercise; mode?: Pos
       {ex.pose === 'racket' && (
         <g transform={`translate(${F.w[0]},${F.w[1]})`}>
           <line x1="0" y1="0" x2={F.w[0] < 100 ? -12 : 12} y2="-12" stroke="#0f172a" strokeWidth="3" />
-          <ellipse cx={F.w[0] < 100 ? -18 : 18} cy="-20" rx="9" ry="11" fill="#38BDF8" stroke="#0f172a" strokeWidth="2" />
+          <ellipse cx={F.w[0] < 100 ? -18 : 18} cy="-20" rx="9" ry="11" fill="#5ED6B4" stroke="#0f172a" strokeWidth="2" />
         </g>
       )}
       {ex.pose === 'swing' && <line x1={F.w[0]} y1={F.w[1]} x2={F.w[0] + (F.w[0] < 100 ? -30 : 30)} y2={F.w[1] - 26} stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />}

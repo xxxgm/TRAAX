@@ -35,14 +35,13 @@ export function ProfileView() {
 
   return (
     <div className="grid gap-5">
-      <Reveal className="relative overflow-hidden rounded-[28px] border border-line bg-surface p-5 md:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl" style={{ background: `hsl(${u.hue} 80% 55% / .18)` }} />
+      <Reveal className="tile tile-teal p-5 md:p-7">
         <div className="relative flex flex-col gap-6 md:flex-row md:items-end">
           <div className="flex items-center gap-4">
             <Avatar name={u.name} me size={80} />
             <div className="min-w-0">
               <div className="eyebrow">@{u.handle}</div>
-              <h1 className="display-i text-[44px] leading-[0.9] md:text-[56px]">
+              <h1 className="display-i text-[34px] md:text-[44px]">
                 <SplitText text={u.name} />
               </h1>
               <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
@@ -62,7 +61,7 @@ export function ProfileView() {
                 [prs, 'PRs', ''],
               ] as const
             ).map(([v, l, pre]) => (
-              <div key={l} className="rounded-2xl border border-line bg-raised/70 py-3">
+              <div key={l} className="rounded-2xl border border-white/10 bg-black/20 py-3 backdrop-blur">
                 <CountUp value={v} format={(n) => `${pre}${Math.round(n)}`} className="num block text-3xl" />
                 <div className="text-[11px] text-muted">{l}</div>
               </div>
@@ -156,7 +155,7 @@ function BodyTab() {
             />
           }
         />
-        <LineChart series={[{ values: state.body.map((b) => b[metric]), color: '#38BDF8', fill: true, label: metric }]} labels={state.body.map((b) => fmtDate(b.date))} yFormat={(v) => v.toFixed(1)} />
+        <LineChart series={[{ values: state.body.map((b) => b[metric]), color: '#5ED6B4', fill: true, label: metric }]} labels={state.body.map((b) => fmtDate(b.date))} yFormat={(v) => v.toFixed(1)} />
         <div className="tnum mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(['weight', 'chest', 'waist', 'arm'] as const).map((k) => {
             const d = last && first ? last[k] - first[k] : 0;
@@ -309,12 +308,12 @@ function NutritionTab() {
               {fmtNum(sum('kcal'))} / {fmtNum(t.kcal)} kcal
             </span>
           </div>
-          <Progress value={(sum('kcal') / t.kcal) * 100} color="#38BDF8" height={10} />
+          <Progress value={(sum('kcal') / t.kcal) * 100} color="#5ED6B4" height={10} />
         </div>
         <div className="grid grid-cols-3 gap-2">
           {[
             { l: 'Protein', v: sum('protein'), max: t.protein, c: '#A3E635' },
-            { l: 'Carbs', v: sum('carbs'), max: t.carbs, c: '#38BDF8' },
+            { l: 'Carbs', v: sum('carbs'), max: t.carbs, c: '#5ED6B4' },
             { l: 'Fats', v: sum('fat'), max: t.fat, c: '#F59E0B' },
           ].map((m) => (
             <div key={m.l} className="flex flex-col items-center rounded-2xl border border-line bg-raised p-3">
@@ -328,6 +327,25 @@ function NutritionTab() {
             </div>
           ))}
         </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {[
+            { l: 'Fiber', v: Math.round(logs.reduce((x, f) => x + (f.fiber ?? 0), 0)), u: 'g', max: 28 },
+            { l: 'Sugar', v: Math.round(logs.reduce((x, f) => x + (f.sugar ?? 0), 0)), u: 'g', max: 50 },
+            { l: 'Sodium', v: Math.round(logs.reduce((x, f) => x + (f.sodium ?? 0), 0)), u: 'mg', max: 2300 },
+          ].map((m) => (
+            <div key={m.l} className="rounded-2xl border border-line bg-raised px-3 py-2.5">
+              <div className="text-[11px] text-muted">{m.l}</div>
+              <div className="num text-[22px] leading-tight">
+                {fmtNum(m.v)}
+                <span className="ml-1 text-[11px] text-muted">{m.u}</span>
+              </div>
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/5">
+                <div className={cx('h-full rounded-full', m.l !== 'Fiber' && m.v > m.max ? 'bg-amber' : 'bg-celadon')} style={{ width: `${Math.min(100, (m.v / m.max) * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-dim">Fiber, sugar and sodium come from Bali Eats estimates. Foods you add by hand count toward macros only.</p>
         <div className="mt-5 grid gap-3">
           {MEALS.map((meal) => {
             const items = logs.filter((l) => l.meal === meal);
@@ -374,7 +392,7 @@ function NutritionTab() {
         <section className="card p-5">
           <CardHead title={<span className="flex items-center gap-2"><Droplets size={16} className="text-cyan" /> Hydration Station</span>} sub={`${water}/8 glasses · ${(water * 0.25).toFixed(2)} L`} />
           <div className="flex items-center gap-5">
-            <Ring value={water} max={8} size={120} stroke={10} color="#38BDF8">
+            <Ring value={water} max={8} size={120} stroke={10} color="#5ED6B4">
               <div>
                 <div className="tnum text-2xl font-bold">{(water * 0.25).toFixed(2)}L</div>
                 <div className="text-[10px] text-muted">of 2.0 L</div>
@@ -394,7 +412,7 @@ function NutritionTab() {
         </section>
         <section className="card p-5">
           <CardHead title="Macro Goals & History" sub="Calories, last 7 days" />
-          <BarChart data={history} refLine={{ value: t.kcal, label: 'Target', color: '#38BDF8' }} yFormat={(v) => fmtNum(v)} height={170} />
+          <BarChart data={history} refLine={{ value: t.kcal, label: 'Target', color: '#5ED6B4' }} yFormat={(v) => fmtNum(v)} height={170} />
           <div className="tnum mt-3 text-xs text-muted">Protein intake today {Math.round((sum('protein') / t.protein) * 100)}% of goal</div>
           <Progress className="mt-1" value={(sum('protein') / t.protein) * 100} />
         </section>
@@ -459,7 +477,7 @@ function GearTab() {
   const last = useMemo(() => [...state.workouts].sort((a, b) => b.date.localeCompare(a.date))[0], [state.workouts]);
   const services: { k: keyof typeof integ; name: string; color: string }[] = [
     { k: 'appleHealth', name: 'Apple Health', color: '#EF4444' },
-    { k: 'garmin', name: 'Garmin Connect', color: '#38BDF8' },
+    { k: 'garmin', name: 'Garmin Connect', color: '#5ED6B4' },
     { k: 'strava', name: 'Strava', color: '#f97316' },
   ];
   const icon = (k: Gear['kind']) => (k === 'shoes' ? <Footprints size={18} /> : k === 'bike' ? <Bike size={18} /> : k === 'racket' ? <HeartPulse size={18} /> : <Link2 size={18} />);
@@ -531,7 +549,7 @@ function GearTab() {
               <div className="flex aspect-square flex-col items-center justify-center rounded-[30px] text-center">
                 {a ? (
                   <>
-                    <Ring value={rest.active ? rest.remaining : 1} max={rest.active ? rest.duration : 1} size={86} stroke={7} color={rest.active ? '#38BDF8' : '#A3E635'}>
+                    <Ring value={rest.active ? rest.remaining : 1} max={rest.active ? rest.duration : 1} size={86} stroke={7} color={rest.active ? '#5ED6B4' : '#A3E635'}>
                       <span className="tnum text-sm font-bold">{rest.active ? fmtClock(rest.remaining) : fmtClock((now - a.startedAt) / 1000)}</span>
                     </Ring>
                     <div className="mt-2 max-w-full truncate text-xs font-semibold">{a.title}</div>

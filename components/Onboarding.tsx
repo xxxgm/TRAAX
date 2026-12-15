@@ -6,7 +6,7 @@ import { errorText } from '@/lib/api';
 import type { useBoot } from '@/lib/store';
 import { cx } from '@/lib/utils';
 import { AppIcon, Wordmark } from './Logo';
-import { Marquee, PulseLine, SplitText } from './motion';
+import { SplitText } from './motion';
 
 type Boot = ReturnType<typeof useBoot>;
 
@@ -15,8 +15,8 @@ export function Splash() {
     <div className="fixed inset-0 grid place-items-center bg-obsidian">
       <div className="flex flex-col items-center gap-5 animate-scale-in">
         <AppIcon size={96} />
-        <Wordmark className="text-4xl" />
-        <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-zinc-800">
+        <Wordmark height={22} />
+        <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/10">
           <div className="h-full w-1/2 animate-shimmer rounded-full bg-[linear-gradient(90deg,transparent,#A3E635,transparent)] bg-[length:200%_100%]" />
         </div>
       </div>
@@ -43,27 +43,22 @@ function slugHandle(name: string) {
 
 function ArtPanel() {
   return (
-    <div className="relative hidden overflow-hidden border-r border-line bg-[#0c0d0a] lg:flex lg:flex-col">
-      <div className="absolute -left-32 top-1/3 h-[520px] w-[520px] rounded-full bg-lime/15 blur-[120px]" />
-      <div className="absolute -bottom-40 right-0 h-[420px] w-[420px] rounded-full bg-cyan/10 blur-[120px]" />
-      <div className="relative flex items-center gap-3 p-10">
-        <AppIcon size={44} />
-        <Wordmark className="text-2xl" />
+    <div className="tile relative hidden rounded-none border-0 border-r lg:flex lg:flex-col" style={{ background: 'radial-gradient(120% 90% at 85% 0%, #b6d298 0%, #4f8a6a 22%, #134a47 48%, #0a2222 75%, #070b0a 100%)' }}>
+      <div className="relative p-10">
+        <Wordmark height={20} />
       </div>
       <div className="relative mt-auto px-10">
-        <div className="display-i text-[clamp(72px,9vw,148px)] leading-[0.82] text-white">
+        <div className="display-i text-[clamp(64px,7vw,112px)] leading-[0.95] text-white">
           <SplitText text="Train." />
           <br />
-          <span className="text-lime">
+          <span className="text-celadon">
             <SplitText text="Track." delay={2} />
           </span>
           <br />
           <SplitText text="Repeat." delay={4} />
         </div>
-        <p className="mt-6 max-w-md text-[15px] text-zinc-400">Gym sets, GPS runs, padel matches and golf rounds in one log. Your recovery map, PRs and mutuals update as you train.</p>
-        <PulseLine className="mt-8 h-24 w-full" />
+        <p className="mb-12 mt-6 max-w-md text-[15px] text-white/70">Gym sets, live GPS runs, padel matches and golf rounds in one log. Your recovery map, PRs and mutuals update as you train.</p>
       </div>
-      <Marquee items={['PUSH', 'PULL', 'LEGS', 'RUN', 'PADEL', 'GOLF', 'RECOVER', 'REPEAT']} className="display-i relative mt-6 border-t border-line py-5 text-2xl text-zinc-600" />
     </div>
   );
 }
@@ -87,10 +82,10 @@ export function Onboarding({ boot }: { boot: Boot }) {
     <div className="grid min-h-dvh bg-obsidian lg:grid-cols-[1.1fr_1fr]">
       <ArtPanel />
       <div className="relative flex min-h-dvh flex-col overflow-hidden">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-lime/10 blur-[120px] lg:hidden" />
+        <div className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-teal-400/30 blur-[120px] lg:hidden" />
         <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 py-8 md:justify-center">
           <div className="mb-8 flex items-center justify-between">
-            <Wordmark className="text-2xl lg:invisible" />
+            <Wordmark height={17} className="lg:invisible" />
             {mode !== 'login' && (
               <div className="flex gap-1.5">
                 {[0, 1, 2].map((i) => (
@@ -103,14 +98,14 @@ export function Onboarding({ boot }: { boot: Boot }) {
           {mode === 'intro' && (
             <div key="intro" className="flex flex-1 flex-col animate-page-in md:flex-none">
               <div className="relative mx-auto mb-10 mt-2 grid h-56 w-56 place-items-center lg:hidden">
-                <div className="absolute inset-0 animate-spin-slow rounded-full border border-dashed border-lime/30" />
-                <div className="absolute inset-7 rounded-full border border-lime/20" />
+                <div className="absolute inset-0 animate-spin-slow rounded-full border border-dashed border-celadon/30" />
+                <div className="absolute inset-7 rounded-full border border-white/10" />
                 <AppIcon size={112} />
               </div>
-              <h1 className="display-i text-[52px] leading-[0.88]">
+              <h1 className="display-i text-[46px] leading-[1.02]">
                 <SplitText text="Every rep." />
                 <br />
-                <span className="text-lime">
+                <span className="text-celadon">
                   <SplitText text="Every run." delay={2} />
                 </span>
                 <br />
@@ -130,7 +125,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
 
           {mode === 'goal' && (
             <div key="goal" className="flex flex-1 flex-col animate-page-in md:flex-none">
-              <h1 className="display text-[40px]">What are you training for</h1>
+              <h1 className="display text-[34px]">What are you training for</h1>
               <p className="mt-2 text-sm text-muted">This shapes your Smart Routine Builder and dashboard targets. You can change it later.</p>
               <div className="mt-6 grid gap-2.5">
                 {GOALS.map((g, i) => (

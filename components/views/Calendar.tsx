@@ -62,7 +62,7 @@ export function CalendarView() {
       <section className="card p-4 md:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h1 className="display-i text-[48px] leading-[0.9] md:text-[60px]">
+            <h1 className="display-i text-[36px] md:text-[44px]">
               {MONTHS_LONG[month.getMonth()]} <span className="text-muted">{month.getFullYear()}</span>
             </h1>
             <p className="tnum text-sm text-muted">
@@ -113,7 +113,7 @@ export function CalendarView() {
                   <>
                     <span className="mt-auto flex gap-1 md:hidden">
                       {gym && cardio ? (
-                        <span className="h-2 w-4 rounded-full" style={{ background: 'linear-gradient(90deg,#A3E635 50%,#38BDF8 50%)' }} />
+                        <span className="h-2 w-4 rounded-full" style={{ background: 'linear-gradient(90deg,#A3E635 50%,#5ED6B4 50%)' }} />
                       ) : (
                         <span className={cx('h-2 w-2 rounded-full', gym ? 'bg-lime' : 'bg-cyan')} />
                       )}
@@ -126,8 +126,8 @@ export function CalendarView() {
                             key={w.id}
                             className="truncate rounded-md px-1.5 py-0.5 text-left text-[10px] font-semibold"
                             style={{
-                              background: kk === 'gym' ? 'rgba(163,230,53,.14)' : kk === 'cardio' ? 'rgba(56,189,248,.14)' : 'linear-gradient(90deg,rgba(163,230,53,.18),rgba(56,189,248,.18))',
-                              color: kk === 'cardio' ? '#7dd3fc' : '#bef264',
+                              background: kk === 'gym' ? 'rgba(163,230,53,.14)' : kk === 'cardio' ? 'rgba(94,214,180,.14)' : 'linear-gradient(90deg,rgba(163,230,53,.18),rgba(94,214,180,.18))',
+                              color: kk === 'cardio' ? '#9ee8d0' : '#bef264',
                             }}
                           >
                             {w.title}
@@ -149,7 +149,7 @@ export function CalendarView() {
             <span className="h-2.5 w-2.5 rounded-full bg-cyan" /> Cardio / Sports
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-full" style={{ background: 'linear-gradient(90deg,#A3E635 50%,#38BDF8 50%)' }} /> Gym + Cardio
+            <span className="h-2.5 w-4 rounded-full" style={{ background: 'linear-gradient(90deg,#A3E635 50%,#5ED6B4 50%)' }} /> Gym + Cardio
           </span>
         </div>
       </section>
@@ -224,7 +224,7 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
             <div key={w.id} className={cx('rounded-2xl border p-4', k === 'cardio' ? 'border-cyan/30 bg-cyan/[0.04]' : 'border-lime/30 bg-lime/[0.04]')}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <Pill color={k === 'cardio' ? '#38BDF8' : '#A3E635'}>{k === 'both' ? 'Gym + Cardio' : k === 'gym' ? 'Gym' : 'Cardio / Sports'}</Pill>
+                  <Pill color={k === 'cardio' ? '#5ED6B4' : '#A3E635'}>{k === 'both' ? 'Gym + Cardio' : k === 'gym' ? 'Gym' : 'Cardio / Sports'}</Pill>
                   <h3 className="mt-2 text-lg font-bold">{w.title}</h3>
                   <div className="tnum text-xs text-muted">
                     {fmtTime(w.date)} · {fmtDuration(w.durationSec)}

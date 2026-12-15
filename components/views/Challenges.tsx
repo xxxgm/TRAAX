@@ -60,8 +60,8 @@ export function ChallengesView() {
   const badges = [
     { id: 'first', name: 'First Rep', desc: 'Log your first workout', icon: Star, got: state.workouts.length >= 1, color: '#A3E635', prog: state.workouts.length },
     { id: 'fifty', name: 'Half Century', desc: '50 workouts logged', icon: Dumbbell, got: state.workouts.length >= 50, color: '#A3E635', prog: state.workouts.length / 50 },
-    { id: 'km', name: '100 km Club', desc: 'Run or ride 100 km total', icon: Footprints, got: totalKm >= 100, color: '#38BDF8', prog: totalKm / 100 },
-    { id: 'padel', name: 'Padel Regular', desc: '5 padel matches', icon: Target, got: padel >= 5, color: '#38BDF8', prog: padel / 5 },
+    { id: 'km', name: '100 km Club', desc: 'Run or ride 100 km total', icon: Footprints, got: totalKm >= 100, color: '#5ED6B4', prog: totalKm / 100 },
+    { id: 'padel', name: 'Padel Regular', desc: '5 padel matches', icon: Target, got: padel >= 5, color: '#5ED6B4', prog: padel / 5 },
     { id: 'early', name: 'Early Bird', desc: 'Train before 7 AM', icon: Sunrise, got: early, color: '#F59E0B', prog: early ? 1 : 0 },
     { id: 'ton', name: '10-Ton Session', desc: '10,000 kg in one session', icon: Mountain, got: bigSession >= 10000, color: '#F59E0B', prog: bigSession / 10000 },
     { id: 'pr', name: 'PR Hunter', desc: 'Set 10 personal records', icon: Trophy, got: prCount >= 10, color: '#EF4444', prog: prCount / 10 },
@@ -101,7 +101,7 @@ export function ChallengesView() {
     <div className="grid gap-7">
       <div>
         <div className="eyebrow">Monthly challenges, leaderboard and squads</div>
-        <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+        <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
           <SplitText text="Challenges" />
         </h1>
       </div>
@@ -136,7 +136,7 @@ export function ChallengesView() {
                   <span className="font-semibold">Live XP</span>
                   <span className="text-muted">{fmtNum(xpIn)} of 1,000 XP</span>
                 </div>
-                <Progress className="mt-1.5" value={xpIn / 10} color="#38BDF8" />
+                <Progress className="mt-1.5" value={xpIn / 10} color="#5ED6B4" />
               </div>
             </div>
             <div className="mt-5">
@@ -403,7 +403,7 @@ export function ChallengesView() {
                   {ev.taken} of {ev.slots}
                 </span>
               </div>
-              <Progress value={(ev.taken / ev.slots) * 100} color="#38BDF8" />
+              <Progress value={(ev.taken / ev.slots) * 100} color="#5ED6B4" />
             </div>
           </div>
         )}

@@ -1,7 +1,8 @@
 'use client';
 
-import { BadgeCheck, Check, Loader2, MapPin, Plus, Search, Shuffle, Vote, X } from 'lucide-react';
+import { BadgeCheck, Check, Loader2, MapPin, Navigation, Plus, Search, Shuffle, Vote, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DAILY_VALUE, mapsDirectionsUrl, mapsSearchUrl, MICRO_ROWS, nutritionFor } from '@/lib/nutrition';
 import { api, errorText } from '@/lib/api';
 import { AREAS, RESTAURANT_MAP, RESTAURANTS } from '@/lib/restaurants';
 import { useStore } from '@/lib/store';
@@ -12,7 +13,7 @@ import { Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, Pill, Progress, useToast } from '../ui';
 
 const TAGS: FoodTag[] = ['High Protein', 'Clean Eating', 'Balinese', 'Cafe'];
-const TAG_COLOR: Record<FoodTag, string> = { 'High Protein': '#A3E635', 'Clean Eating': '#38BDF8', Balinese: '#F59E0B', Cafe: '#a1a1aa' };
+const TAG_COLOR: Record<FoodTag, string> = { 'High Protein': '#A3E635', 'Clean Eating': '#5ED6B4', Balinese: '#F59E0B', Cafe: '#a1a1aa' };
 
 function mealNow(): FoodLog['meal'] {
   const h = new Date().getHours();
@@ -26,8 +27,9 @@ function useLogMacro() {
   const { update } = useStore();
   const toast = useToast();
   return (r: Restaurant, m: MenuItem) => {
+    const n = nutritionFor(m);
     update((d) =>
-      d.foodLogs.push({ id: uid('fl'), name: `${m.name} · ${r.name}`, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, at: new Date().toISOString(), meal: mealNow(), source: r.id }),
+      d.foodLogs.push({ id: uid('fl'), name: `${m.name} · ${r.name}`, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, fiber: n.fiber, sugar: n.sugar, sodium: n.sodium, at: new Date().toISOString(), meal: mealNow(), source: r.id }),
     );
     toast(`${m.name} logged · ${m.kcal} kcal, ${m.protein} g protein`);
   };
@@ -87,7 +89,7 @@ export function EatsView() {
     <div>
       <div className="mb-6">
         <div className="eyebrow">30 post-workout spots across Denpasar, Badung, Jimbaran, Gianyar and Klungkung</div>
-        <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+        <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
           <SplitText text="Bali Eats" />
         </h1>
       </div>
@@ -178,6 +180,72 @@ export function EatsView() {
   );
 }
 
+function MenuCard({ m, onLog }: { m: MenuItem; onLog: () => void }) {
+  const [open, setOpen] = useState(false);
+  const n = nutritionFor(m);
+  const macroKcal = Math.max(1, m.protein * 4 + m.carbs * 4 + m.fat * 9);
+  return (
+    <li className="rounded-[20px] border border-white/[0.07] bg-raised p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 font-semibold">{m.name}</div>
+        <div className="shrink-0 text-right">
+          <span className="num text-[22px] leading-none">{m.kcal}</span>
+          <span className="ml-1 text-[11px] text-muted">kcal</span>
+        </div>
+      </div>
+      <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-white/5">
+        <span className="bg-lime" style={{ width: `${((m.protein * 4) / macroKcal) * 100}%` }} />
+        <span className="bg-celadon/70" style={{ width: `${((m.carbs * 4) / macroKcal) * 100}%` }} />
+        <span className="bg-amber/80" style={{ width: `${((m.fat * 9) / macroKcal) * 100}%` }} />
+      </div>
+      <div className="tnum mt-2 grid grid-cols-3 gap-2 text-[12px]">
+        <span>
+          <span className="text-lime">●</span> Protein <b className="font-semibold">{m.protein} g</b>
+        </span>
+        <span>
+          <span className="text-celadon">●</span> Carbs <b className="font-semibold">{m.carbs} g</b>
+        </span>
+        <span>
+          <span className="text-amber">●</span> Fat <b className="font-semibold">{m.fat} g</b>
+        </span>
+      </div>
+      {open && (
+        <div className="mt-3 grid gap-x-4 gap-y-2 border-t border-white/5 pt-3 sm:grid-cols-2 animate-fade-up">
+          {MICRO_ROWS.map((row) => {
+            const v = n[row.key];
+            const pct = Math.round((v / DAILY_VALUE[row.key]) * 100);
+            const warn = (row.key === 'sodium' || row.key === 'sugar' || row.key === 'satFat') && pct >= 35;
+            return (
+              <div key={row.key}>
+                <div className="tnum flex items-baseline justify-between text-[12px]">
+                  <span className="text-zinc-300">{row.label}</span>
+                  <span>
+                    <b className="font-semibold">
+                      {v} {row.unit}
+                    </b>
+                    <span className={cx('ml-1.5', warn ? 'text-amber' : 'text-muted')}>{pct}%</span>
+                  </span>
+                </div>
+                <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/5">
+                  <div className={cx('h-full rounded-full', warn ? 'bg-amber' : 'bg-celadon')} style={{ width: `${Math.min(100, pct)}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button className="btn-ghost py-1.5 text-xs" onClick={() => setOpen((v) => !v)}>
+          {open ? 'Hide nutrition' : 'Nutrition facts'}
+        </button>
+        <button className="btn-outline py-1.5 text-xs" onClick={onLog}>
+          <Plus size={13} /> Log to Macros
+        </button>
+      </div>
+    </li>
+  );
+}
+
 function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => void }) {
   const log = useLogMacro();
   const addToPoll = useAddToPoll();
@@ -187,15 +255,15 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
         <div>
           <div className="relative">
             <FoodArt r={r} className="h-44 w-full md:h-52" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-[#141416]/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f1615] via-[#0f1615]/40 to-transparent" />
             <button onClick={onClose} className="glass absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full" aria-label="Close">
               <X size={16} />
             </button>
             <div className="absolute bottom-3 left-5 right-5">
-              <div className="text-xs text-zinc-300">Verified Menu & Nutrition</div>
-              <h2 className="text-2xl font-bold">{r.name}</h2>
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-cyan/50 bg-cyan/15 px-2 py-0.5 text-[11px] font-semibold text-cyan">
-                <BadgeCheck size={12} /> VERIFIED BY TRAAX
+              <div className="text-xs text-zinc-300">Menu and estimated nutrition</div>
+              <h2 className="display text-[28px]">{r.name}</h2>
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-celadon/40 bg-celadon/15 px-2 py-0.5 text-[11px] font-semibold text-celadon">
+                <BadgeCheck size={12} /> Nutrition estimated by TRAAX
               </span>
             </div>
           </div>
@@ -203,23 +271,20 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
             <p className="flex items-start gap-1.5 text-sm text-muted">
               <MapPin size={14} className="mt-0.5 shrink-0 text-lime" /> {r.address} · {r.area}
             </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <a className="btn-ghost py-2 text-xs" href={mapsSearchUrl(`${r.name}, ${r.address}, Bali`)} target="_blank" rel="noreferrer">
+                <MapPin size={14} /> Open in Google Maps
+              </a>
+              <a className="btn-ghost py-2 text-xs" href={mapsDirectionsUrl(`${r.name}, ${r.address}, Bali`)} target="_blank" rel="noreferrer">
+                <Navigation size={14} /> Directions
+              </a>
+            </div>
             <ul className="mt-4 grid gap-2">
               {r.menu.map((m) => (
-                <li key={m.name} className="rounded-2xl border border-line bg-raised p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold">{m.name}</div>
-                    <BadgeCheck size={16} className="shrink-0 text-cyan" />
-                  </div>
-                  <div className="tnum mt-1 text-xs text-muted">
-                    {m.kcal} kcal · Protein {m.protein}g · Carbs {m.carbs}g · Fat {m.fat}g
-                  </div>
-                  <button className="btn-outline mt-2 w-full py-1.5 text-xs" onClick={() => log(r, m)}>
-                    <Plus size={13} /> Log to Macros
-                  </button>
-                </li>
+                <MenuCard key={m.name} m={m} onLog={() => log(r, m)} />
               ))}
             </ul>
-            <p className="mt-3 text-[11px] text-dim">Menu items are from each venue’s menu. Macro values are TRAAX estimates per standard portion.</p>
+            <p className="mt-3 text-[11px] text-dim">Menu items are from each venue’s menu. Nutrition values are TRAAX estimates per standard portion, based on the dish type, and actual portions vary. Daily values follow a 2,000 kcal adult diet.</p>
             <button className="btn-ghost mt-3 w-full" onClick={() => void addToPoll(r)}>
               <Vote size={15} /> Add to Squad Food Poll
             </button>
@@ -230,7 +295,7 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
   );
 }
 
-const WHEEL_COLORS = ['#A3E635', '#38BDF8', '#F59E0B', '#EF4444', '#a78bfa', '#2dd4bf'];
+const WHEEL_COLORS = ['#A3E635', '#5ED6B4', '#F59E0B', '#EF4444', '#a78bfa', '#2dd4bf'];
 
 function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [area, setArea] = useState<'All' | Area>('All');
@@ -455,7 +520,7 @@ function PollCard({ compact = false }: { compact?: boolean }) {
                   </div>
                   <span className="num text-xl">{pct}%</span>
                 </div>
-                <Progress className="mt-2" value={pct} color={mine ? '#A3E635' : '#38BDF8'} height={7} />
+                <Progress className="mt-2" value={pct} color={mine ? '#A3E635' : '#5ED6B4'} height={7} />
                 <div className="mt-2 flex items-center justify-between">
                   <div className="flex -space-x-2">
                     {o.voters.slice(0, 5).map((v) => {

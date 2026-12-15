@@ -334,7 +334,7 @@ export function Radar({
   compare,
   size = 280,
   color = '#A3E635',
-  compareColor = '#38BDF8',
+  compareColor = '#5ED6B4',
 }: {
   axes: string[];
   values: number[];
@@ -394,7 +394,7 @@ export function Heatmap({ cells, onSelect, compact = false }: { cells: HeatCell[
   const gap = compact ? 3 : 4;
   const shade = (base: string, n: number) => {
     const a = [0, 0.38, 0.68, 1][Math.min(3, n)];
-    return base === 'lime' ? `rgba(163,230,53,${a})` : `rgba(56,189,248,${a})`;
+    return base === 'lime' ? `rgba(163,230,53,${a})` : `rgba(94,214,180,${a})`;
   };
   return (
     <div className="w-full">
@@ -435,7 +435,7 @@ export function Heatmap({ cells, onSelect, compact = false }: { cells: HeatCell[
           <span className="h-2.5 w-2.5 rounded-sm bg-cyan" /> Cardio / Sports
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'linear-gradient(135deg,#A3E635 50%,#38BDF8 50%)' }} /> Both
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'linear-gradient(135deg,#A3E635 50%,#5ED6B4 50%)' }} /> Both
         </span>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { SceneArt } from '../Art';
+import { LiveMap, LiveMutuals } from '../LiveTracking';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
 import { Avatar, CardHead, Modal, Segmented, useToast } from '../ui';
@@ -33,7 +34,7 @@ export function FeedView() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="eyebrow">Mutuals and gym partners</div>
-          <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
             <SplitText text="Social Feed" />
           </h1>
         </div>
@@ -129,6 +130,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="mx-auto grid w-full max-w-2xl content-start gap-4">
+        <LiveMutuals />
         <div className="card flex items-center gap-3 p-3">
           <Avatar name={state.user.name} me size={36} />
           <input className="input border-transparent bg-transparent px-1" placeholder="How is your training going?" value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
@@ -208,7 +210,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 {!isStatus && (
                   <>
                     <button className="block w-full overflow-hidden" onClick={() => setDetail(p.id)} aria-label="Open post">
-                      <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />
+                      {p.route && p.route.length > 1 ? <LiveMap segments={[p.route]} interactive={false} className="h-48 w-full md:h-60" /> : <SceneArt scene={p.scene} seed={p.id} className="h-48 w-full transition-transform duration-700 hover:scale-[1.03] md:h-60" />}
                     </button>
                     <div className="grid grid-cols-3 divide-x divide-line border-b border-line text-center">
                       <div className="py-3">
@@ -216,7 +218,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                         <div className="text-[10px] uppercase tracking-wide text-muted">Duration</div>
                       </div>
                       <div className="py-3">
-                        <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#38BDF8' }}>
+                        <div className="num truncate px-1 text-2xl" style={{ color: p.kind === 'gym' ? '#A3E635' : '#5ED6B4' }}>
                           {p.distanceKm ? `${p.distanceKm} km` : p.volume ? `${fmtNum(p.volume)} kg` : p.exercises[0]?.detail.split('·')[0]}
                         </div>
                         <div className="text-[10px] uppercase tracking-wide text-muted">{p.distanceKm ? 'Distance' : p.volume ? 'Volume' : 'Result'}</div>
@@ -578,7 +580,7 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
             <div>
               <div className="eyebrow mb-2">Volume in the last 7 days</div>
               {[
-                { l: friend.name.split(' ')[0], v: friend.weeklyVolume, c: '#38BDF8' },
+                { l: friend.name.split(' ')[0], v: friend.weeklyVolume, c: '#5ED6B4' },
                 { l: 'You', v: myWeekVol, c: '#A3E635' },
               ].map((x) => (
                 <div key={x.l} className="mb-2">

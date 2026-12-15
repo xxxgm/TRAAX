@@ -129,20 +129,12 @@ export function Marquee({ items, className }: { items: string[]; className?: str
 }
 
 /** Desktop-only custom cursor with a lagging ring, plus card spotlight tracking. */
-export function CursorAndSpotlight() {
-  const dot = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    const fine = window.matchMedia('(pointer: fine)').matches;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setEnabled(fine && !reduce);
-  }, []);
-
+/** Soft light that follows the mouse inside cards. The system cursor stays normal. */
+export function CardSpotlight() {
   useEffect(() => {
     let lastCard: HTMLElement | null = null;
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
       const card = (e.target as HTMLElement | null)?.closest?.('.card') as HTMLElement | null;
       if (lastCard && lastCard !== card) {
         lastCard.style.removeProperty('--mx');
@@ -158,56 +150,7 @@ export function CursorAndSpotlight() {
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
   }, []);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let x = -100;
-    let y = -100;
-    let rx = -100;
-    let ry = -100;
-    let raf = 0;
-    const move = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      x = e.clientX;
-      y = e.clientY;
-      if (dot.current) dot.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      const t = e.target as HTMLElement | null;
-      const hover = !!t?.closest?.('a,button,[role="button"],input,select,textarea,label,[data-cursor]');
-      if (ring.current) ring.current.dataset.hover = String(hover);
-    };
-    const down = () => ring.current && (ring.current.dataset.down = 'true');
-    const up = () => ring.current && (ring.current.dataset.down = 'false');
-    const leave = () => {
-      x = y = -100;
-      if (dot.current) dot.current.style.transform = 'translate3d(-100px,-100px,0)';
-    };
-    const loop = () => {
-      rx += (x - rx) * 0.18;
-      ry += (y - ry) * 0.18;
-      if (ring.current) ring.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    window.addEventListener('pointermove', move, { passive: true });
-    window.addEventListener('pointerdown', down);
-    window.addEventListener('pointerup', up);
-    document.documentElement.addEventListener('pointerleave', leave);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerdown', down);
-      window.removeEventListener('pointerup', up);
-      document.documentElement.removeEventListener('pointerleave', leave);
-    };
-  }, [enabled]);
-
-  if (!enabled) return null;
-  return (
-    <>
-      <div ref={ring} className="cursor-ring hidden lg:block" />
-      <div ref={dot} className="cursor-dot hidden lg:block" />
-    </>
-  );
+  return null;
 }
 
 /** Heart-rate style line that draws itself on a loop. */

@@ -1,3 +1,4 @@
+import { downsample } from './gps';
 import { findExercise } from './exercises';
 import type { AppState, Routine, SetRow, WorkoutEntry, WorkoutLog } from './types';
 import { bestE1RM, entryMinutes, epley, lastSetsFor, uid, workoutCalories, workoutVolume } from './utils';
@@ -106,6 +107,13 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
       if (e.golf) return e.golf.strokes.some((x) => x > 0);
       return true;
     });
+  // keep saved routes compact, at most about 400 points per activity
+  for (const e of entries) {
+    const segs = e.cardio?.segments?.filter((s) => s.length > 1);
+    if (!e.cardio || !segs) continue;
+    const total = segs.reduce((n, s) => n + s.length, 0);
+    e.cardio = { ...e.cardio, segments: total > 400 ? segs.map((s) => downsample(s, Math.max(2, Math.round((s.length / total) * 400)))) : segs };
+  }
   const elapsed = Math.max(60, Math.round((now - a.startedAt) / 1000));
   const sumMin = entries.reduce((acc, e) => acc + entryMinutes(e), 0);
   const durationSec = Math.max(elapsed, Math.round(sumMin * 60 * 0.6));

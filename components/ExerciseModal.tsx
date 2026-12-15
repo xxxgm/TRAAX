@@ -14,7 +14,7 @@ import { GuidedRoutine } from './Guided';
 import { PoseFigure, type PostureMode } from './PoseFigure';
 import { Modal, Pill, Segmented, useToast } from './ui';
 
-const CAT_COLOR = { gym: '#A3E635', cardio: '#38BDF8', sports: '#38BDF8' } as const;
+const CAT_COLOR = { gym: '#A3E635', cardio: '#5ED6B4', sports: '#5ED6B4' } as const;
 
 export function ExerciseModal({ ex, onClose }: { ex: Exercise | null; onClose: () => void }) {
   return (
@@ -176,12 +176,12 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
           )}
           {tab === 'Stretch' && (
             <div className="mt-4">
-              <GuidedRoutine title="Guided static stretch" items={stretchItems} accent="#38BDF8" />
+              <GuidedRoutine title="Guided static stretch" items={stretchItems} accent="#5ED6B4" />
             </div>
           )}
         </div>
       </div>
-      <div className="flex gap-2 border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="flex gap-2 border-t border-line p-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))+var(--nb))] md:pb-4">
         <button className="btn-ghost" onClick={onClose}>
           Close
         </button>

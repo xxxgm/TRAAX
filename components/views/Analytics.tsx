@@ -109,7 +109,7 @@ export function AnalyticsView() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="eyebrow">Gym, cardio and sports performance in one place</div>
-          <h1 className="display-i mt-1 text-[56px] leading-[0.85] md:text-[72px]">
+          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
             <SplitText text="Analytics" />
           </h1>
         </div>
@@ -121,7 +121,7 @@ export function AnalyticsView() {
         {[
           { l: 'Total workouts', v: fmtNum(ws.length), d: pct(ws.length, prevWs.length), icon: Activity, c: '#e4e4e7' },
           { l: 'Total volume', v: `${fmtNum(volume)}`, u: 'kg', d: pct(volume, prevWs.reduce((a, w) => a + w.volume, 0)), icon: Dumbbell, c: '#A3E635' },
-          { l: 'Cardio distance', v: dist.toFixed(1), u: 'km', d: pct(dist, prevWs.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0)), icon: Route, c: '#38BDF8' },
+          { l: 'Cardio distance', v: dist.toFixed(1), u: 'km', d: pct(dist, prevWs.reduce((a, w) => a + w.entries.reduce((b, e) => b + (e.cardio?.distanceKm ?? 0), 0), 0)), icon: Route, c: '#5ED6B4' },
           { l: 'Active calories', v: fmtNum(kcal), u: 'kcal', d: pct(kcal, prevWs.reduce((a, w) => a + w.calories, 0)), icon: Flame, c: '#F59E0B' },
         ].map((k) => (
           <div key={k.l} className="card p-4">
@@ -139,7 +139,7 @@ export function AnalyticsView() {
           </div>
         ))}
         <div className="card col-span-2 flex items-center gap-4 p-4 lg:col-span-1">
-          <Donut size={96} thickness={12} segments={[{ value: gymSessions, color: '#A3E635' }, { value: otherSessions, color: '#38BDF8' }]}>
+          <Donut size={96} thickness={12} segments={[{ value: gymSessions, color: '#A3E635' }, { value: otherSessions, color: '#5ED6B4' }]}>
             <div className="tnum text-lg font-bold">{ws.length}</div>
           </Donut>
           <div className="min-w-0 text-xs">
@@ -301,7 +301,7 @@ export function AnalyticsView() {
           {cardioSessions.length ? (
             <LineChart
               series={[
-                { values: cardioSessions.map(({ e }) => e.cardio!.distanceKm), color: '#38BDF8', fill: true, label: 'km' },
+                { values: cardioSessions.map(({ e }) => e.cardio!.distanceKm), color: '#5ED6B4', fill: true, label: 'km' },
               ]}
               labels={cardioSessions.map(({ w }) => fmtDate(w.date))}
               yFormat={(v) => v.toFixed(1)}
@@ -332,7 +332,7 @@ export function AnalyticsView() {
             <div className="pb-2 text-sm text-muted">ml/kg/min</div>
           </div>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full">
-            {['#EF4444', '#F59E0B', '#facc15', '#A3E635', '#38BDF8'].map((c) => (
+            {['#EF4444', '#F59E0B', '#facc15', '#A3E635', '#5ED6B4'].map((c) => (
               <div key={c} className="flex-1" style={{ background: c }} />
             ))}
           </div>
@@ -348,7 +348,7 @@ export function AnalyticsView() {
             <div className="mb-2 text-sm font-semibold">Heart Rate Zones 1 to 5</div>
             <BarChart
               height={140}
-              data={zones.map((m, i) => ({ label: `Z${i + 1}`, value: m, color: ['#38BDF8', '#A3E635', '#F59E0B', '#EF4444', '#71717a'][i] }))}
+              data={zones.map((m, i) => ({ label: `Z${i + 1}`, value: m, color: ['#5ED6B4', '#A3E635', '#F59E0B', '#EF4444', '#71717a'][i] }))}
               yFormat={(v) => `${Math.round(v)}m`}
               showValues
             />

@@ -47,7 +47,7 @@ export function Modal({
       <button aria-label="Close" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cx(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-[#141416] shadow-2xl animate-sheet-up md:rounded-3xl md:animate-scale-in',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] border border-white/[0.07] bg-[#0f1615] shadow-2xl animate-sheet-up md:rounded-[28px] md:animate-scale-in',
           w,
         )}
       >
@@ -55,7 +55,7 @@ export function Modal({
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5">
             <div className="min-w-0">
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 md:hidden" />
-              {title && <h2 className="text-lg font-bold tracking-tight">{title}</h2>}
+              {title && <h2 className="display text-[22px]">{title}</h2>}
               {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
             </div>
             <button onClick={onClose} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised text-zinc-400 hover:text-white" aria-label="Close dialog">
@@ -63,8 +63,8 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-        {footer && <div className="border-t border-line bg-[#141416] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
+        <div className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', !footer && 'pb-[calc(env(safe-area-inset-bottom)+var(--nb))] md:pb-0')}>{children}</div>
+        {footer && <div className="border-t border-line bg-[#0f1615] p-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))+var(--nb))] md:pb-4">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -165,9 +165,9 @@ export function Progress({ value, color = '#A3E635', className, height = 6 }: { 
 // ---------------- Card header ----------------
 export function CardHead({ title, action, sub }: { title: ReactNode; action?: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div className="min-w-0">
-        <h3 className="section-title truncate">{title}</h3>
+        <h3 className="section-title">{title}</h3>
         {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
       </div>
       {action}
@@ -280,13 +280,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-[100] flex flex-col items-center gap-2 px-4 md:bottom-6 md:top-auto md:items-end md:pr-6">
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-[100] flex flex-col items-center gap-2 px-4 md:top-20 md:items-end md:pr-6">
         {items.map((t) => (
           <div
             key={t.id}
             className="glass pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-2xl border border-white/10 px-4 py-3 text-sm font-medium shadow-2xl animate-fade-up"
           >
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.tone === 'lime' ? '#A3E635' : t.tone === 'cyan' ? '#38BDF8' : '#EF4444' }} />
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.tone === 'lime' ? '#A3E635' : t.tone === 'cyan' ? '#5ED6B4' : '#EF4444' }} />
             {t.text}
           </div>
         ))}

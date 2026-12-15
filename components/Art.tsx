@@ -181,7 +181,7 @@ export function routePoints(seed: string, n = 46): [number, number][] {
 export function RouteMap({
   seed,
   progress = 1,
-  color = '#38BDF8',
+  color = '#5ED6B4',
   className,
   live = false,
 }: {
@@ -257,7 +257,7 @@ export function RouteMap({
 
 // ---------------- Feed scene graphics ----------------
 export function SceneArt({ scene, seed, className }: { scene: 'gym' | 'padel' | 'run' | 'court' | 'cycle'; seed: string; className?: string }) {
-  if (scene === 'run' || scene === 'cycle') return <RouteMap seed={seed} className={className} color={scene === 'run' ? '#38BDF8' : '#A3E635'} />;
+  if (scene === 'run' || scene === 'cycle') return <RouteMap seed={seed} className={className} color={scene === 'run' ? '#5ED6B4' : '#A3E635'} />;
   if (scene === 'padel' || scene === 'court') {
     const isPadel = scene === 'padel';
     return (

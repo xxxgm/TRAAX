@@ -8,7 +8,9 @@ import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
 import { fmtDuration, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
-import { RouteMap, SceneArt } from './Art';
+import { SceneArt } from './Art';
+import { downsample } from '@/lib/gps';
+import { LiveMap } from './LiveTracking';
 import { Modal, Toggle, useToast } from './ui';
 
 export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeof findExercise>[1]) {
@@ -37,6 +39,8 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
   if (!log) return null;
   const kind = workoutKind(log, state.customExercises);
   const dist = workoutDistance(log);
+  const segs = log.entries.flatMap((e) => e.cardio?.segments ?? []).filter((x) => x.length > 1);
+  const route = downsample(segs.flat(), 250);
   const scene: Post['scene'] = kind === 'gym' ? 'gym' : log.entries.some((e) => e.racket) ? 'padel' : log.entries.some((e) => e.court) ? 'court' : 'run';
 
   const share = async () => {
@@ -56,6 +60,7 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
         location: location.trim(),
         scene,
         pr: log.prs[0],
+        route: route.length > 1 ? route : undefined,
       });
       update((d) => {
         d.xp += 10;
@@ -84,7 +89,7 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
     >
       <div className="grid gap-4 p-5">
         <div className="overflow-hidden rounded-2xl border border-line bg-raised">
-          <SceneArt scene={scene} seed={log.id} className="h-36 w-full" />
+          {route.length > 1 ? <LiveMap segments={segs} interactive={false} className="h-36 w-full" /> : <SceneArt scene={scene} seed={log.id} className="h-36 w-full" />}
           <div className="flex items-center justify-between gap-3 p-3">
             <div className="min-w-0">
               <div className="truncate font-semibold">{log.title}</div>
@@ -165,13 +170,13 @@ export function SummaryModal() {
       >
         {log && (
           <div className="p-5">
-            {gps && <RouteMap seed={log.id} className="mb-4 h-40 w-full rounded-2xl" />}
+            {gps?.cardio?.segments?.some((s) => s.length > 1) && <LiveMap segments={gps.cardio.segments} interactive={false} className="mb-4 h-44 w-full rounded-2xl" />}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
                 { icon: Timer, label: 'Duration', value: fmtDuration(log.durationSec), c: '#e4e4e7' },
                 { icon: Weight, label: 'Volume', value: `${fmtNum(log.volume)} kg`, c: '#A3E635' },
                 { icon: Flame, label: 'Calories', value: `${fmtNum(log.calories)} kcal`, c: '#F59E0B' },
-                { icon: Medal, label: dist ? 'Distance' : 'New PRs', value: dist ? `${dist.toFixed(2)} km` : String(log.prs.length), c: '#38BDF8' },
+                { icon: Medal, label: dist ? 'Distance' : 'New PRs', value: dist ? `${dist.toFixed(2)} km` : String(log.prs.length), c: '#5ED6B4' },
               ].map((s) => (
                 <div key={s.label} className="rounded-2xl border border-line bg-raised p-3">
                   <s.icon size={16} style={{ color: s.c }} />

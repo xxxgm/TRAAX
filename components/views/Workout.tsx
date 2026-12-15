@@ -51,7 +51,7 @@ function StartScreen() {
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-lime/10 blur-3xl" />
         <div className="relative">
           <div className="eyebrow">Gym · Cardio · Sports in one session</div>
-          <h1 className="display-i mt-1 text-[52px] leading-[0.85] md:text-[68px]">
+          <h1 className="display-i mt-1 text-[40px] md:text-[50px]">
             <SplitText text="Start Workout" />
           </h1>
           <p className="mt-1 max-w-lg text-muted">Begin an empty session and add anything from the A to Z catalog, or launch one of your routines.</p>
@@ -88,7 +88,7 @@ function StartScreen() {
           <ul className="grid gap-2">
             {state.routines.map((r) => (
               <li key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">
-                <span className="h-8 w-1.5 rounded-full" style={{ background: r.accent === 'lime' ? '#A3E635' : '#38BDF8' }} />
+                <span className="h-8 w-1.5 rounded-full" style={{ background: r.accent === 'lime' ? '#A3E635' : '#5ED6B4' }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{r.name}</span>
                   <span className="block text-xs text-muted">{r.items.length} exercises</span>
@@ -195,7 +195,7 @@ function ActiveSession() {
   const renderEntry = (e: WorkoutEntry, idx: number) => {
     const ex = findExercise(e.exerciseId, state.customExercises);
     const upd = updEntry(e.id);
-    const accent = ex.category === 'gym' ? '#A3E635' : '#38BDF8';
+    const accent = ex.category === 'gym' ? '#A3E635' : '#5ED6B4';
     const isStrength = ex.track === 'strength' || ex.track === 'bodyweight';
     return (
       <EntryShell
@@ -335,7 +335,7 @@ function ActiveSession() {
       </div>
       <button
         onClick={() => setRestSheet(true)}
-        className="glass fixed bottom-[88px] right-4 z-30 flex items-center gap-2 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl lg:hidden"
+        className="glass fixed bottom-[calc(96px+var(--nb))] left-1/2 z-30 -translate-x-1/2 flex items-center gap-2 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl lg:hidden"
         aria-label="Open rest timer"
       >
         <span className={cx('grid h-9 w-9 place-items-center rounded-full', rest.active ? 'bg-lime text-obsidian' : 'bg-raised text-lime')}>
@@ -504,7 +504,7 @@ function TogetherCard({
               {(rest.active || partnerRestLeft > 0) && (
                 <div className="mt-3 flex justify-center gap-3">
                   {rest.active && <CircularTimer size={96} remaining={rest.remaining} duration={rest.duration} label="You" accent="#A3E635" />}
-                  {partnerRestLeft > 0 && <CircularTimer size={96} remaining={partnerRestLeft} duration={Math.max(partnerRestLeft, state.settings.restDefault)} label={partner.name.split(' ')[0]} accent="#38BDF8" />}
+                  {partnerRestLeft > 0 && <CircularTimer size={96} remaining={partnerRestLeft} duration={Math.max(partnerRestLeft, state.settings.restDefault)} label={partner.name.split(' ')[0]} accent="#5ED6B4" />}
                 </div>
               )}
               <div className={cx('mt-2 flex items-center gap-1.5 text-[11px]', linked ? 'text-lime' : 'text-muted')}>

@@ -204,6 +204,33 @@ route('PUT', '/api/photos', async (req) => {
   return json({ ok: true });
 });
 
+function cleanPoints(v: unknown, max: number): [number, number][] {
+  if (!Array.isArray(v)) return [];
+  const out: [number, number][] = [];
+  for (const p of v.slice(-max)) {
+    if (!Array.isArray(p) || p.length < 2) continue;
+    const lat = Number(p[0]);
+    const lng = Number(p[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) out.push([Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5]);
+  }
+  return out;
+}
+
+function cleanGps(v: unknown) {
+  if (!v || typeof v !== 'object') return null;
+  const g = v as Record<string, unknown>;
+  const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : 0);
+  return {
+    label: typeof g.label === 'string' ? g.label.slice(0, 40) : 'Run',
+    points: cleanPoints(g.points, 300),
+    distanceKm: Math.round(num(g.distanceKm, 0, 1000) * 1000) / 1000,
+    movingSec: Math.round(num(g.movingSec, 0, 86400 * 2)),
+    startedAt: typeof g.startedAt === 'number' && g.startedAt > 0 ? Math.round(g.startedAt) : null,
+    tracking: g.tracking === true,
+    updatedAt: Date.now(),
+  };
+}
+
 route('PUT', '/api/live', async (req) => {
   const u = await requireUser(req);
   const b = await readJson(req);
@@ -213,6 +240,7 @@ route('PUT', '/api/live', async (req) => {
     progress: int(b.progress ?? 0, 'Progress', 0, 100),
     restEndsAt: typeof b.restEndsAt === 'number' && b.restEndsAt > 0 ? Math.round(b.restEndsAt) : null,
     partnerId: typeof b.partnerId === 'string' && /^[0-9a-f-]{36}$/i.test(b.partnerId) ? b.partnerId : null,
+    gps: cleanGps(b.gps),
   };
   await q(`UPDATE users SET live = $2::jsonb, live_at = NOW(), last_seen_at = NOW() WHERE id = $1`, [u.id, JSON.stringify(live)]);
   return json({ ok: true });
@@ -461,7 +489,7 @@ async function canSeePost(userId: string, postId: string): Promise<{ user_id: st
   );
 }
 
-const POST_KEYS = ['title', 'caption', 'kind', 'durationMin', 'volume', 'distanceKm', 'exercises', 'location', 'scene', 'routine', 'pr'];
+const POST_KEYS = ['title', 'caption', 'kind', 'durationMin', 'volume', 'distanceKm', 'exercises', 'location', 'scene', 'routine', 'pr', 'route'];
 
 route('POST', '/api/posts', async (req) => {
   const u = await requireUser(req);
