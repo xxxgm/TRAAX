@@ -37,7 +37,7 @@ export function flatten(segments: LatLng[][] | undefined): LatLng[] {
 
 /** Rules for accepting a raw fix into the route. */
 export const GPS_RULES = {
-  maxAccuracyM: 35,
-  minStepM: 6,
+  maxAccuracyM: 50,
+  minStepM: 4,
   maxSpeedMs: 30,
 };

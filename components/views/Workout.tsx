@@ -330,9 +330,19 @@ function ActiveSession() {
       </div>
 
       {/* Mobile together + floating rest bar */}
-      <div className="mt-4 lg:hidden">
+      <div className="mt-4 grid gap-3 lg:hidden">
+        <button onClick={() => setRestSheet(true)} className="card flex items-center gap-3 p-4 text-left">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-raised text-lime">
+            <Timer size={18} />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold">Rest Timer</span>
+            <span className="block text-xs text-muted">Default {fmtClock(state.settings.restDefault)}, opens the circular timer</span>
+          </span>
+        </button>
         <TogetherCard partner={partner} mutuals={mutuals} elapsed={elapsed} progress={totalSets ? doneSets / totalSets : 0} />
       </div>
+      {rest.active && (
       <button
         onClick={() => setRestSheet(true)}
         className="glass fixed bottom-[calc(96px+var(--nb))] left-1/2 z-30 -translate-x-1/2 flex items-center gap-2 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl lg:hidden"
@@ -343,6 +353,7 @@ function ActiveSession() {
         </span>
         <span className="tnum text-base font-bold">{rest.active ? fmtClock(rest.remaining) : 'Rest'}</span>
       </button>
+      )}
       <Modal open={restSheet} onClose={() => setRestSheet(false)} title="Rest Timer" subtitle="Circular timer with audio alert" size="sm">
         <div className="p-5">
           <RestTimerPanel />

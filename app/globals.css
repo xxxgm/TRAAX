@@ -357,6 +357,10 @@ input[type='number'] {
     opacity: 0;
   }
 }
+.traax-map .leaflet-tile-pane {
+  /* turn the light OpenStreetMap style into a dark teal map */
+  filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.88) saturate(0.45);
+}
 .leaflet-container {
   background: #0d1513;
   font: inherit;

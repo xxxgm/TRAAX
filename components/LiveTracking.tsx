@@ -21,8 +21,9 @@ function loadLeaflet(): Promise<L> {
   return leafletPromise;
 }
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// OpenStreetMap tiles need no API key. They are restyled dark in CSS (.traax-map .leaflet-tile-pane).
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 /** Real map with the route drawn on top. Follows the latest point while live. */
 export function LiveMap({ segments, live, className, interactive = true, here, mode = 'walking' }: { segments: LatLng[][]; live?: boolean; className?: string; interactive?: boolean; here?: LatLng | null; mode?: 'walking' | 'bicycling' }) {
@@ -38,7 +39,7 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
       if (!alive || !el.current || map.current) return;
       const m = Lf.map(el.current, { zoomControl: false, attributionControl: true, dragging: interactive, scrollWheelZoom: false, touchZoom: interactive, doubleClickZoom: interactive, boxZoom: false, keyboard: false });
       m.attributionControl.setPrefix(false);
-      Lf.tileLayer(TILE_URL, { attribution: TILE_ATTR, subdomains: 'abcd', maxZoom: 19, detectRetina: true }).addTo(m);
+      Lf.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19, crossOrigin: true }).addTo(m);
       m.setView([-8.65, 115.22], 13);
       m.on('dragstart', () => (userMoved.current = true));
       layer.current = Lf.layerGroup().addTo(m);
@@ -84,7 +85,7 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
   }, [ready, key]);
 
   return (
-    <div className={cx('relative isolate overflow-hidden bg-[#0d1513]', className)}>
+    <div className={cx('traax-map relative isolate overflow-hidden bg-[#0d1513]', className)}>
       <div ref={el} className="absolute inset-0" />
       {last && (
         <a
@@ -116,7 +117,7 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
 
 // ------------------------------------------------------------------ engine
 
-type GpsState = 'idle' | 'locating' | 'ok' | 'denied' | 'unavailable';
+type GpsState = 'idle' | 'locating' | 'ok' | 'denied' | 'unavailable' | 'insecure';
 const gpsListeners = new Set<(s: GpsState, acc: number | null, here: LatLng | null) => void>();
 let gpsSnapshot: { s: GpsState; acc: number | null; here: LatLng | null } = { s: 'idle', acc: null, here: null };
 function emitGps(s: GpsState, acc: number | null, here: LatLng | null) {
@@ -126,6 +127,7 @@ function emitGps(s: GpsState, acc: number | null, here: LatLng | null) {
 /** One position fix before tracking starts, so the map centres on the user and shows signal quality. */
 export function warmUpGps() {
   if (typeof navigator === 'undefined' || !('geolocation' in navigator) || gpsSnapshot.s === 'ok') return;
+  if (!window.isSecureContext) return emitGps('insecure', null, null);
   emitGps('locating', null, gpsSnapshot.here);
   navigator.geolocation.getCurrentPosition(
     (pos) => emitGps('ok', Math.round(pos.coords.accuracy), [round5(pos.coords.latitude), round5(pos.coords.longitude)]),
@@ -158,11 +160,15 @@ export function GpsEngine() {
 
   useEffect(() => {
     if (!entryId) {
-      emitGps('idle', null, gpsSnapshot.here);
+      if (gpsSnapshot.s === 'locating') emitGps('idle', null, gpsSnapshot.here);
       return;
     }
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       emitGps('unavailable', null, null);
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      emitGps('insecure', null, null);
       return;
     }
     emitGps('locating', null, gpsSnapshot.here);
@@ -190,13 +196,19 @@ export function GpsEngine() {
         if (prev) {
           const dist = haversine(prev.p, p);
           const dt = Math.max(1, (pos.timestamp - prev.t) / 1000);
-          if (dist < GPS_RULES.minStepM || dist / dt > GPS_RULES.maxSpeedMs) return;
+          // ignore jitter smaller than the reported accuracy, and impossible jumps
+          const minStep = Math.max(GPS_RULES.minStepM, Math.min(15, accuracy * 0.5));
+          if (dist < minStep || dist / dt > GPS_RULES.maxSpeedMs) return;
         }
         lastAccepted.current = { p, t: pos.timestamp, alt: altitude };
         buffer.current.push({ p, alt: altitude });
       },
-      (err) => emitGps(err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable', null, gpsSnapshot.here),
-      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
+      (err) => {
+        // a timeout only means no fix yet, the watch keeps running
+        if (err.code === err.PERMISSION_DENIED) emitGps('denied', null, gpsSnapshot.here);
+        else if (gpsSnapshot.s !== 'ok') emitGps('locating', null, gpsSnapshot.here);
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
     );
 
     let lastAlt: number | null = null;

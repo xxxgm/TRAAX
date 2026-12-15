@@ -241,18 +241,24 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
     });
   };
 
-  const status =
-    !gps || (!c.tracking && signal.s !== 'ok' && signal.s !== 'denied')
-      ? null
+  const points = segments.reduce((n, s) => n + s.length, 0);
+  const status: { t: string; c: string } | null = !gps
+    ? null
+    : signal.s === 'insecure'
+      ? { t: 'GPS needs a secure https page. Open TRAAX from its https link.', c: 'text-alert' }
       : signal.s === 'denied'
-        ? { t: 'Location is blocked. Allow location for this site in your browser settings.', c: 'text-alert' }
+        ? { t: 'Location is blocked for this site. On iPhone open Settings, Privacy and Security, Location Services, Safari Websites, then choose While Using the App and turn on Precise Location. Reload TRAAX after that.', c: 'text-alert' }
         : signal.s === 'unavailable'
-          ? { t: 'No GPS signal on this device yet. Move outdoors with a clear view of the sky.', c: 'text-amber' }
-          : signal.s === 'locating' || signal.acc === null
-            ? { t: 'Finding your position', c: 'text-muted' }
-            : signal.acc > 35
-              ? { t: `Weak signal, accuracy ${signal.acc} m. Points are saved once it improves.`, c: 'text-amber' }
-              : { t: c.tracking ? `GPS locked, accuracy ${signal.acc} m` : `GPS ready, accuracy ${signal.acc} m`, c: 'text-lime' };
+          ? { t: 'This device has no location service available.', c: 'text-amber' }
+          : signal.s === 'locating' || (signal.s === 'idle' && c.tracking) || signal.acc === null
+            ? { t: c.tracking ? 'Finding your position, this can take up to 30 seconds outdoors' : 'Checking GPS signal', c: 'text-muted' }
+            : signal.acc > 500
+              ? { t: `Approximate location only, about ${signal.acc} m. Turn on Precise Location for Safari Websites in your iPhone settings.`, c: 'text-amber' }
+              : signal.acc > 50
+                ? { t: `Weak signal, accuracy ${signal.acc} m. Move outdoors, the route records once it is under 50 m.`, c: 'text-amber' }
+                : c.tracking
+                  ? { t: points < 2 ? `GPS locked, accuracy ${signal.acc} m. Start moving, the route draws after a few metres.` : `GPS locked, accuracy ${signal.acc} m, ${points} points recorded`, c: 'text-lime' }
+                  : { t: `GPS ready, accuracy ${signal.acc} m`, c: 'text-lime' };
 
   const stats = [
     { l: 'Distance', v: dist.toFixed(2), u: 'km' },
