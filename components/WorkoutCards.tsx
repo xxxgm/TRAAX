@@ -1,14 +1,16 @@
 'use client';
 
-import { Calculator, Check, Info, MoreVertical, Pause, Play, Plus, Repeat, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { startRest } from '@/lib/actions';
+import { Calculator, Check, ChevronsRight, Info, Lock, MoreHorizontal, MoreVertical, Pause, Play, Plus, Repeat, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { unlockAudio } from '@/lib/audio';
 import { EXERCISES, findExercise, MUSCLE_LABEL } from '@/lib/exercises';
 import { useNow, useStore } from '@/lib/store';
 import type { Exercise, SetTag, WorkoutEntry } from '@/lib/types';
 import { cx, epley, fmtClock, fmtPace, lastSetsFor, uid } from '@/lib/utils';
 import { LiveMap, useGpsSignal, warmUpGps } from './LiveTracking';
+import { openRestSheet } from './RestTimer';
+import { ExTile } from './ExercisePhoto';
 import { Donut } from './charts';
 import { Modal, NumberStepper, useToast } from './ui';
 
@@ -22,35 +24,24 @@ const TAG_STYLE: Record<SetTag, { bg: string; fg: string; label: string }> = {
 };
 const NEXT_TAG: Record<SetTag, SetTag> = { N: 'W', W: 'D', D: 'F', F: 'N' };
 
-export function EntryShell({
-  ex,
-  label,
-  children,
-  onInfo,
-  menu,
-  accent,
-}: {
-  ex: Exercise;
-  label?: string;
-  children: ReactNode;
-  onInfo: () => void;
-  menu?: ReactNode;
-  accent: string;
-}) {
+export function EntryShell({ ex, label, children, onInfo, menu, accent }: { ex: Exercise; label?: string; children: ReactNode; onInfo: () => void; menu?: ReactNode; accent: string }) {
   return (
     <div className="card overflow-visible p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <button className="min-w-0 text-left" onClick={onInfo}>
-          <div className="flex items-center gap-2">
-            {label && <span className="tnum rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-black text-obsidian">{label}</span>}
-            <h3 className="truncate text-[16px] font-semibold hover:underline" style={{ color: accent === '#5ED6B4' ? '#9ee8d0' : undefined }}>
-              {ex.name}
-            </h3>
-            <Info size={14} className="shrink-0 text-dim" />
-          </div>
-          <div className="mt-0.5 text-xs capitalize text-muted">
-            {ex.category} · {ex.equipment}
-          </div>
+        <button className="flex min-w-0 items-center gap-3 text-left" onClick={onInfo}>
+          <ExTile e={ex} size={52} className="rounded-2xl" />
+          <span className="min-w-0">
+            <div className="flex items-center gap-2">
+              {label && <span className="tnum rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-black text-obsidian">{label}</span>}
+              <h3 className="truncate text-[16px] font-semibold hover:underline" style={{ color: accent === '#5ED6B4' ? '#9ee8d0' : undefined }}>
+                {ex.name}
+              </h3>
+              <Info size={14} className="shrink-0 text-dim" />
+            </div>
+            <div className="mt-0.5 text-xs capitalize text-muted">
+              {ex.category} · {ex.equipment}
+            </div>
+          </span>
         </button>
         {menu}
       </div>
@@ -93,7 +84,8 @@ export function EntryMenu({ items }: { items: { icon: typeof Plus; label: string
 
 // ---------------- Strength ----------------
 export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry; ex: Exercise; upd: Upd; onPlate: (w: number) => void }) {
-  const { state, update } = useStore();
+  const { state } = useStore();
+  const restActive = state.rest.endsAt !== null || state.rest.pausedLeft !== null;
   const prev = useMemo(() => lastSetsFor(state.workouts, entry.exerciseId), [state.workouts, entry.exerciseId]);
   const bodyweight = ex.track === 'bodyweight';
   let n = 0;
@@ -104,67 +96,81 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
       const s = e.sets.find((x) => x.id === sid);
       if (s) s.done = !s.done;
     });
-    if (!wasDone && state.settings.autoStart) {
+    // the rest never starts by itself, the sheet opens and the user taps Start Rest
+    if (!wasDone && state.settings.autoStart && !restActive) {
       unlockAudio();
-      update((d) => startRest(d, d.settings.restDefault));
+      openRestSheet();
     }
   };
 
   return (
     <div>
-      <div className="grid grid-cols-[40px_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_44px] items-center gap-2 px-1 pb-2 text-[11px] font-semibold uppercase tracking-wide text-dim">
-        <span>Set</span>
-        <span>Previous</span>
+      <div className="grid grid-cols-[42px_minmax(0,1fr)_minmax(0,1fr)_46px_30px] items-center gap-1 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
+        <span className="text-center">Set</span>
         <span className="text-center">{bodyweight ? '+kg' : 'kg'}</span>
         <span className="text-center">Reps</span>
-        <span className="text-center">✓</span>
+        <span />
+        <span />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-1">
         {entry.sets.map((s, i) => {
           if (s.tag !== 'W') n++;
           const p = prev[i];
           const t = TAG_STYLE[s.tag];
           return (
-            <div key={s.id} className={cx('group grid grid-cols-[40px_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_44px] items-center gap-2 rounded-xl px-1 py-1 transition-colors', s.done && 'bg-lime/[0.07]')}>
+            <div
+              key={s.id}
+              className={cx('grid grid-cols-[42px_minmax(0,1fr)_minmax(0,1fr)_46px_30px] items-center gap-1 rounded-2xl px-1 py-0.5 transition-colors duration-300', s.done && 'bg-lime/[0.08]')}
+            >
               <button
-                className="tnum grid h-9 w-9 place-items-center rounded-lg text-sm font-bold transition-transform active:scale-90"
-                style={{ background: t.bg, color: t.fg }}
+                className="tnum mx-auto grid h-9 w-9 place-items-center rounded-full text-[15px] font-semibold transition-transform active:scale-90"
+                style={s.tag === 'N' ? { color: '#a1a1aa' } : { background: t.bg, color: t.fg }}
                 onClick={() => upd((e) => (e.sets[i].tag = NEXT_TAG[e.sets[i].tag]))}
                 title={`${t.label} · tap to change (W / D / F)`}
                 aria-label={`Set ${i + 1} type ${t.label}`}
               >
                 {s.tag === 'N' ? n : s.tag}
               </button>
+              <SetNumber value={s.weight} placeholder={p?.weight} step={2.5} max={600} label={`Set ${i + 1} weight`} done={s.done} onChange={(v) => upd((e) => (e.sets[i].weight = v))} />
+              <SetNumber value={s.reps} placeholder={p?.reps} step={1} max={200} label={`Set ${i + 1} reps`} done={s.done} onChange={(v) => upd((e) => (e.sets[i].reps = Math.round(v)))} />
               <button
-                className="tnum truncate text-left text-xs text-muted hover:text-zinc-200"
-                disabled={!p}
-                onClick={() =>
+                onClick={() => {
+                  // an empty field takes last time's number, like a placeholder
+                  if (!s.done && p)
+                    upd((e) => {
+                      if (!e.sets[i].weight && p.weight) e.sets[i].weight = p.weight;
+                      if (!e.sets[i].reps && p.reps) e.sets[i].reps = p.reps;
+                    });
+                  toggleDone(s.id);
+                }}
+                className={cx(
+                  'mx-auto grid h-10 w-10 place-items-center rounded-full transition-all duration-200 active:scale-90',
+                  s.done ? 'bg-lime text-obsidian shadow-[0_0_0_4px_rgba(163,230,53,.15)]' : 'bg-white/[0.07] text-zinc-500 hover:text-zinc-200',
+                )}
+                aria-label={`Mark set ${i + 1} done`}
+              >
+                <Check size={18} strokeWidth={3} className={cx('transition-transform duration-200', s.done ? 'scale-110' : 'scale-90')} />
+              </button>
+              <SetMenu
+                tag={s.tag}
+                canCopy={!!p}
+                onTag={(tag) => upd((e) => (e.sets[i].tag = tag))}
+                onCopy={() =>
                   p &&
                   upd((e) => {
                     e.sets[i].weight = p.weight;
                     e.sets[i].reps = p.reps;
                   })
                 }
-                title="Tap to copy previous"
-              >
-                {p ? `${p.weight > 0 ? `${p.weight}kg × ` : ''}${p.reps}` : '-'}
-              </button>
-              <NumberStepper ariaLabel={`Set ${i + 1} weight`} value={s.weight} step={2.5} max={600} onChange={(v) => upd((e) => (e.sets[i].weight = v))} />
-              <NumberStepper ariaLabel={`Set ${i + 1} reps`} value={s.reps} step={1} max={200} onChange={(v) => upd((e) => (e.sets[i].reps = Math.round(v)))} />
-              <button
-                onClick={() => toggleDone(s.id)}
-                className={cx('mx-auto grid h-9 w-9 place-items-center rounded-lg border-2 transition-all active:scale-90', s.done ? 'border-lime bg-lime text-obsidian' : 'border-zinc-600 text-transparent hover:border-lime/60')}
-                aria-label={`Mark set ${i + 1} done`}
-              >
-                <Check size={18} strokeWidth={3} />
-              </button>
+                onDelete={entry.sets.length > 1 ? () => upd((e) => void e.sets.splice(i, 1)) : undefined}
+              />
             </div>
           );
         })}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
-          className="btn-ghost flex-1 py-2 text-xs"
+          className="flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/[0.05]"
           onClick={() =>
             upd((e) => {
               const l = e.sets[e.sets.length - 1];
@@ -172,13 +178,8 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
             })
           }
         >
-          <Plus size={14} /> Add Set
+          <Plus size={16} /> Add Set
         </button>
-        {entry.sets.length > 1 && (
-          <button className="btn-ghost py-2 text-xs" onClick={() => upd((e) => void e.sets.pop())} aria-label="Remove last set">
-            <X size={14} /> Last set
-          </button>
-        )}
         {!bodyweight && (
           <button className="btn-ghost py-2 text-xs" onClick={() => onPlate(entry.sets.find((s) => !s.done)?.weight ?? entry.sets[0]?.weight ?? 60)}>
             <Calculator size={14} /> Plates
@@ -192,7 +193,10 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
             <button
               key={r}
               onClick={() => upd((e) => (e.rpe = e.rpe === r ? undefined : r))}
-              className={cx('tnum flex-1 rounded-lg border py-1.5 text-xs font-semibold transition-colors', entry.rpe === r ? (r >= 9 ? 'border-alert bg-alert text-white' : 'border-lime bg-lime text-obsidian') : 'border-line bg-raised text-zinc-400 hover:text-zinc-100')}
+              className={cx(
+                'tnum flex-1 rounded-lg border py-1.5 text-xs font-semibold transition-colors',
+                entry.rpe === r ? (r >= 9 ? 'border-alert bg-alert text-white' : 'border-lime bg-lime text-obsidian') : 'border-line bg-raised text-zinc-400 hover:text-zinc-100',
+              )}
               title={r === 10 ? 'Max effort' : `RPE ${r}`}
             >
               {r}
@@ -209,6 +213,108 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
   );
 }
 
+/** A set value shown as a big plain number. Tapping it opens the keyboard, last time's value shows in grey. */
+function SetNumber({
+  value,
+  placeholder,
+  step,
+  max,
+  label,
+  done,
+  onChange,
+}: {
+  value: number;
+  placeholder?: number;
+  step: number;
+  max: number;
+  label: string;
+  done: boolean;
+  onChange: (v: number) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? (value ? String(value) : '');
+  return (
+    <input
+      aria-label={label}
+      inputMode="decimal"
+      enterKeyHint="done"
+      value={shown}
+      placeholder={placeholder ? String(placeholder) : '0'}
+      onFocus={(e) => {
+        setText(value ? String(value) : '');
+        requestAnimationFrame(() => e.target.select());
+      }}
+      onChange={(e) => setText(e.target.value.replace(/[^0-9.,]/g, ''))}
+      onBlur={() => {
+        if (text !== null) {
+          const n = parseFloat(text.replace(',', '.'));
+          onChange(Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n / (step < 1 ? 0.25 : 1)) * (step < 1 ? 0.25 : 1))) : 0);
+        }
+        setText(null);
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      className={cx(
+        'tnum h-11 w-full min-w-0 rounded-xl bg-transparent text-center text-[19px] font-semibold outline-none transition-colors placeholder:font-medium placeholder:text-zinc-600 focus:bg-white/[0.06]',
+        done ? 'text-zinc-100' : 'text-zinc-100',
+      )}
+    />
+  );
+}
+
+/** The three dots on a set row, set type, copy last time and delete. */
+function SetMenu({ tag, canCopy, onTag, onCopy, onDelete }: { tag: SetTag; canCopy: boolean; onTag: (t: SetTag) => void; onCopy: () => void; onDelete?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen((v) => !v)} className="grid h-9 w-7 place-items-center rounded-lg text-zinc-500 hover:text-zinc-200" aria-label="Set options" aria-expanded={open}>
+        <MoreHorizontal size={18} />
+      </button>
+      {open && (
+        <>
+          <button className="fixed inset-0 z-30 cursor-default" aria-label="Close set options" onClick={() => setOpen(false)} tabIndex={-1} />
+          <div className="absolute right-0 top-10 z-40 w-48 origin-top-right overflow-hidden rounded-2xl border border-white/10 bg-[#141b19] p-1 shadow-2xl animate-scale-in">
+            {(['N', 'W', 'D', 'F'] as SetTag[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  onTag(t);
+                  setOpen(false);
+                }}
+                className={cx('flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-white/[0.06]', tag === t && 'text-lime')}
+              >
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: t === 'N' ? '#71717a' : TAG_STYLE[t].bg }} />
+                {TAG_STYLE[t].label}
+              </button>
+            ))}
+            <div className="my-1 h-px bg-white/[0.06]" />
+            <button
+              disabled={!canCopy}
+              onClick={() => {
+                onCopy();
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-white/[0.06] disabled:opacity-40"
+            >
+              <Repeat size={14} /> Copy last time
+            </button>
+            {onDelete && (
+              <button
+                onClick={() => {
+                  onDelete();
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-alert hover:bg-alert/10"
+              >
+                <X size={14} /> Delete set
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---------------- Cardio ----------------
 export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exercise; upd: Upd }) {
   const now = useNow(1000);
@@ -220,10 +326,14 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
   const dist = c.distanceKm;
   const pace = dist > 0.02 ? dur / dist : 0;
   const segments = c.segments ?? [];
+  const [pocket, setPocket] = useState(false);
 
   useEffect(() => {
     if (gps) warmUpGps();
   }, [gps]);
+  useEffect(() => {
+    if (!c.tracking) setPocket(false);
+  }, [c.tracking]);
 
   const toggle = () => {
     unlockAudio();
@@ -247,7 +357,10 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
     : signal.s === 'insecure'
       ? { t: 'GPS needs a secure https page. Open TRAAX from its https link.', c: 'text-alert' }
       : signal.s === 'denied'
-        ? { t: 'Location is blocked for this site. On iPhone open Settings, Privacy and Security, Location Services, Safari Websites, then choose While Using the App and turn on Precise Location. Reload TRAAX after that.', c: 'text-alert' }
+        ? {
+            t: 'Location is blocked for this site. On iPhone open Settings, Privacy and Security, Location Services, Safari Websites, then choose While Using the App and turn on Precise Location. Reload TRAAX after that.',
+            c: 'text-alert',
+          }
         : signal.s === 'unavailable'
           ? { t: 'This device has no location service available.', c: 'text-amber' }
           : signal.s === 'locating' || (signal.s === 'idle' && c.tracking) || signal.acc === null
@@ -257,7 +370,10 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
               : signal.acc > 50
                 ? { t: `Weak signal, accuracy ${signal.acc} m. Move outdoors, the route records once it is under 50 m.`, c: 'text-amber' }
                 : c.tracking
-                  ? { t: points < 2 ? `GPS locked, accuracy ${signal.acc} m. Start moving, the route draws after a few metres.` : `GPS locked, accuracy ${signal.acc} m, ${points} points recorded`, c: 'text-lime' }
+                  ? {
+                      t: points < 2 ? `GPS locked, accuracy ${signal.acc} m. Start moving, the route draws after a few metres.` : `GPS locked, accuracy ${signal.acc} m, ${points} points recorded`,
+                      c: 'text-lime',
+                    }
                   : { t: `GPS ready, accuracy ${signal.acc} m`, c: 'text-lime' };
 
   const stats = [
@@ -303,7 +419,20 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
         ))}
       </div>
       {!gps && <p className="mt-2 text-xs text-muted">Indoor machines are timed live. Add distance from the machine display with Edit.</p>}
-      {gps && !c.tracking && dur === 0 && <p className="mt-2 text-xs text-muted">Keep TRAAX open on screen while you move. Phones pause GPS for websites when the screen locks.</p>}
+      {gps && !c.tracking && dur === 0 && (
+        <p className="mt-2 text-xs text-muted">
+          Phones stop GPS for websites when the screen locks. Use Screen Lock Mode instead of the side button, it keeps the screen dark and the route recording.
+        </p>
+      )}
+      {gps && c.tracking && (
+        <button
+          onClick={() => setPocket(true)}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-lime/30 bg-lime/10 py-3 text-sm font-semibold text-lime transition-transform active:scale-[.98]"
+        >
+          <Lock size={16} /> Screen Lock Mode
+        </button>
+      )}
+      {pocket && <PocketMode dist={dist} dur={dur} pace={pace} onExit={() => setPocket(false)} />}
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         <button className={c.tracking ? 'btn-ghost' : 'btn-primary'} onClick={toggle}>
           {c.tracking ? <Pause size={16} /> : <Play size={16} />}
@@ -315,6 +444,86 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
   );
 }
 
+/**
+ * A black screen that stands in for locking the phone during a GPS run. The screen
+ * stays on (TRAAX holds a wake lock) so the route keeps recording, and black pixels
+ * use very little power on OLED phones. Touches are ignored until the slider is dragged.
+ */
+function PocketMode({ dist, dur, pace, onExit }: { dist: number; dur: number; pace: number; onExit: () => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [x, setX] = useState(0);
+  const drag = useRef<{ start: number; max: number } | null>(null);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  const end = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && x > d.max * 0.82) onExit();
+    else setX(0);
+  };
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[120] flex select-none flex-col items-center justify-between bg-black px-6 pb-[max(28px,env(safe-area-inset-bottom))] pt-[max(40px,env(safe-area-inset-top))] text-white"
+      style={{ touchAction: 'none' }}
+      role="dialog"
+      aria-label="Screen Lock Mode"
+    >
+      <div className="flex items-center gap-2 text-xs text-zinc-500">
+        <Lock size={13} /> Screen Lock Mode, GPS keeps recording
+      </div>
+      <div className="grid w-full max-w-sm gap-7 text-center">
+        <div>
+          <div className="num text-[84px] leading-none text-zinc-200">{dist.toFixed(2)}</div>
+          <div className="mt-2 text-xs uppercase tracking-[0.2em] text-zinc-500">Kilometres</div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <div className="num text-[40px] leading-none text-zinc-300">{fmtClock(dur)}</div>
+            <div className="mt-1.5 text-[11px] uppercase tracking-[0.18em] text-zinc-600">Time</div>
+          </div>
+          <div>
+            <div className="num text-[40px] leading-none text-zinc-300">{pace ? fmtPace(pace) : '--'}</div>
+            <div className="mt-1.5 text-[11px] uppercase tracking-[0.18em] text-zinc-600">Pace /km</div>
+          </div>
+        </div>
+      </div>
+      <div className="w-full max-w-sm">
+        <p className="mb-3 text-center text-[11px] leading-relaxed text-zinc-600">Do not press the side button. Put the phone in your pocket, the screen stays dark.</p>
+        <div ref={track} className="relative h-16 overflow-hidden rounded-full border border-white/10 bg-white/[0.04]">
+          <span className="absolute inset-0 grid place-items-center pl-10 text-sm text-zinc-500" style={{ opacity: Math.max(0, 1 - x / 160) }}>
+            Slide to unlock
+          </span>
+          <button
+            aria-label="Slide to unlock"
+            className="absolute left-1.5 top-1.5 grid h-[52px] w-[52px] place-items-center rounded-full bg-lime text-obsidian"
+            style={{ transform: `translateX(${x}px)`, transition: drag.current ? 'none' : 'transform .3s cubic-bezier(.2,.8,.2,1)' }}
+            onPointerDown={(e) => {
+              const w = track.current?.clientWidth ?? 300;
+              drag.current = { start: e.clientX - x, max: w - 64 };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (d) setX(Math.max(0, Math.min(d.max, e.clientX - d.start)));
+            }}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onKeyDown={(e) => e.key === 'Enter' && onExit()}
+          >
+            <ChevronsRight size={22} />
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function ManualCardio({ entry, upd, disabled }: { entry: WorkoutEntry; upd: Upd; disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const c = entry.cardio!;
@@ -323,7 +532,17 @@ function ManualCardio({ entry, upd, disabled }: { entry: WorkoutEntry; upd: Upd;
       <button className="btn-ghost" disabled={disabled} onClick={() => setOpen(true)}>
         Edit
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Edit Cardio Log" size="sm" footer={<button className="btn-primary w-full" onClick={() => setOpen(false)}>Done</button>}>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Edit Cardio Log"
+        size="sm"
+        footer={
+          <button className="btn-primary w-full" onClick={() => setOpen(false)}>
+            Done
+          </button>
+        }
+      >
         <div className="grid grid-cols-2 gap-3 p-5 text-xs text-muted">
           <label>
             Distance (km)
@@ -689,7 +908,11 @@ export function PlateCalculator({ open, initial, onClose }: { open: boolean; ini
             Bar weight
             <div className="mt-0.5 grid grid-cols-3 gap-1">
               {[20, 15, 10].map((b) => (
-                <button key={b} onClick={() => setBar(b)} className={cx('tnum rounded-lg border py-2 text-sm font-semibold', bar === b ? 'border-lime bg-lime text-obsidian' : 'border-line bg-raised text-zinc-300')}>
+                <button
+                  key={b}
+                  onClick={() => setBar(b)}
+                  className={cx('tnum rounded-lg border py-2 text-sm font-semibold', bar === b ? 'border-lime bg-lime text-obsidian' : 'border-line bg-raised text-zinc-300')}
+                >
                   {b}
                 </button>
               ))}
@@ -772,4 +995,3 @@ export function SwapModal({ entry, onClose, onSwap }: { entry: WorkoutEntry | nu
     </Modal>
   );
 }
-

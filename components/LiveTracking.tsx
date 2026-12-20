@@ -10,7 +10,7 @@ import { useNow, useStore } from '@/lib/store';
 import type { Friend, LiveGps, LiveStatus } from '@/lib/types';
 import { cx, fmtClock, fmtPace } from '@/lib/utils';
 import { Monogram } from './Logo';
-import { Avatar, avatarUrl } from './ui';
+import { Avatar, avatarUrl, useToast } from './ui';
 
 // ------------------------------------------------------------------ map
 
@@ -64,7 +64,21 @@ function themeMap(map: import('maplibre-gl').Map) {
 const emptyFC = { type: 'FeatureCollection' as const, features: [] as GeoJSON.Feature[] };
 
 /** Real map with the route drawn on top. Follows the latest point while live. */
-export function LiveMap({ segments, live, className, interactive = true, here, mode = 'walking' }: { segments: LatLng[][]; live?: boolean; className?: string; interactive?: boolean; here?: LatLng | null; mode?: 'walking' | 'bicycling' }) {
+export function LiveMap({
+  segments,
+  live,
+  className,
+  interactive = true,
+  here,
+  mode = 'walking',
+}: {
+  segments: LatLng[][];
+  live?: boolean;
+  className?: string;
+  interactive?: boolean;
+  here?: LatLng | null;
+  mode?: 'walking' | 'bicycling';
+}) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<import('maplibre-gl').Map | null>(null);
   const marker = useRef<import('maplibre-gl').Marker | null>(null);
@@ -101,7 +115,13 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
           if (!m.getSource('route')) {
             m.addSource('route', { type: 'geojson', data: emptyFC });
             m.addSource('start', { type: 'geojson', data: emptyFC });
-            m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A3E635', 'line-width': 16, 'line-opacity': 0.18, 'line-blur': 6 } });
+            m.addLayer({
+              id: 'route-glow',
+              type: 'line',
+              source: 'route',
+              layout: { 'line-cap': 'round', 'line-join': 'round' },
+              paint: { 'line-color': '#A3E635', 'line-width': 16, 'line-opacity': 0.18, 'line-blur': 6 },
+            });
             m.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A3E635', 'line-width': 5 } });
             m.addLayer({ id: 'start-dot', type: 'circle', source: 'start', paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#0F3F3F', 'circle-stroke-width': 3 } });
           }
@@ -186,7 +206,21 @@ export function LiveMap({ segments, live, className, interactive = true, here, m
 }
 
 /** Run summary card, map with stats and a small TRAAX mark, used in posts and the share sheet. */
-export function RouteCard({ segments, distanceKm, durationSec, title, className, mapClassName = 'h-56 md:h-64' }: { segments: LatLng[][]; distanceKm: number; durationSec: number; title?: string; className?: string; mapClassName?: string }) {
+export function RouteCard({
+  segments,
+  distanceKm,
+  durationSec,
+  title,
+  className,
+  mapClassName = 'h-56 md:h-64',
+}: {
+  segments: LatLng[][];
+  distanceKm: number;
+  durationSec: number;
+  title?: string;
+  className?: string;
+  mapClassName?: string;
+}) {
   const pace = distanceKm > 0.02 ? durationSec / distanceKm : 0;
   return (
     <div className={cx('relative isolate overflow-hidden', className)}>
@@ -253,6 +287,9 @@ export function useGpsSignal() {
  */
 export function GpsEngine() {
   const { state, update } = useStore();
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const tracking = state.active?.entries.find((e) => e.cardio?.tracking && findExercise(e.exerciseId, state.customExercises).track === 'gps') ?? null;
   const entryId = tracking?.id ?? null;
   const buffer = useRef<{ p: LatLng; alt: number | null }[]>([]);
@@ -275,10 +312,15 @@ export function GpsEngine() {
     lastAccepted.current = null;
     let lock: { release: () => Promise<void> } | null = null;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
-    const takeLock = () => nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => undefined);
+    // keeps the screen from dimming and auto locking while a route records
+    const takeLock = () =>
+      nav.wakeLock
+        ?.request('screen')
+        .then((l) => (lock = l))
+        .catch(() => undefined);
     void takeLock();
-    const onVis = () => document.visibilityState === 'visible' && void takeLock();
-    document.addEventListener('visibilitychange', onVis);
+    let hiddenAt = 0;
+    let watch = -1;
 
     // start a fresh segment for this tracking run
     update((d) => {
@@ -286,30 +328,57 @@ export function GpsEngine() {
       if (e?.cardio) e.cardio.segments = [...(e.cardio.segments ?? []), []];
     });
 
-    const watch = navigator.geolocation.watchPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy, altitude } = pos.coords;
-        const p: LatLng = [round5(latitude), round5(longitude)];
-        emitGps('ok', Math.round(accuracy), p);
-        if (accuracy > GPS_RULES.maxAccuracyM) return;
-        const prev = lastAccepted.current;
-        if (prev) {
-          const dist = haversine(prev.p, p);
-          const dt = Math.max(1, (pos.timestamp - prev.t) / 1000);
-          // ignore jitter smaller than the reported accuracy, and impossible jumps
-          const minStep = Math.max(GPS_RULES.minStepM, Math.min(15, accuracy * 0.5));
-          if (dist < minStep || dist / dt > GPS_RULES.maxSpeedMs) return;
-        }
-        lastAccepted.current = { p, t: pos.timestamp, alt: altitude };
-        buffer.current.push({ p, alt: altitude });
-      },
-      (err) => {
-        // a timeout only means no fix yet, the watch keeps running
-        if (err.code === err.PERMISSION_DENIED) emitGps('denied', null, gpsSnapshot.here);
-        else if (gpsSnapshot.s !== 'ok') emitGps('locating', null, gpsSnapshot.here);
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
-    );
+    const onFix = (pos: GeolocationPosition) => {
+      const { latitude, longitude, accuracy, altitude } = pos.coords;
+      const p: LatLng = [round5(latitude), round5(longitude)];
+      emitGps('ok', Math.round(accuracy), p);
+      if (accuracy > GPS_RULES.maxAccuracyM) return;
+      const prev = lastAccepted.current;
+      if (prev) {
+        const dist = haversine(prev.p, p);
+        const dt = Math.max(1, (pos.timestamp - prev.t) / 1000);
+        // ignore jitter smaller than the reported accuracy, and impossible jumps
+        const minStep = Math.max(GPS_RULES.minStepM, Math.min(15, accuracy * 0.5));
+        if (dist < minStep || dist / dt > GPS_RULES.maxSpeedMs) return;
+      }
+      lastAccepted.current = { p, t: pos.timestamp, alt: altitude };
+      buffer.current.push({ p, alt: altitude });
+    };
+    const onErr = (err: GeolocationPositionError) => {
+      // a timeout only means no fix yet, the watch keeps running
+      if (err.code === err.PERMISSION_DENIED) emitGps('denied', null, gpsSnapshot.here);
+      else if (gpsSnapshot.s !== 'ok') emitGps('locating', null, gpsSnapshot.here);
+    };
+    const startWatch = () => {
+      if (watch >= 0) navigator.geolocation.clearWatch(watch);
+      watch = navigator.geolocation.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    };
+    startWatch();
+
+    // Phones stop location for websites while the screen is off. When TRAAX comes back
+    // the watch is restarted, and the next fix joins the route with a straight line.
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      void takeLock();
+      const away = hiddenAt ? (Date.now() - hiddenAt) / 1000 : 0;
+      hiddenAt = 0;
+      if (away < 4) return;
+      startWatch();
+      if (away >= 20) {
+        const min = Math.max(1, Math.round(away / 60));
+        toastRef.current(
+          min === 1
+            ? 'GPS was paused for about 1 minute while the screen was off. The gap is joined with a straight line.'
+            : `GPS was paused for about ${min} minutes while the screen was off. The gap is joined with a straight line.`,
+          'cyan',
+        );
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pageshow', onVis);
 
     let lastAlt: number | null = null;
     const flush = () => {
@@ -343,6 +412,7 @@ export function GpsEngine() {
       window.clearInterval(t);
       flush();
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pageshow', onVis);
       void lock?.release().catch(() => undefined);
     };
   }, [entryId, update]);
@@ -390,9 +460,7 @@ export function LiveTrackCard({ friend, initial }: { friend: Friend; initial: Li
           <Avatar name={friend.name} hue={friend.hue} size={40} online src={avatarUrl(friend.id, friend.av)} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">{friend.name}</div>
-            <div className="flex items-center gap-1.5 text-[11.5px] text-muted">
-              Data updated {ago(now - gps.updatedAt)}
-            </div>
+            <div className="flex items-center gap-1.5 text-[11.5px] text-muted">Data updated {ago(now - gps.updatedAt)}</div>
           </div>
           <span className={cx('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', gps.tracking ? 'bg-lime/15 text-lime' : 'bg-white/10 text-zinc-300')}>
             <Radio size={12} className={gps.tracking ? 'animate-pulse2' : ''} /> {gps.tracking ? gps.label : 'Paused'}

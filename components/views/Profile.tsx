@@ -533,7 +533,7 @@ function SettingsTab() {
           <input type="range" min={15} max={300} step={5} value={s.restDefault} onChange={(e) => update((d) => (d.settings.restDefault = +e.target.value))} className="mt-1 w-full" />
         </label>
         <div className="mt-4 grid gap-3">
-          <Row label="Auto-start rest when a set is checked" control={<Toggle checked={s.autoStart} onChange={(v) => update((d) => (d.settings.autoStart = v))} label="Auto start" />} />
+          <Row label="Show the rest timer after a completed set" control={<Toggle checked={s.autoStart} onChange={(v) => update((d) => (d.settings.autoStart = v))} label="Auto start" />} />
           <Row label="Notifications" icon={<Bell size={16} />} control={<Toggle checked={s.notifications} onChange={(v) => update((d) => (d.settings.notifications = v))} label="Notifications" />} />
         </div>
       </section>

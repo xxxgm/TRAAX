@@ -1,18 +1,18 @@
 'use client';
 
-import { CalendarCheck, Camera, Flame, Globe2, Loader2, MapPin, Medal, Share2, Timer, Users, Weight, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Camera, Globe2, Loader2, MapPin, Share2, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { findExercise } from '@/lib/exercises';
 import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
-import { fmtDuration, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
+import { workoutDistance, workoutKind } from '@/lib/utils';
 import { downsample } from '@/lib/gps';
 import { DualCamera, DualPhoto, type DualShot } from './DualCamera';
 import { RouteCard } from './LiveTracking';
 import { Modal, Toggle, useToast } from './ui';
 import { WorkoutRecap, type RecapData } from './WorkoutRecap';
+import { LiftCardFlow } from './LiftCard';
 
 export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeof findExercise>[1]) {
   return log.entries.map((e) => {
@@ -164,91 +164,10 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
   );
 }
 
+/** After a workout the TRAAX card opens, to share it or post it to the feed. */
 export function SummaryModal() {
   const { state, update } = useStore();
-  const router = useRouter();
-  const [sharing, setSharing] = useState(false);
   const log = state.workouts.find((w) => w.id === state.lastSummaryId) ?? null;
-  const close = () => update((d) => (d.lastSummaryId = null));
-  const dist = log ? workoutDistance(log) : 0;
-  const gps = log?.entries.find((e) => e.cardio && e.cardio.distanceKm > 0);
-  return (
-    <>
-      <Modal
-        open={!!log && !sharing}
-        onClose={close}
-        title="Workout Complete"
-        subtitle={log ? `${log.title} · saved to your calendar` : undefined}
-        footer={
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              className="btn-ghost"
-              onClick={() => {
-                close();
-                router.push('/calendar');
-              }}
-            >
-              <CalendarCheck size={16} /> View Calendar
-            </button>
-            <button className="btn-primary" onClick={() => setSharing(true)}>
-              <Share2 size={16} /> Share to Feed
-            </button>
-          </div>
-        }
-      >
-        {log && (
-          <div className="p-5">
-            {gps?.cardio?.segments?.some((s) => s.length > 1) && <RouteCard segments={gps.cardio.segments} distanceKm={dist} durationSec={log.durationSec} title={log.title} className="mb-4 rounded-2xl" mapClassName="h-52" />}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {[
-                { icon: Timer, label: 'Duration', value: fmtDuration(log.durationSec), c: '#e4e4e7' },
-                { icon: Weight, label: 'Volume', value: `${fmtNum(log.volume)} kg`, c: '#A3E635' },
-                { icon: Flame, label: 'Calories', value: `${fmtNum(log.calories)} kcal`, c: '#F59E0B' },
-                { icon: Medal, label: dist ? 'Distance' : 'New PRs', value: dist ? `${dist.toFixed(2)} km` : String(log.prs.length), c: '#5ED6B4' },
-              ].map((s) => (
-                <div key={s.label} className="rounded-2xl border border-line bg-raised p-3">
-                  <s.icon size={16} style={{ color: s.c }} />
-                  <div className="tnum mt-2 text-lg font-bold">{s.value}</div>
-                  <div className="text-[11px] uppercase tracking-wide text-muted">{s.label}</div>
-                </div>
-              ))}
-            </div>
-            {log.prs.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-amber/30 bg-amber/5 p-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-amber">
-                  <Medal size={16} /> Personal Record badges
-                </div>
-                <ul className="mt-2 grid gap-1 text-sm">
-                  {log.prs.map((p) => (
-                    <li key={p} className="tnum flex items-center gap-2">
-                      <Medal size={14} className="text-amber" /> {p}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="mt-4">
-              <div className="eyebrow mb-2">Exercises</div>
-              <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
-                {describeEntries(log, state.customExercises).map((e, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                    <span className="truncate font-medium">{e.name}</span>
-                    <span className="tnum shrink-0 text-muted">{e.detail}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        )}
-      </Modal>
-      <ShareModal
-        log={log}
-        open={sharing}
-        onClose={() => {
-          setSharing(false);
-          close();
-        }}
-      />
-    </>
-  );
+  if (!log) return null;
+  return <LiftCardFlow key={log.id} log={log} onClose={() => update((d) => (d.lastSummaryId = null))} />;
 }

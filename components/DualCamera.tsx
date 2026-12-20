@@ -351,9 +351,9 @@ function UploadPair({ error, onDone }: { error: string; onDone: (s: DualShot) =>
 
 /** Feed display, main photo with the inset selfie in the corner. Tap the inset to swap. */
 // ---------------------------------------------------------------- watermark and saving
-const WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 953 182" width="953" height="182"><clipPath id="c"><rect x="-2" y="0" width="960" height="182"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="20"><polygon points="${WM_T_WHITE}" fill="#fff" stroke="none"/><polygon points="${WM_T_GREEN}" fill="${BRAND_GREEN}" stroke="none"/><path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210"/><path d="M278,93 L340,192"/><path d="M391,196 L470.5,-14 L550,196" stroke-miterlimit="12"/><path d="M593,196 L672.5,-14 L752,196" stroke-miterlimit="12"/><path d="M792,-8 L947,190 M947,-8 L792,190"/></g></svg>`;
+export const WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 953 182" width="953" height="182"><clipPath id="c"><rect x="-2" y="0" width="960" height="182"/></clipPath><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-width="20"><polygon points="${WM_T_WHITE}" fill="#fff" stroke="none"/><polygon points="${WM_T_GREEN}" fill="${BRAND_GREEN}" stroke="none"/><path d="M210,192 V10 H278 a41.5,41.5 0 0 1 0,83 H210"/><path d="M278,93 L340,192"/><path d="M391,196 L470.5,-14 L550,196" stroke-miterlimit="12"/><path d="M593,196 L672.5,-14 L752,196" stroke-miterlimit="12"/><path d="M792,-8 L947,190 M947,-8 L792,190"/></g></svg>`;
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
@@ -363,14 +363,14 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function coverDraw(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+export function coverDraw(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const dw = img.naturalWidth * s;
   const dh = img.naturalHeight * s;
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);

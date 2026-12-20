@@ -16,6 +16,7 @@ import {
   Trash2,
   Unlink,
   Users,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -27,7 +28,7 @@ import { cx, fmtClock, fmtDuration, timeAgo, uid } from '@/lib/utils';
 import { ExerciseModal } from '../ExerciseModal';
 import { usePartnerLive } from '../LiveSync';
 import { ExercisePicker } from '../ExercisePicker';
-import { CircularTimer, RestTimerPanel, useRest } from '../RestTimer';
+import { CircularTimer, openRestSheet, RestTimerPanel, useRest } from '../RestTimer';
 import { Avatar, avatarUrl, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
 import { SplitText } from '../motion';
@@ -83,7 +84,7 @@ function StartScreen() {
       </section>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <section className="card p-4">
+        <section id="routines" className="card scroll-mt-24 p-4">
           <h2 className="mb-3 font-semibold">Your Routines</h2>
           <ul className="grid gap-2">
             {state.routines.map((r) => (
@@ -149,7 +150,6 @@ function ActiveSession() {
   const [plate, setPlate] = useState<{ open: boolean; w: number; k: number }>({ open: false, w: 60, k: 0 });
   const [confirm, setConfirm] = useState<'finish' | 'discard' | null>(null);
   const [editTitle, setEditTitle] = useState(false);
-  const [restSheet, setRestSheet] = useState(false);
   const labels = supersetLabels(a.entries);
   const elapsed = (now - a.startedAt) / 1000;
   const doneSets = a.entries.reduce((x, e) => x + e.sets.filter((s) => s.done).length, 0);
@@ -236,41 +236,53 @@ function ActiveSession() {
 
   return (
     <div className="animate-fade-up">
-      {/* Session header */}
-      <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-line bg-obsidian/70 px-4 py-3 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-lime">
-              <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> ACTIVE WORKOUT
-            </div>
-            {editTitle ? (
-              <input
-                autoFocus
-                className="input mt-1 h-9 py-1 text-base font-semibold"
-                defaultValue={a.title}
-                onBlur={(ev) => {
-                  const v = ev.target.value.trim();
-                  update((d) => (d.active!.title = v || 'Workout'));
-                  setEditTitle(false);
-                }}
-                onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
-              />
-            ) : (
-              <button className="flex max-w-full items-center gap-2 truncate text-left text-lg font-bold" onClick={() => setEditTitle(true)}>
-                <span className="truncate">{a.title}</span>
-                <Pencil size={13} className="shrink-0 text-dim" />
-              </button>
-            )}
-          </div>
-          <div className="text-right">
-            <div className="tnum text-2xl font-bold leading-none md:text-3xl">{fmtClock(elapsed)}</div>
-            <div className="tnum mt-1 text-[11px] text-muted">
-              {doneSets}/{totalSets} sets · {Math.round(vol).toLocaleString()} kg
-            </div>
-          </div>
-          <button className="btn-primary hidden h-11 sm:inline-flex" onClick={() => setConfirm('finish')}>
-            <Flag size={16} /> Finish
+      {/* Session header, close, rest timer and finish on top, then the name and the clock */}
+      <div className="sticky top-14 z-20 -mx-4 mb-1 flex items-center gap-2 bg-obsidian/70 px-4 py-2.5 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
+        <button className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-transform active:scale-90" onClick={() => setConfirm('discard')} aria-label="Discard workout">
+          <X size={20} />
+        </button>
+        <span className="flex-1" />
+        {/* while resting the floating timer takes this place */}
+        {!rest.active && (
+          <button className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-transform active:scale-90" onClick={openRestSheet} aria-label="Rest timer">
+            <Timer size={19} />
           </button>
+        )}
+        <button className="h-11 rounded-full bg-white/[0.1] px-6 font-semibold transition-transform active:scale-95" onClick={() => setConfirm('finish')}>
+          Finish
+        </button>
+      </div>
+      <div className="mb-4">
+        {editTitle ? (
+          <input
+            autoFocus
+            className="input h-12 py-1 text-2xl font-bold"
+            defaultValue={a.title}
+            onBlur={(ev) => {
+              const v = ev.target.value.trim();
+              update((d) => (d.active!.title = v || 'Workout'));
+              setEditTitle(false);
+            }}
+            onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
+          />
+        ) : (
+          <button className="flex max-w-full items-center gap-2 text-left" onClick={() => setEditTitle(true)} aria-label="Rename workout">
+            <span className="display truncate text-[30px] leading-tight md:text-[38px]">{a.title}</span>
+            <Pencil size={14} className="shrink-0 text-dim" />
+          </button>
+        )}
+        <div className="tnum mt-1 flex items-center gap-2 text-sm text-muted">
+          <span className="text-zinc-300">{fmtClock(elapsed)}</span>
+          <span>·</span>
+          <span>
+            {doneSets}/{totalSets} sets
+          </span>
+          {vol > 0 && (
+            <>
+              <span>·</span>
+              <span>{Math.round(vol).toLocaleString()} kg</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -321,44 +333,16 @@ function ActiveSession() {
               <h3 className="section-title flex items-center gap-2">
                 <Timer size={16} className="text-lime" /> Rest Timer
               </h3>
-              <span className="text-xs text-muted">{state.settings.autoStart ? 'Auto-start on ✓' : 'Manual'}</span>
             </div>
-            <RestTimerPanel compact />
+            <RestTimerPanel />
           </div>
           <TogetherCard partner={partner} mutuals={mutuals} elapsed={elapsed} progress={totalSets ? doneSets / totalSets : 0} />
         </aside>
       </div>
 
-      {/* Mobile together + floating rest bar */}
       <div className="mt-4 grid gap-3 lg:hidden">
-        <button onClick={() => setRestSheet(true)} className="card flex items-center gap-3 p-4 text-left">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-raised text-lime">
-            <Timer size={18} />
-          </span>
-          <span className="flex-1">
-            <span className="block font-semibold">Rest Timer</span>
-            <span className="block text-xs text-muted">Default {fmtClock(state.settings.restDefault)}, opens the circular timer</span>
-          </span>
-        </button>
         <TogetherCard partner={partner} mutuals={mutuals} elapsed={elapsed} progress={totalSets ? doneSets / totalSets : 0} />
       </div>
-      {rest.active && (
-      <button
-        onClick={() => setRestSheet(true)}
-        className="glass fixed bottom-[calc(96px+var(--nb))] left-1/2 z-30 -translate-x-1/2 flex items-center gap-2 rounded-full border border-white/10 py-2 pl-2 pr-4 shadow-2xl lg:hidden"
-        aria-label="Open rest timer"
-      >
-        <span className={cx('grid h-9 w-9 place-items-center rounded-full', rest.active ? 'bg-lime text-obsidian' : 'bg-raised text-lime')}>
-          <Timer size={18} />
-        </span>
-        <span className="tnum text-base font-bold">{rest.active ? fmtClock(rest.remaining) : 'Rest'}</span>
-      </button>
-      )}
-      <Modal open={restSheet} onClose={() => setRestSheet(false)} title="Rest Timer" subtitle="Circular timer with audio alert" size="sm">
-        <div className="p-5">
-          <RestTimerPanel />
-        </div>
-      </Modal>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add Exercise" subtitle="Gym, cardio or sports, all in one session" size="md">
         <div className="p-4">

@@ -1,21 +1,19 @@
 'use client';
 
-import { Activity, ArrowUpRight, Droplets, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Repeat2, Sparkles, Trash2, UserPlus } from 'lucide-react';
+import { Activity, ArrowUpRight, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { entriesFromLog, entriesFromRoutine, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { ROUTINE_TEMPLATES } from '@/lib/seed';
-import { buildHeat } from '@/lib/stats';
-import { useStore } from '@/lib/store';
+import { useNow, useStore } from '@/lib/store';
 import type { Routine } from '@/lib/types';
-import { addDays, computeRecovery, cx, dayKey, daysBetween, fmtDuration, fmtNum, startOfWeek, timeAgo, uid, weeklyStreaks, workoutKind } from '@/lib/utils';
-import { Heatmap, Sparkline } from '../charts';
+import { addDays, computeRecovery, cx, dayKey, daysBetween, fmtClock, fmtDuration, startOfWeek, uid, weeklyStreaks, workoutKind } from '@/lib/utils';
 import { LiveMutuals } from '../LiveTracking';
 import { CountUp, Reveal } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
-import { Avatar, avatarUrl, useToast } from '../ui';
+import { useToast } from '../ui';
 
 function greeting(h: number) {
   if (h < 11) return 'Good morning';
@@ -23,8 +21,6 @@ function greeting(h: number) {
   if (h < 19) return 'Good evening';
   return 'Good night';
 }
-
-const TILE_STYLES = ['tile-teal', 'tile-olive', 'tile-moss'];
 
 export function TodayView() {
   const { state, update } = useStore();
@@ -37,7 +33,6 @@ export function TodayView() {
   const [picked, setPicked] = useState(dayKey(now));
   const first = state.user.name.split(' ')[0];
 
-  const heat = useMemo(() => buildHeat(state.workouts, now, 12, state.customExercises), [state.workouts, now, state.customExercises]);
   const rec = useMemo(() => computeRecovery(state.workouts, Date.now(), state.customExercises), [state.workouts, state.customExercises]);
   const recVals = Object.values(rec);
   const freshCount = recVals.filter((r) => r.pct >= 80).length;
@@ -62,18 +57,10 @@ export function TodayView() {
     })
     .reduce((a, w) => a + w.volume, 0);
   const volDelta = volLast ? Math.round(((volThis - volLast) / volLast) * 100) : null;
-  const sessionsWeek = days.reduce((a, d) => a + (byDay.get(dayKey(d))?.length ?? 0), 0);
 
   const todayKey = dayKey(now);
-  const foods = state.foodLogs.filter((f) => dayKey(f.at) === todayKey);
-  const kcal = foods.reduce((a, f) => a + f.kcal, 0);
-  const water = state.water[todayKey] ?? 0;
-  const weights = state.body.map((b) => b.weight);
-  const wNow = weights[weights.length - 1];
 
-  const recent = [...state.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   const streak = weeklyStreaks(state.workouts, now);
-  const mutuals = state.friends.filter((f) => f.status === 'mutual');
   const pickedWs = byDay.get(picked) ?? [];
 
   const beginRoutine = (r: Routine) => {
@@ -93,160 +80,118 @@ export function TodayView() {
         ? { title: 'Ready to push', body: `All ${freshCount} tracked muscles are recovered. A heavy session today makes sense.` }
         : { title: 'Train smart today', body: `${tired.length} muscle group${tired.length === 1 ? ' is' : 's are'} still recovering. Let the coach build a session around the fresh ones.` };
 
+  const clockNow = useNow(1000);
+  const elapsed = state.active ? Math.max(0, (clockNow - state.active.startedAt) / 1000) : 0;
+  const weekAgo = Date.now() - 7 * 86400000;
+  const lastWeek = [...state.workouts].filter((w) => new Date(w.date).getTime() >= weekAgo).sort((a, b) => b.date.localeCompare(a.date));
+  const startEmpty = () => {
+    if (state.active) {
+      router.push('/workout');
+      return;
+    }
+    update((d) => startWorkout(d, 'Untitled Workout', []));
+    router.push('/workout');
+  };
+  const repeat = (title: string, log: (typeof state.workouts)[number]) => {
+    if (state.active) {
+      toast('Finish your active workout first', 'red');
+      router.push('/workout');
+      return;
+    }
+    update((d) => startWorkout(d, title, entriesFromLog(log)));
+    router.push('/workout');
+  };
+
   return (
-    <div className="grid gap-6">
-      {/* Greeting and week strip */}
-      <section className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <Reveal>
-          <h1 className="display-i text-[38px] md:text-[48px]">
-            {greeting(now.getHours())}, <span className="text-beige">{first}</span>
-          </h1>
-          <p className="mt-1.5 text-[14px] text-muted">
-            {sessionsWeek ? `${sessionsWeek} session${sessionsWeek === 1 ? '' : 's'} this week` : 'No sessions yet this week'}
-            {volDelta !== null ? `, volume ${volDelta >= 0 ? 'up' : 'down'} ${Math.abs(volDelta)}% on last week` : ''}
-          </p>
-        </Reveal>
-        <Reveal delay={1} className="-mx-4 overflow-x-auto px-4 no-scrollbar lg:mx-0 lg:px-0">
-          <div className="flex min-w-max items-center gap-1">
-            {days.map((d) => {
-              const k = dayKey(d);
-              const n = byDay.get(k)?.length ?? 0;
-              const on = picked === k;
-              const isToday = k === todayKey;
-              return (
-                <button
-                  key={k}
-                  onClick={() => setPicked(k)}
-                  className={cx('flex w-[46px] flex-col items-center rounded-2xl py-2 transition-colors duration-300', on ? 'bg-beige text-[#0f2a22]' : 'hover:bg-white/[0.04]')}
-                >
-                  <span className={cx('text-[11px]', on ? 'text-[#0f2a22]/70' : 'text-muted')}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-                  <span className={cx('num text-[22px] leading-tight', !on && isToday && 'text-lime')}>{d.getDate()}</span>
-                  <span className="mt-0.5 flex h-1.5 gap-0.5">
-                    {Array.from({ length: Math.min(3, n) }, (_, i) => (
-                      <span key={i} className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-[#0f2a22]' : 'bg-lime')} />
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
+    <div className="grid gap-8">
+      <Reveal>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h1 className="display-i text-[40px] leading-none md:text-[52px]">Today</h1>
+            <p className="mt-2 text-[14px] text-muted">
+              {greeting(now.getHours())}, <span className="text-zinc-200">{first}</span>
+            </p>
           </div>
-          <div className="mt-1.5 text-right text-xs text-muted lg:text-right">
-            {pickedWs.length ? pickedWs.map((w) => w.title).join(', ') : picked === todayKey ? 'Nothing logged today' : 'Rest day'}
-          </div>
-        </Reveal>
-      </section>
+          <span className="pb-1 text-right text-xs text-muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        </div>
+      </Reveal>
+
+      {/* the workout in progress, or a quick start */}
+      <Reveal delay={1}>
+        {state.active ? (
+          <Link href="/workout" className="card group relative flex items-center gap-4 overflow-hidden p-6 transition-transform active:scale-[.99]">
+            <span className="absolute inset-y-6 left-0 w-1 rounded-r-full bg-lime" />
+            <div className="min-w-0 flex-1">
+              <div className="display truncate text-[26px] leading-tight">{state.active.title}</div>
+              <div className="tnum mt-1 flex items-center gap-2 text-sm text-muted">
+                <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> In progress · {fmtClock(elapsed)}
+              </div>
+            </div>
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-obsidian transition-transform duration-300 group-hover:rotate-45">
+              <ArrowUpRight size={26} />
+            </span>
+          </Link>
+        ) : (
+          <button onClick={startEmpty} className="card group flex w-full items-center gap-4 p-6 text-left transition-transform active:scale-[.99]">
+            <div className="min-w-0 flex-1">
+              <div className="display text-[26px] leading-tight">Start Empty Workout</div>
+              <div className="mt-1 text-sm text-muted">Add gym lifts, a run or a match as you go</div>
+            </div>
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-lime text-obsidian transition-transform duration-300 group-hover:scale-105">
+              <Plus size={26} />
+            </span>
+          </button>
+        )}
+      </Reveal>
 
       <LiveMutuals />
 
-      {/* Tiles */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[1.25fr_1fr_1fr_1fr]">
-        <Reveal className="col-span-2 md:col-span-1 md:row-span-2">
-          <button onClick={() => setSmart(true)} className="tile tile-mist group flex h-full min-h-[190px] w-full flex-col p-5 text-left">
-            <div className="flex items-start justify-between">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-white/50">
-                <Sparkles size={16} />
-              </span>
-              <span className="arrow-btn bg-[#0f2a22] text-beige">
-                <ArrowUpRight size={16} />
-              </span>
-            </div>
-            <div className="mt-auto pt-6">
-              <div className="text-[13px] font-medium opacity-70">Coach Insight</div>
-              <div className="display mt-1 text-[26px]">{insight.title}</div>
-              <p className="mt-1.5 text-[14px] leading-relaxed opacity-80">{insight.body}</p>
-              <div className="mt-3 text-[13px] font-semibold underline decoration-[#0f2a22]/30 underline-offset-4">Generate a plan</div>
-            </div>
-          </button>
-        </Reveal>
-
-        <StatTile delay={1} href="/analytics" label="Weekly Volume" sub={volDelta === null ? 'This week' : `${volDelta >= 0 ? '+' : ''}${volDelta}% vs last week`} value={<CountUp value={volThis} />} unit="kg">
-          <div className="flex h-8 items-end gap-1">
-            {dayVol.map((v, i) => (
-              <span key={i} className={cx('w-1.5 rounded-full', v ? 'bg-lime' : 'bg-white/10')} style={{ height: `${v ? Math.max(18, (v / Math.max(...dayVol, 1)) * 100) : 18}%` }} />
-            ))}
-          </div>
-        </StatTile>
-
-        <StatTile delay={2} href="/calendar" label="Week Streak" sub={`Best ${streak.longest} weeks`} value={<CountUp value={streak.current} />} unit="wk">
-          <div className="flex gap-1">
-            {Array.from({ length: 8 }, (_, i) => (
-              <span key={i} className={cx('h-2.5 w-2.5 rounded-full border', i < Math.min(8, streak.current) ? 'border-lime bg-lime' : 'border-white/15')} />
-            ))}
-          </div>
-        </StatTile>
-
-        <StatTile delay={3} href="/analytics#recovery" label="Recovery Today" sub={`${freshCount} of 18 muscles fresh`} value={<CountUp value={freshPct} />} unit="%">
-          <div className="flex gap-1.5">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span key={i} className={cx('h-3.5 w-3.5 rounded-full border-2', i < Math.round(freshPct / 20) ? 'border-celadon bg-celadon/30' : 'border-white/15')} />
-            ))}
-          </div>
-        </StatTile>
-
-        <StatTile delay={2} href="/profile#nutrition" label="Calories" sub={`Target ${fmtNum(state.targets.kcal)} kcal`} value={<CountUp value={kcal} />} unit="kcal">
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-amber transition-[width] duration-700" style={{ width: `${Math.min(100, (kcal / state.targets.kcal) * 100)}%` }} />
-          </div>
-        </StatTile>
-
-        <StatTile delay={3} href="/profile#body" label="Body Weight" sub={weights.length > 1 ? `${weights.length} check-ins` : 'Log a weigh-in'} value={wNow !== undefined ? wNow.toFixed(1) : '--'} unit={wNow !== undefined ? 'kg' : ''}>
-          <div className="h-8 w-24">{weights.length > 1 ? <Sparkline values={weights} color="#B6D298" height={32} /> : null}</div>
-        </StatTile>
-
-        <Reveal delay={4} className="col-span-2 md:col-span-1">
-          <div className="card flex h-full flex-col p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-medium text-zinc-300">Hydration</span>
-              <Droplets size={16} className="text-cyan" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span className="num text-[38px] leading-none">{(water * 0.25).toFixed(2)}</span>
-              <span className="text-xs text-muted">of 2 L</span>
-            </div>
-            <div className="mt-auto flex gap-1 pt-3">
-              {Array.from({ length: 8 }, (_, i) => (
-                <button
-                  key={i}
-                  aria-label={`Glass ${i + 1}`}
-                  onClick={() => update((d) => (d.water[todayKey] = (d.water[todayKey] ?? 0) === i + 1 ? i : i + 1))}
-                  className={cx('h-7 flex-1 rounded-full transition-colors duration-300', i < water ? 'bg-cyan' : 'bg-white/[0.07] hover:bg-white/15')}
-                />
-              ))}
-            </div>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* Routines band */}
-      <section className="tile tile-night -mx-4 rounded-none border-x-0 px-4 py-6 md:mx-0 md:rounded-[30px] md:border-x md:p-6">
-        <div className="mb-5 flex items-end justify-between gap-3">
-          <div>
-            <h2 className="display text-[28px]">Routines</h2>
-            <p className="text-[13px] text-muted">{state.routines.length ? 'Your saved plans, one tap to start' : 'Add a starter plan or build your own'}</p>
-          </div>
-          <button className="btn-ghost px-4 py-2 text-xs" onClick={() => setCreating({ open: true, routine: null, key: Date.now() })}>
-            <Plus size={14} /> Create
-          </button>
+      {/* Routines */}
+      <section>
+        <div className="mb-3 flex items-end justify-between">
+          <h2 className="display text-[26px]">Routines</h2>
+          {state.routines.length > 0 && (
+            <Link href="/workout#routines" className="text-sm font-semibold text-zinc-200">
+              View all
+            </Link>
+          )}
         </div>
         <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3">
-          {(state.routines.length ? state.routines : ROUTINE_TEMPLATES).map((r, i) => {
+          <button onClick={() => setCreating({ open: true, routine: null, key: Date.now() })} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start items-stretch overflow-hidden p-0 text-left md:w-auto md:max-w-none">
+            <span className="grid w-20 shrink-0 place-items-center bg-white/[0.05] text-zinc-200">
+              <Plus size={26} />
+            </span>
+            <span className="flex flex-col justify-center px-4 py-4">
+              <span className="font-semibold">Create Routine</span>
+              <span className="text-xs text-muted">Build your own workout split</span>
+            </span>
+          </button>
+          <button onClick={() => setSmart(true)} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start items-stretch overflow-hidden p-0 text-left md:w-auto md:max-w-none">
+            <span className="grid w-20 shrink-0 place-items-center bg-lime/10 text-lime">
+              <Sparkles size={24} />
+            </span>
+            <span className="flex min-w-0 flex-col justify-center px-4 py-4">
+              <span className="font-semibold">{insight.title}</span>
+              <span className="line-clamp-2 text-xs text-muted">Let the coach build a plan around your fresh muscles</span>
+            </span>
+          </button>
+          {(state.routines.length ? state.routines : ROUTINE_TEMPLATES).map((r) => {
             const template = state.routines.length === 0;
             const sets = r.items.reduce((a, it) => a + it.sets, 0);
             const names = r.items.map((it) => findExercise(it.exerciseId, state.customExercises).name);
-            const cardio = r.accent !== 'lime';
             return (
-              <div key={r.id} className={cx('tile flex w-[78vw] max-w-[320px] shrink-0 snap-start flex-col p-5 md:w-auto md:max-w-none', TILE_STYLES[i % 3])}>
+              <div key={r.id} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start flex-col p-4 md:w-auto md:max-w-none">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10">{cardio ? <Activity size={16} /> : <Dumbbell size={16} />}</span>
-                    <div className="min-w-0">
-                      <div className="truncate text-[15px] font-semibold">{r.name}</div>
-                      <div className="truncate text-[11.5px] text-white/60">{r.source ?? (template ? 'Starter plan' : 'Custom')}</div>
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{r.name}</div>
+                    <div className="tnum truncate text-xs text-muted">
+                      {template ? 'Starter plan · ' : ''}
+                      {r.items.length} exercises · {sets} sets
                     </div>
                   </div>
                   {!template && (
                     <div className="relative">
-                      <button className="grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10" onClick={() => setMenu(menu === r.id ? null : r.id)} aria-label="Routine options">
+                      <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/10" onClick={() => setMenu(menu === r.id ? null : r.id)} aria-label="Routine options">
                         <MoreHorizontal size={18} />
                       </button>
                       {menu === r.id && (
@@ -280,24 +225,10 @@ export function TodayView() {
                     </div>
                   )}
                 </div>
-                <div className="mt-6 flex items-end justify-between gap-3">
-                  <div>
-                    <span className="num text-[52px] leading-none">{sets}</span>
-                    <span className="ml-1 text-sm text-white/60">sets</span>
-                  </div>
-                  <div className="text-right text-[11.5px] leading-tight text-white/60">
-                    {r.items.length} exercises
-                    <br />
-                    about {Math.round(sets * 2.6)} min
-                  </div>
-                </div>
-                <div className="mt-3 flex h-6 items-end gap-[3px]">
-                  {r.items.flatMap((it, j) => Array.from({ length: it.sets }, (_, k) => <span key={`${j}-${k}`} className="w-[3px] rounded-full bg-white/45" style={{ height: `${40 + ((j * 37 + k * 13) % 60)}%` }} />))}
-                </div>
-                <p className="mt-3 line-clamp-1 text-[12.5px] text-white/65">{names.join(', ')}</p>
+                <p className="mt-2 line-clamp-2 text-[13px] text-zinc-400">{names.join(', ')}</p>
                 {template ? (
                   <button
-                    className="btn mt-4 w-full bg-white/90 text-[#0f2a22] hover:bg-white"
+                    className="btn-ghost mt-auto w-full pt-2"
                     onClick={() => {
                       update((d) => {
                         d.routines.push({ ...structuredClone(r), id: uid('r') });
@@ -308,7 +239,7 @@ export function TodayView() {
                     <Plus size={15} /> Add
                   </button>
                 ) : (
-                  <button className="btn mt-4 w-full bg-white/90 text-[#0f2a22] hover:bg-white" onClick={() => beginRoutine(r)}>
+                  <button className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white font-semibold text-obsidian transition-transform active:scale-[.98]" onClick={() => beginRoutine(r)}>
                     <Play size={15} /> Start
                   </button>
                 )}
@@ -318,80 +249,88 @@ export function TodayView() {
         </div>
       </section>
 
-      {/* Activity and people */}
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Reveal className="card p-5">
-          <div className="mb-4 flex items-end justify-between">
-            <div>
-              <h2 className="display text-[22px]">Activity</h2>
-              <p className="text-[13px] text-muted">{heat.filter((c) => c.gym > 0 || c.cardio > 0).length} active days in 12 weeks</p>
-            </div>
-            <Link href="/calendar" className="text-xs font-semibold text-celadon">
-              Calendar
+      {/* Repeat a workout from the past seven days */}
+      <section>
+        <div className="mb-3 flex items-end justify-between">
+          <h2 className="display text-[26px]">Repeat a workout</h2>
+          {state.workouts.length > 0 && (
+            <Link href="/calendar" className="text-sm font-semibold text-zinc-200">
+              View all
             </Link>
-          </div>
-          <Heatmap cells={heat} onSelect={(k) => router.push(`/calendar#${k}`)} />
-        </Reveal>
+          )}
+        </div>
+        {lastWeek.length === 0 ? (
+          <div className="card px-6 py-8 text-center text-[15px] text-zinc-300">Your workouts from the past seven days will appear here.</div>
+        ) : (
+          <ul className="grid gap-2">
+            {lastWeek.slice(0, 6).map((w) => {
+              const k = workoutKind(w, state.customExercises);
+              return (
+                <li key={w.id}>
+                  <button onClick={() => repeat(w.title, w)} className="card group flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[.99]" aria-label={`Repeat ${w.title}`}>
+                    <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full', k === 'cardio' ? 'bg-cyan/15 text-cyan' : 'bg-lime/15 text-lime')}>{k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{w.title}</span>
+                      <span className="tnum block truncate text-xs text-muted">
+                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)} · {w.entries.length} exercises
+                      </span>
+                    </span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors group-hover:bg-lime group-hover:text-obsidian">
+                      <Repeat2 size={16} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-        <Reveal delay={1} className="card p-5">
-          <div className="mb-3 flex items-end justify-between">
-            <h2 className="display text-[22px]">Recent</h2>
-            <Link href={mutuals.length ? '/feed' : '/feed#mutuals'} className="text-xs font-semibold text-celadon">
-              {mutuals.length ? `${mutuals.length} mutuals` : 'Find mutuals'}
-            </Link>
-          </div>
-          {recent.length === 0 ? (
-            <div className="grid gap-3">
-              <p className="text-sm text-muted">Workouts you finish appear here, ready to repeat with one tap.</p>
-              {mutuals.length === 0 && (
-                <Link href="/feed#mutuals" className="flex items-center gap-3 rounded-2xl border border-dashed border-white/10 p-3 text-sm text-muted hover:border-celadon/40 hover:text-zinc-200">
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-raised text-celadon">
-                    <UserPlus size={16} />
-                  </span>
-                  Follow friends by username to train together.
-                </Link>
-              )}
+      {/* This week, kept short */}
+      <section className="card p-4">
+        <div className="-mx-1 flex justify-between gap-1 overflow-x-auto no-scrollbar">
+          {days.map((d) => {
+            const k = dayKey(d);
+            const n = byDay.get(k)?.length ?? 0;
+            const on = picked === k;
+            const isToday = k === todayKey;
+            return (
+              <button key={k} onClick={() => setPicked(k)} className={cx('flex min-w-[42px] flex-1 flex-col items-center rounded-2xl py-2 transition-colors duration-300', on ? 'bg-white text-obsidian' : 'hover:bg-white/[0.04]')}>
+                <span className={cx('text-[11px]', on ? 'text-obsidian/60' : 'text-muted')}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                <span className={cx('num text-[20px] leading-tight', !on && isToday && 'text-lime')}>{d.getDate()}</span>
+                <span className="mt-0.5 flex h-1.5 gap-0.5">
+                  {Array.from({ length: Math.min(3, n) }, (_, i) => (
+                    <span key={i} className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-obsidian' : 'bg-lime')} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-1 px-1 text-xs text-muted">{pickedWs.length ? pickedWs.map((w) => w.title).join(', ') : picked === todayKey ? 'Nothing logged today' : 'Rest day'}</div>
+        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-4">
+          <Link href="/analytics" className="rounded-xl px-1">
+            <div className="num text-[26px] leading-none">
+              <CountUp value={volThis} />
+              <span className="ml-1 text-xs text-muted">kg</span>
             </div>
-          ) : (
-            <ul className="grid gap-1">
-              {recent.map((w) => {
-                const k = workoutKind(w, state.customExercises);
-                return (
-                  <li key={w.id} className="flex items-center gap-3 rounded-2xl px-1 py-2">
-                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', k === 'cardio' ? 'bg-cyan/15 text-cyan' : 'bg-lime/15 text-lime')}>{k === 'cardio' ? <Activity size={17} /> : <Dumbbell size={17} />}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{w.title}</div>
-                      <div className="tnum truncate text-xs text-muted">
-                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : `${timeAgo(w.date)} ago`}, {fmtDuration(w.durationSec)}
-                      </div>
-                    </div>
-                    <button
-                      className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-zinc-300 hover:border-celadon/50 hover:text-celadon"
-                      aria-label={`Repeat ${w.title}`}
-                      onClick={() => {
-                        if (state.active) {
-                          toast('Finish your active workout first', 'red');
-                          return;
-                        }
-                        update((d) => startWorkout(d, w.title, entriesFromLog(w)));
-                        router.push('/workout');
-                      }}
-                    >
-                      <Repeat2 size={15} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {mutuals.length > 0 && (
-            <div className="mt-4 flex -space-x-2 border-t border-white/5 pt-4">
-              {mutuals.slice(0, 7).map((f) => (
-                <Avatar key={f.id} name={f.name} hue={f.hue} size={32} online={f.online} src={avatarUrl(f.id, f.av)} />
-              ))}
+            <div className="mt-1 text-[11px] text-muted">{volDelta === null ? 'Volume this week' : `Volume, ${volDelta >= 0 ? '+' : ''}${volDelta}%`}</div>
+          </Link>
+          <Link href="/calendar" className="rounded-xl px-1">
+            <div className="num text-[26px] leading-none">
+              <CountUp value={streak.current} />
+              <span className="ml-1 text-xs text-muted">wk</span>
             </div>
-          )}
-        </Reveal>
+            <div className="mt-1 text-[11px] text-muted">Week streak</div>
+          </Link>
+          <Link href="/analytics#recovery" className="rounded-xl px-1">
+            <div className="num text-[26px] leading-none">
+              <CountUp value={freshPct} />
+              <span className="ml-1 text-xs text-muted">%</span>
+            </div>
+            <div className="mt-1 text-[11px] text-muted">Recovered</div>
+          </Link>
+        </div>
       </section>
 
       <CreateRoutineModal key={creating.key} open={creating.open} initial={creating.routine} onClose={() => setCreating((c) => ({ ...c, open: false }))} />
@@ -400,28 +339,3 @@ export function TodayView() {
   );
 }
 
-function StatTile({ href, label, sub, value, unit, children, delay }: { href: string; label: string; sub: string; value: React.ReactNode; unit: string; children: React.ReactNode; delay: number }) {
-  return (
-    <Reveal delay={delay}>
-      <Link href={href} className="card group flex h-full min-h-[150px] flex-col p-4 hover:border-white/15">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="truncate text-[13px] font-medium text-zinc-200">{label}</div>
-            <div className="truncate text-[11.5px] text-muted">{sub}</div>
-          </div>
-          <span className="arrow-btn h-8 w-8 bg-white text-[#0b1a0e]">
-            <ArrowUpRight size={14} />
-          </span>
-        </div>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-          <div className="min-w-0">
-            <span className="num text-[38px] leading-none">{value}</span>
-            {unit && <span className="ml-1 text-xs text-muted">{unit}</span>}
-          </div>
-          <div className="hidden shrink-0 sm:block">{children}</div>
-        </div>
-        <div className="mt-2 sm:hidden">{children}</div>
-      </Link>
-    </Reveal>
-  );
-}

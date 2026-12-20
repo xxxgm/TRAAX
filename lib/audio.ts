@@ -9,12 +9,35 @@ function getCtx(): AudioContext | null {
   const w = window as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
   const Ctor = w.AudioContext ?? w.webkitAudioContext;
   if (!Ctor) return null;
+  mixWithOtherAudio();
   try {
     ctx = new Ctor();
   } catch {
     ctx = null;
   }
   return ctx;
+}
+
+/**
+ * TRAAX sounds are short beeps, so they should play over Spotify or Apple Music instead
+ * of stopping it. Safari 17+ lets a page ask for that with the Audio Session API.
+ */
+export function mixWithOtherAudio() {
+  if (typeof navigator === 'undefined') return;
+  const n = navigator as Navigator & { audioSession?: { type: string } };
+  try {
+    if (n.audioSession && n.audioSession.type !== 'ambient') n.audioSession.type = 'ambient';
+  } catch {
+    /* not supported */
+  }
+}
+
+/** One short beep for the last seconds of a rest, like a stopwatch. */
+export function playCountdownBeep(volume = 0.7) {
+  const c = getCtx();
+  if (!c) return;
+  if (c.state === 'suspended') void c.resume().catch(() => undefined);
+  tone(c, 784, c.currentTime + 0.01, 0.12, Math.max(0, Math.min(1, volume)) * 0.3, 'sine');
 }
 
 /** Must be called from a user gesture at least once so browsers allow playback later. */

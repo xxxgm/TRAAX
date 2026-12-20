@@ -257,6 +257,18 @@ export interface Post {
   durationSec?: number;
   /** Sides of a dual camera photo stored on the server, for example ['a', 'b'] */
   media?: string[];
+  /** Changes when the photo is replaced, so a cached copy is not shown */
+  mediaV?: number;
+  /** A video clip stored with the post, shown instead of a photo */
+  video?: { dur?: number; w?: number; h?: number; v: number };
+  /** Set when the caption, photo or video was changed after posting */
+  editedAt?: string;
+  /** Workout partners tagged in the post, mutuals of the author */
+  tags?: string[];
+  /** Push, Pull, Legs and so on */
+  category?: string;
+  /** The photo or video is only for mutuals, even on a public post */
+  mediaPrivacy?: 'mutuals';
 }
 
 export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';
@@ -321,6 +333,10 @@ export interface Settings {
   /** App language, chosen when the account is created. */
   language?: 'en' | 'id';
   notifications: boolean;
+  /** Countdown beeps in the last three seconds of a rest */
+  countdown?: boolean;
+  /** Push notification when a rest ends while the phone is locked */
+  restPush?: boolean;
 }
 
 export interface Club {

@@ -1,0 +1,5 @@
+Exercise illustrations in this folder come from the Everkinetic project
+(http://everkinetic.com, by Greg Priday, data at https://github.com/everkinetic/data).
+They are licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(https://creativecommons.org/licenses/by-sa/4.0/). TRAAX trimmed, resized and
+converted them to WebP. These adapted files are shared under the same license.

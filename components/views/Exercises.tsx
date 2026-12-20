@@ -9,6 +9,7 @@ import { cx } from '@/lib/utils';
 import { BodyFigure, BodyPair } from '../BodyMap';
 import { ExerciseModal } from '../ExerciseModal';
 import { ExPhoto, hasPhoto } from '../ExercisePhoto';
+import { ExerciseDemo, hasDemo } from '../ExerciseDemo';
 import { Modal, Pill, Segmented, useToast } from '../ui';
 import { SplitText } from '../motion';
 import { translate, useT } from '@/lib/i18n';
@@ -25,6 +26,7 @@ const tint = (e: Exercise) => (m: Muscle) => (e.primary.includes(m) ? '#EF4444' 
 const BACK_ONLY: Muscle[] = ['lats', 'upperBack', 'lowerBack', 'glutes', 'hamstrings', 'triceps', 'rearDelts'];
 
 function Thumb({ e, pair = true }: { e: Exercise; pair?: boolean }) {
+  if (hasDemo(e.id)) return <ExerciseDemo ex={e} small={!pair} still={!pair} className={pair ? 'rounded-lg' : ''} />;
   if (hasPhoto(e.id)) {
     return (
       <span className={cx('block overflow-hidden rounded-lg', pair ? 'aspect-[4/3]' : 'aspect-square')}>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { exerciseDemo } from '@/lib/exerciseDemos';
 import { exercisePhoto } from '@/lib/exercisePhotos';
 import type { Exercise } from '@/lib/types';
 import { cx } from '@/lib/utils';
@@ -22,9 +23,17 @@ export function hasPhoto(id: string) {
 
 /** Square tile, the photo when there is one, otherwise the first letter. */
 export function ExTile({ e, size = 40, className }: { e: Exercise; size?: number; className?: string }) {
+  const demo = exerciseDemo(e.id);
   const src = exercisePhoto(e.id);
   const [bad, setBad] = useState(false);
   const gym = e.category === 'gym';
+  if (demo && !bad)
+    return (
+      <span className={cx('relative grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white', className)} style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={demo[1]} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="h-full w-full object-contain p-[8%]" />
+      </span>
+    );
   return (
     <span
       className={cx('relative grid shrink-0 place-items-center overflow-hidden rounded-xl font-black', className)}

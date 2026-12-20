@@ -1,10 +1,11 @@
 'use client';
 
-import { Camera, Copy, Globe2, Hand, Loader2, MapPin, MessageCircle, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Camera, Copy, Film, Globe2, Hand, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '@/lib/api';
+import { readVideo, uploadPostVideo, type VideoPick } from '@/lib/postVideo';
 import { toFriend } from '@/lib/seed';
 import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
@@ -13,6 +14,8 @@ import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
 import { RouteCard, LiveMutuals } from '../LiveTracking';
 import { WorkoutRecap } from '../WorkoutRecap';
+import { EditPostModal } from '../EditPost';
+import { PostVideo } from '../PostVideo';
 import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
@@ -81,9 +84,14 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [posting, setPosting] = useState(false);
   const [camera, setCamera] = useState(false);
   const [shot, setShot] = useState<DualShot | null>(null);
+  const [clip, setClip] = useState<VideoPick | null>(null);
+  const [clipProgress, setClipProgress] = useState<number | null>(null);
+  const clipRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<Friend | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [leaving, setLeaving] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Post | null>(null);
   const router = useRouter();
   const openProfile = async (id: string) => {
     if (id === 'me' || id === state.user.id) {
@@ -155,18 +163,32 @@ function FeedList({ onFind }: { onFind: () => void }) {
     toast(`${p.routine.name} copied to your routines`);
   };
   const postStatus = async () => {
-    if ((!status.trim() && !shot) || posting) return;
+    if ((!status.trim() && !shot && !clip) || posting) return;
     setPosting(true);
     try {
-      await api('POST', '/api/posts', { title: '', caption: status.trim(), kind: 'gym', durationMin: 0, volume: 0, exercises: [], privacy: 'mutuals', location: '', scene: 'gym', media: shot ? { a: shot.a, b: shot.b } : undefined });
+      const r = await api<{ id: string }>('POST', '/api/posts', { title: clip && !status.trim() ? 'Clip' : '', caption: status.trim(), kind: 'gym', durationMin: 0, volume: 0, exercises: [], privacy: 'mutuals', location: '', scene: 'gym', media: shot && !clip ? { a: shot.a, b: shot.b } : undefined });
+      if (clip) await uploadPostVideo(r.id, clip, (p) => setClipProgress(Math.round(p * 100)));
       setStatus('');
       setShot(null);
+      setClip(null);
+      setClipProgress(null);
       await refreshSocial();
       toast('Posted to your mutuals');
     } catch (e) {
       toast(errorText(e), 'red');
+      setClipProgress(null);
     } finally {
       setPosting(false);
+    }
+  };
+  const pickClip = async (f: File | undefined) => {
+    if (clipRef.current) clipRef.current.value = '';
+    if (!f) return;
+    try {
+      setClip(await readVideo(f));
+      setShot(null);
+    } catch (e) {
+      toast(errorText(e), 'red');
     }
   };
 
@@ -181,10 +203,23 @@ function FeedList({ onFind }: { onFind: () => void }) {
             <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => setCamera(true)} aria-label="Open dual camera" title="Dual Cam">
               <Camera size={17} />
             </button>
-            <button className="btn-primary px-3 py-2" disabled={(!status.trim() && !shot) || posting} onClick={() => void postStatus()} aria-label="Post">
+            <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => clipRef.current?.click()} aria-label="Add a video" title="Video">
+              <Film size={17} />
+            </button>
+            <input ref={clipRef} type="file" accept="video/*" className="hidden" onChange={(e) => void pickClip(e.target.files?.[0])} />
+            <button className="btn-primary px-3 py-2" disabled={(!status.trim() && !shot && !clip) || posting} onClick={() => void postStatus()} aria-label="Post">
               {posting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </button>
           </div>
+          {clip && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">
+              <video src={clip.url} muted playsInline autoPlay loop className="h-20 w-16 shrink-0 rounded-xl object-cover" />
+              <div className="min-w-0 flex-1 text-xs text-muted">{clipProgress !== null ? `Uploading video ${clipProgress}%` : `Video ready, ${Math.round(clip.dur)} s. Add a caption or post it as it is.`}</div>
+              <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/5" onClick={() => setClip(null)} aria-label="Remove video" disabled={posting}>
+                <X size={15} />
+              </button>
+            </div>
+          )}
           {shot && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">
               <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl">
@@ -239,6 +274,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     </button>
                     <div className="flex items-center gap-1.5 truncate text-xs text-muted">
                       {timeAgo(p.at)}
+                      {p.editedAt && <span className="text-dim">(edited)</span>}
                       {p.location && (
                         <>
                           · <MapPin size={11} /> {p.location}
@@ -253,43 +289,85 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     </span>
                   )}
                   {a.me && (
-                    <button
-                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-600 hover:bg-alert/10 hover:text-alert"
-                      aria-label="Delete post"
-                      onClick={() => void removePost(p)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <div className="relative">
+                      <button className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-white/5 hover:text-zinc-200" aria-label="Post options" onClick={() => setMenuFor(menuFor === p.id ? null : p.id)}>
+                        <MoreHorizontal size={17} />
+                      </button>
+                      {menuFor === p.id && (
+                        <>
+                          <button className="fixed inset-0 z-20 cursor-default" aria-label="Close post options" tabIndex={-1} onClick={() => setMenuFor(null)} />
+                          <div className="absolute right-0 top-9 z-30 w-44 overflow-hidden rounded-2xl border border-white/10 bg-[#141b19] p-1 shadow-2xl animate-scale-in">
+                            <button
+                              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-white/[0.06]"
+                              onClick={() => {
+                                setMenuFor(null);
+                                setEditing(p);
+                              }}
+                            >
+                              <Pencil size={15} /> Edit post
+                            </button>
+                            <button
+                              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-alert hover:bg-alert/10"
+                              aria-label="Delete post"
+                              onClick={() => {
+                                setMenuFor(null);
+                                void removePost(p);
+                              }}
+                            >
+                              <Trash2 size={15} /> Delete post
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   )}
                 </header>
                 <div className="px-4 pb-3">
                   {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
                   <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
+                  {(p.category || (p.tags && p.tags.length > 0)) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                      {p.category && <span className="rounded-full bg-white/[0.07] px-2.5 py-1 font-semibold text-zinc-300">{p.category}</span>}
+                      {p.tags && p.tags.length > 0 && (
+                        <span className="text-muted">
+                          with{' '}
+                          <span className="text-zinc-200" translate="no">
+                            {p.tags.map((t) => (t === state.user.id ? 'you' : person(t).name)).join(', ')}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {p.media?.includes('a') && (
+                {p.video && (
+                  <div className="block w-full">
+                    <PostVideo post={p} />
+                  </div>
+                )}
+                {!p.video && p.media?.includes('a') && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
                     <DualPhoto
-                      srcA={`/api/posts/${p.id}/media/a`}
-                      srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b` : null}
+                      srcA={`/api/posts/${p.id}/media/a?v=${p.mediaV ?? 0}`}
+                      srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b?v=${p.mediaV ?? 0}` : null}
                       saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`}
                       run={p.distanceKm ? { distanceKm: p.distanceKm, durationSec: p.durationSec ?? p.durationMin * 60, route: p.route } : null}
                     />
                   </button>
                 )}
-                {!p.media?.includes('a') && p.route && p.route.length > 1 && (
+                {!p.video && !p.media?.includes('a') && p.route && p.route.length > 1 && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
                     <RouteCard segments={[p.route]} distanceKm={p.distanceKm ?? 0} durationSec={p.durationSec ?? p.durationMin * 60} title={p.title} />
                   </button>
                 )}
                 {!isStatus && (
                   <button className="block w-full border-y border-white/[0.05] text-left" onClick={() => setDetail(p.id)} aria-label="Open workout recap">
-                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(p.route && p.route.length > 1) && !(p.media?.includes('a') && p.distanceKm)} />
+                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(p.route && p.route.length > 1) && !((p.media?.includes('a') || p.video) && p.distanceKm)} />
                   </button>
                 )}
-                {(p.media?.includes('a') || (p.route && p.route.length > 1)) && (
+                {(p.media?.includes('a') || p.video || (p.route && p.route.length > 1)) && (
                   <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-2">
                     <span className="flex items-center gap-1.5 text-[11px] text-muted">
-                      <Monogram size={11} /> {p.media?.includes('a') ? 'Shot on TRAAX' : 'Tracked on TRAAX'}
+                      <Monogram size={11} /> {p.media?.includes('a') || p.video ? 'Shot on TRAAX' : 'Tracked on TRAAX'}
                     </span>
                   </div>
                 )}
@@ -347,6 +425,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
 
       <PostDetail postId={detail} onClose={() => setDetail(null)} onCopy={copyRoutine} />
       <FriendProfile friend={profile} onClose={() => setProfile(null)} />
+      <EditPostModal post={editing} onClose={() => setEditing(null)} />
       {confirmDialog}
     </div>
   );

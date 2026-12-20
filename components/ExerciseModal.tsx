@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, AlertTriangle, Plus, Sparkles, Wind, X } from 'lucide-react';
+import { Activity, AlertTriangle, ChevronLeft, Plus, Sparkles, Wind } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { newEntry, startWorkout } from '@/lib/actions';
@@ -8,11 +8,13 @@ import { MUSCLE_LABEL } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import { getTutorial, STRETCHES, WARMUP_DRILLS } from '@/lib/tutorials';
 import type { Exercise, Muscle } from '@/lib/types';
-import { bestE1RM, cx, lastSetsFor } from '@/lib/utils';
+import { cx } from '@/lib/utils';
 import { BodyFigure } from './BodyMap';
 import { GuidedRoutine } from './Guided';
 import { PoseFigure, type PostureMode } from './PoseFigure';
 import { ExPhoto } from './ExercisePhoto';
+import { DemoCredit, ExerciseDemo, hasDemo } from './ExerciseDemo';
+import { bestLine, ExerciseProgress, exerciseHistory } from './ExerciseProgress';
 import { exercisePhoto, exercisePhotoCredit } from '@/lib/exercisePhotos';
 import { Modal, Pill, Segmented, useToast } from './ui';
 
@@ -34,9 +36,8 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const credit = exercisePhotoCredit(ex.id);
   const [mode, setMode] = useState<PostureMode>('animated');
   const [tab, setTab] = useState<'Tutorial' | 'Warm-Up' | 'Stretch'>('Tutorial');
+  const [view, setView] = useState<'Graph' | 'History'>('Graph');
   const tut = getTutorial(ex);
-  const best = bestE1RM(state.workouts, ex.id);
-  const last = lastSetsFor(state.workouts, ex.id);
   const colorFor = (m: Muscle) => (ex.primary.includes(m) ? '#EF4444' : ex.secondary.includes(m) ? '#F59E0B' : undefined);
   const targeted = new Set<Muscle>([...ex.primary, ...ex.secondary]);
   const stretches = STRETCHES.filter((s) => s.muscles.some((m) => targeted.has(m)));
@@ -53,89 +54,119 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
     router.push('/workout');
   };
 
+  const demo = hasDemo(ex.id);
+  const history = exerciseHistory(state.workouts, ex.id).reverse();
+
   return (
     <div className="flex max-h-[92dvh] flex-col">
-      <div className="flex items-start justify-between gap-3 border-b border-line px-5 pb-4 pt-5">
-        <div className="min-w-0">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 md:hidden" />
-          <div className="flex items-center gap-2">
-            <span className="eyebrow">Anatomy Tutorial</span>
-            <span className="rounded-md bg-lime px-1.5 py-0.5 text-[10px] font-black text-obsidian">HD</span>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-5 pb-5 pt-4">
+          <div className="flex items-center justify-between">
+            <button onClick={onClose} className="focus-ring grid h-10 w-10 place-items-center rounded-full bg-white/[0.07] text-zinc-300 hover:text-white" aria-label="Close">
+              <ChevronLeft size={20} />
+            </button>
+            <div className="flex gap-4 text-[15px] font-semibold">
+              {(['Graph', 'History'] as const).map((v) => (
+                <button key={v} onClick={() => setView(v)} className={cx('transition-colors', view === v ? 'text-white' : 'text-zinc-500')}>
+                  {v}
+                </button>
+              ))}
+            </div>
           </div>
-          <h2 className="mt-1 text-xl font-bold tracking-tight">{ex.name}</h2>
+          <h2 className="display mt-4 text-[30px] leading-tight">{ex.name}</h2>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Pill color={CAT_COLOR[ex.category]}>{ex.category}</Pill>
             <Pill color="#a1a1aa">{ex.group}</Pill>
             <Pill color="#a1a1aa">{ex.equipment}</Pill>
             {ex.custom && <Pill color="#F59E0B">Custom</Pill>}
           </div>
-        </div>
-        <button onClick={onClose} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised text-zinc-400 hover:text-white" aria-label="Close">
-          <X size={18} />
-        </button>
-      </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="p-5">
-          <div className="rounded-3xl bg-paper p-3 text-slate-900 md:p-4">
-            <div className="grid grid-cols-[1.25fr_1fr] items-center gap-2 md:gap-4">
-              {photo ? (
-                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 shadow-sm">
-                  <ExPhoto e={ex} />
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-white p-2 shadow-sm">
-                  <PoseFigure ex={ex} mode={mode} />
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-1">
-                <BodyFigure view="front" theme="light" colorFor={colorFor} />
-                <BodyFigure view="back" theme="light" colorFor={colorFor} />
+          <div className="mt-4">
+            {demo ? (
+              <ExerciseDemo ex={ex} />
+            ) : photo ? (
+              <div className="relative aspect-[16/10] overflow-hidden rounded-[22px] bg-slate-200">
+                <ExPhoto e={ex} />
               </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-alert" /> Primary {ex.primary.map((m) => MUSCLE_LABEL[m]).join(', ') || '-'}
-                </span>
-                {ex.secondary.length > 0 && (
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber" /> Secondary {ex.secondary.map((m) => MUSCLE_LABEL[m]).join(', ')}
-                  </span>
-                )}
+            ) : (
+              <div className="rounded-[22px] bg-white p-2">
+                <PoseFigure ex={ex} mode={mode} />
               </div>
-            </div>
+            )}
           </div>
-          {photo && credit && (
+          {demo ? <DemoCredit className="mt-2 inline-block" /> : photo && credit ? (
             <a href={credit} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11px] text-muted underline-offset-2 hover:underline">
               Photo via Wikimedia Commons
             </a>
-          )}
-          <div className={cx('mt-3', photo && 'hidden')}>
-            <Segmented
-              className="w-full"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'animated', label: 'Animated Form' },
-                { value: 'start', label: 'Start Position' },
-                { value: 'peak', label: 'Peak Contraction' },
-              ]}
-            />
-          </div>
-
-          {(best > 0 || last.length > 0) && (
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-line bg-raised p-3">
-                <div className="text-[11px] uppercase tracking-wide text-muted">Best e1RM</div>
-                <div className="tnum text-xl font-bold text-lime">{best ? `${Math.round(best)} kg` : '-'}</div>
-              </div>
-              <div className="rounded-2xl border border-line bg-raised p-3">
-                <div className="text-[11px] uppercase tracking-wide text-muted">Last session</div>
-                <div className="tnum truncate text-sm font-semibold">{last.length ? last.map((s) => `${s.weight}×${s.reps}`).join(' · ') : '-'}</div>
-              </div>
+          ) : null}
+          {!demo && !photo && (
+            <div className="mt-3">
+              <Segmented
+                className="w-full"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'animated', label: 'Animated Form' },
+                  { value: 'start', label: 'Start Position' },
+                  { value: 'peak', label: 'Peak Contraction' },
+                ]}
+              />
             </div>
           )}
+          <p className="tnum mt-3 text-sm text-muted">{bestLine(ex, state.workouts)}</p>
+
+          {view === 'Graph' ? (
+            <div className="mt-5">
+              <h3 className="display text-[22px]">{ex.category === 'gym' ? 'Strength Progress' : 'Progress'}</h3>
+              <div className="mt-3">
+                <ExerciseProgress ex={ex} workouts={state.workouts} />
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5">
+              <h3 className="display text-[22px]">Exercise History</h3>
+              {history.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-white/[0.06] p-6 text-center text-sm text-muted">Sessions with this exercise show up here.</p>
+              ) : (
+                <ul className="mt-3 grid gap-2">
+                  {history.map((h) => (
+                    <li key={h.at} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold">{h.title}</span>
+                        <span className="shrink-0 text-xs text-muted">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      </div>
+                      <div className="tnum mt-2 flex flex-wrap gap-1.5 text-xs">
+                        {h.sets.map((st, k) => (
+                          <span key={k} className="rounded-lg bg-white/[0.06] px-2 py-1">
+                            {st.weight > 0 ? `${st.weight} kg × ${st.reps}` : `${st.reps} reps`}
+                          </span>
+                        ))}
+                        {h.distanceKm > 0 && <span className="rounded-lg bg-white/[0.06] px-2 py-1">{h.distanceKm.toFixed(2)} km</span>}
+                        {h.durationSec > 0 && <span className="rounded-lg bg-white/[0.06] px-2 py-1">{Math.round(h.durationSec / 60)} min</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <div className="mt-6 rounded-3xl bg-paper p-3 text-slate-900 md:p-4">
+            <div className="grid grid-cols-2 gap-1">
+              <BodyFigure view="front" theme="light" colorFor={colorFor} />
+              <BodyFigure view="back" theme="light" colorFor={colorFor} />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-alert" /> Primary {ex.primary.map((m) => MUSCLE_LABEL[m]).join(', ') || '-'}
+              </span>
+              {ex.secondary.length > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-amber" /> Secondary {ex.secondary.map((m) => MUSCLE_LABEL[m]).join(', ')}
+                </span>
+              )}
+            </div>
+          </div>
 
           <div className="mt-5 flex gap-1.5 overflow-x-auto no-scrollbar">
             {(['Tutorial', 'Warm-Up', 'Stretch'] as const).map((t) => (

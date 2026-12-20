@@ -38,7 +38,7 @@ import { Logo, Monogram } from './Logo';
 import { GpsEngine } from './LiveTracking';
 import { LangSync } from './LangSwitch';
 import { LiquidGlassTabBar, type LiquidTab } from './ui/liquid-glass-tab-bar';
-import { RestAlertModal, RestWatcher, useRest } from './RestTimer';
+import { RestAlertModal, RestIsland, RestSheet, RestWatcher, useRest } from './RestTimer';
 import { SummaryModal } from './Share';
 import { Avatar, avatarUrl, Modal, useToast } from './ui';
 
@@ -206,6 +206,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <NotificationsModal open={notifOpen} onClose={() => setNotifOpen(false)} />
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
       <RestAlertModal />
+      <RestSheet />
+      <RestIsland />
       <SummaryModal />
     </div>
   );

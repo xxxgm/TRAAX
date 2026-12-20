@@ -19,6 +19,8 @@ import {
   type SessionUser,
 } from './auth';
 import { dmUnread, registerChat } from './chat';
+import { registerPostVideo } from './postVideo';
+import { registerPush } from './push';
 import { one, q, tx } from './db';
 import { HttpError, int, json, optStr, readJson, str, uuid } from './http';
 
@@ -365,8 +367,10 @@ route('GET', '/api/social', async (req) => {
     hue: number;
     claps: string;
     clapped: boolean;
+    close: boolean;
   }>(
     `SELECT p.id, p.user_id, p.privacy, p.payload, p.created_at, a.name, a.hue,
+            (p.user_id = $1 OR p.user_id IN (SELECT follower_id FROM follows WHERE followee_id = $1)) AS close,
             (SELECT COUNT(*) FROM post_claps c WHERE c.post_id = p.id)::text AS claps,
             EXISTS (SELECT 1 FROM post_claps c WHERE c.post_id = p.id AND c.user_id = $1) AS clapped
        FROM posts p JOIN users a ON a.id = p.user_id
@@ -436,6 +440,11 @@ route('GET', '/api/social', async (req) => {
   comments.forEach((c) => addPerson(c.user_id, c.name, c.hue));
   notifications.forEach((n) => addPerson(n.from_user, n.name, n.hue));
   polls.forEach((p) => addPerson(p.user_id, p.name, p.hue));
+  const tagIds = [...new Set(posts.flatMap((p) => (Array.isArray(p.payload.tags) ? (p.payload.tags as string[]) : [])))].filter((id) => !people[id]);
+  if (tagIds.length) {
+    const tagged = await q<{ id: string; name: string; hue: number }>(`SELECT id, name, hue FROM users WHERE id = ANY($1::uuid[])`, [tagIds]);
+    tagged.forEach((t) => addPerson(t.id, t.name, t.hue));
+  }
   votes.forEach((v) => addPerson(v.user_id, v.name, v.hue));
   const look = await looks(Object.keys(people));
   for (const [id, l] of look) {
@@ -448,7 +457,7 @@ route('GET', '/api/social', async (req) => {
     friends: friends.map((f) => friendDto(f, look)),
     people,
     posts: posts.map((p) => ({
-      ...p.payload,
+      ...withoutPrivateMedia(p.payload, p.close),
       id: p.id,
       author: p.user_id,
       at: p.created_at,
@@ -537,6 +546,26 @@ route('POST', '/api/invite/:id', async (req, [id]) => {
 });
 
 // ---------------------------------------------------------------- posts
+/** A post can keep its photo or video for mutuals only, even when the post itself is public. */
+function withoutPrivateMedia(payload: Record<string, unknown>, close: boolean): Record<string, unknown> {
+  if (close || payload.mediaPrivacy !== 'mutuals') return payload;
+  const out = { ...payload };
+  delete out.media;
+  delete out.video;
+  return out;
+}
+
+async function canSeePostMedia(userId: string, postId: string): Promise<{ user_id: string } | null> {
+  return one<{ user_id: string }>(
+    `SELECT p.user_id FROM posts p
+      WHERE p.id = $2 AND (p.user_id = $1
+         OR (p.user_id IN (SELECT followee_id FROM follows WHERE follower_id = $1)
+             AND (p.user_id IN (SELECT follower_id FROM follows WHERE followee_id = $1)
+                  OR (p.privacy = 'public' AND COALESCE(p.payload->>'mediaPrivacy', '') <> 'mutuals'))))`,
+    [userId, postId],
+  );
+}
+
 async function canSeePost(userId: string, postId: string): Promise<{ user_id: string } | null> {
   return one<{ user_id: string }>(
     `SELECT p.user_id FROM posts p
@@ -548,6 +577,7 @@ async function canSeePost(userId: string, postId: string): Promise<{ user_id: st
 }
 
 const POST_KEYS = ['title', 'caption', 'kind', 'durationMin', 'volume', 'distanceKm', 'exercises', 'location', 'scene', 'routine', 'pr', 'route', 'durationSec'];
+const CATEGORIES = ['Push', 'Pull', 'Legs', 'Upper Body', 'Lower Body', 'Full Body', 'Cardio', 'Sports', 'Mobility'];
 
 route('POST', '/api/posts', async (req) => {
   const u = await requireUser(req);
@@ -561,9 +591,17 @@ route('POST', '/api/posts', async (req) => {
   payload.caption = caption;
   payload.title = title;
   if (media) payload.media = Object.keys(media);
+  if (typeof b.category === 'string' && CATEGORIES.includes(b.category)) payload.category = b.category;
+  if (b.mediaPrivacy === 'mutuals') payload.mediaPrivacy = 'mutuals';
+  // tagged partners must be mutuals
+  const tagIds = Array.isArray(b.tags) ? [...new Set(b.tags.filter((t): t is string => typeof t === 'string' && /^[0-9a-f-]{36}$/i.test(t)))].slice(0, 10) : [];
+  const tags: string[] = [];
+  for (const t of tagIds) if (t !== u.id && (await isMutual(u.id, t))) tags.push(t);
+  if (tags.length) payload.tags = tags;
   const privacy = b.privacy === 'public' ? 'public' : 'mutuals';
   const row = await one<{ id: string; created_at: string }>(`INSERT INTO posts (user_id, privacy, payload) VALUES ($1, $2, $3::jsonb) RETURNING id, created_at`, [u.id, privacy, JSON.stringify(payload)]);
   if (media) for (const [side, m] of Object.entries(media)) await q(`INSERT INTO post_media (post_id, side, mime, data) VALUES ($1, $2, $3, $4)`, [row!.id, side, m.mime, m.data]);
+  for (const t of tags) await notify(t, 'mutual', `${u.name} tagged you in a workout. ${title.slice(0, 80)}`, u.id);
   if (typeof b.pr === 'string' && b.pr) {
     const mutuals = await q<{ id: string }>(
       `SELECT f1.followee_id AS id FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followee_id AND f2.followee_id = f1.follower_id WHERE f1.follower_id = $1`,
@@ -593,10 +631,55 @@ function parseMedia(v: unknown): Record<string, { mime: string; data: Buffer }> 
 
 route('GET', '/api/posts/:id/media/(a|b)', async (req, [id, side]) => {
   const u = await requireUser(req);
-  if (!(await canSeePost(u.id, id))) throw new HttpError(404, 'Photo not found.');
+  if (!(await canSeePostMedia(u.id, id))) throw new HttpError(404, 'Photo not found.');
   const m = await one<{ mime: string; data: Buffer }>(`SELECT mime, data FROM post_media WHERE post_id = $1 AND side = $2`, [id, side]);
   if (!m) throw new HttpError(404, 'Photo not found.');
   return new Response(new Uint8Array(m.data), { headers: { 'content-type': m.mime, 'cache-control': 'private, max-age=604800, immutable' } });
+});
+
+/**
+ * Edits a post. The caption, title, place, who can see it and the photo can change.
+ * The workout itself (exercises, volume, time, distance, route, PR) is locked.
+ */
+route('PATCH', '/api/posts/:id', async (req, [id]) => {
+  const u = await requireUser(req);
+  const b = await readJson(req, 3 * 1024 * 1024);
+  const p = await one<{ payload: Record<string, unknown>; privacy: string }>(`SELECT payload, privacy FROM posts WHERE id = $1 AND user_id = $2`, [id, u.id]);
+  if (!p) throw new HttpError(404, 'Post not found.');
+  const payload = { ...p.payload };
+  if (b.caption !== undefined) payload.caption = optStr(b.caption, 'Caption', 500);
+  if (b.title !== undefined) payload.title = optStr(b.title, 'Title', 120) || payload.title;
+  if (b.location !== undefined) payload.location = optStr(b.location, 'Place', 80);
+  let privacy = p.privacy;
+  if (b.privacy === 'public' || b.privacy === 'mutuals') privacy = b.privacy;
+  if (b.category !== undefined) {
+    if (typeof b.category === 'string' && CATEGORIES.includes(b.category)) payload.category = b.category;
+    else delete payload.category;
+  }
+  if (b.mediaPrivacy !== undefined) {
+    if (b.mediaPrivacy === 'mutuals') payload.mediaPrivacy = 'mutuals';
+    else delete payload.mediaPrivacy;
+  }
+  if (b.media === null) {
+    await q(`DELETE FROM post_media WHERE post_id = $1`, [id]);
+    delete payload.media;
+  } else if (b.media !== undefined) {
+    const media = parseMedia(b.media);
+    if (media) {
+      await q(`DELETE FROM post_media WHERE post_id = $1`, [id]);
+      for (const [side, m] of Object.entries(media)) await q(`INSERT INTO post_media (post_id, side, mime, data) VALUES ($1, $2, $3, $4)`, [id, side, m.mime, m.data]);
+      payload.media = Object.keys(media);
+      payload.mediaV = Date.now();
+      // a photo replaces a video
+      await q(`DELETE FROM post_video WHERE post_id = $1`, [id]);
+      await q(`DELETE FROM post_video_chunks WHERE post_id = $1`, [id]);
+      delete payload.video;
+    }
+  }
+  if (!payload.caption && !payload.title && !payload.media && !payload.video) throw new HttpError(400, 'A post needs a caption, a title or a photo.');
+  payload.editedAt = new Date().toISOString();
+  await q(`UPDATE posts SET payload = $2::jsonb, privacy = $3 WHERE id = $1`, [id, JSON.stringify(payload), privacy]);
+  return json({ ok: true, editedAt: payload.editedAt });
 });
 
 route('DELETE', '/api/posts/:id', async (req, [id]) => {
@@ -813,6 +896,8 @@ route('GET', '/api/health', async () => {
 });
 
 registerChat(route, { isMutual, notify });
+registerPush(route);
+registerPostVideo(route, { canSeePost: canSeePostMedia });
 
 // ---------------------------------------------------------------- router
 export async function handle(req: Request): Promise<Response> {
