@@ -12,10 +12,11 @@ import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
-import { RouteCard, LiveMutuals } from '../LiveTracking';
+import { LiveMutuals } from '../LiveTracking';
 import { WorkoutRecap } from '../WorkoutRecap';
 import { EditPostModal } from '../EditPost';
 import { PostVideo } from '../PostVideo';
+import { PostCard } from '../LiftCard';
 import { Monogram } from '../Logo';
 import { Heatmap, type HeatCell } from '../charts';
 import { Reveal, SplitText } from '../motion';
@@ -339,32 +340,28 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     </div>
                   )}
                 </div>
-                {p.video && (
+                {!isStatus && <PostCard post={p} onOpen={() => setDetail(p.id)} />}
+                {isStatus && p.video && (
                   <div className="block w-full">
                     <PostVideo post={p} />
                   </div>
                 )}
-                {!p.video && p.media?.includes('a') && (
+                {isStatus && !p.video && p.media?.includes('a') && (
                   <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
                     <DualPhoto
                       srcA={`/api/posts/${p.id}/media/a?v=${p.mediaV ?? 0}`}
                       srcB={p.media.includes('b') ? `/api/posts/${p.id}/media/b?v=${p.mediaV ?? 0}` : null}
                       saveName={`TRAAX-${p.at.slice(0, 10)}-${p.id.slice(0, 6)}`}
-                      run={p.distanceKm ? { distanceKm: p.distanceKm, durationSec: p.durationSec ?? p.durationMin * 60, route: p.route } : null}
+                      run={null}
                     />
-                  </button>
-                )}
-                {!p.video && !p.media?.includes('a') && p.route && p.route.length > 1 && (
-                  <button className="block w-full text-left" onClick={() => setDetail(p.id)} aria-label="Open post">
-                    <RouteCard segments={[p.route]} distanceKm={p.distanceKm ?? 0} durationSec={p.durationSec ?? p.durationMin * 60} title={p.title} />
                   </button>
                 )}
                 {!isStatus && (
                   <button className="block w-full border-y border-white/[0.05] text-left" onClick={() => setDetail(p.id)} aria-label="Open workout recap">
-                    <WorkoutRecap data={p} maxRows={p.media?.includes('a') ? 3 : 5} stats={!(p.route && p.route.length > 1) && !((p.media?.includes('a') || p.video) && p.distanceKm)} />
+                    <WorkoutRecap data={p} maxRows={3} stats={false} />
                   </button>
                 )}
-                {(p.media?.includes('a') || p.video || (p.route && p.route.length > 1)) && (
+                {isStatus && (p.media?.includes('a') || p.video) && (
                   <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-2">
                     <span className="flex items-center gap-1.5 text-[11px] text-muted">
                       <Monogram size={11} /> {p.media?.includes('a') || p.video ? 'Shot on TRAAX' : 'Tracked on TRAAX'}

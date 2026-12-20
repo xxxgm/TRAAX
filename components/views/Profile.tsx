@@ -612,6 +612,9 @@ function SettingsTab() {
             <UserX size={16} /> Delete account
           </button>
         </div>
+        <a href="/exercises/CREDITS.txt" target="_blank" rel="noopener noreferrer" className="mt-4 block text-center text-[11px] text-muted underline-offset-2 hover:underline">
+          Image credits and licenses
+        </a>
       </section>
       <Modal
         open={confirm}

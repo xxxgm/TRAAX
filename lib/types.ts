@@ -269,6 +269,8 @@ export interface Post {
   category?: string;
   /** The photo or video is only for mutuals, even on a public post */
   mediaPrivacy?: 'mutuals';
+  /** The TRAAX card picked before posting, shown the same way in the feed */
+  card?: { v: 'stats' | 'hero' | 'run' | 'pr' | 'list'; sets?: number; prs?: string[] };
 }
 
 export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';

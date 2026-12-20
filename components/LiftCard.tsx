@@ -16,9 +16,10 @@ import { Wordmark } from './Logo';
 import { describeEntries } from './Share';
 import { Avatar, avatarUrl, Modal, Toggle, useToast } from './ui';
 
-type VariantId = 'stats' | 'hero' | 'run' | 'pr' | 'list';
+export type VariantId = 'stats' | 'hero' | 'run' | 'pr' | 'list';
+export const CARD_VARIANTS: VariantId[] = ['stats', 'hero', 'run', 'pr', 'list'];
 
-interface CardData {
+export interface CardData {
   title: string;
   cardio: boolean;
   durationMin: number;
@@ -44,7 +45,7 @@ function stats(d: CardData): { l: string; v: string }[] {
   return [
     { l: 'Time', v: `${d.durationMin} min` },
     { l: 'Volume', v: `${fmtNum(d.volume)} KG` },
-    { l: 'Sets', v: String(d.sets) },
+    ...(d.sets > 0 ? [{ l: 'Sets', v: String(d.sets) }] : []),
     { l: 'Exercises', v: String(d.exercises.length) },
   ];
 }
@@ -157,7 +158,7 @@ export function CardFace({ variant, d, shot, video, className, live = true }: { 
 }
 
 // ---------------------------------------------------------------- the card as an image
-async function composeCard(variant: VariantId, d: CardData, shot: DualShot | null, poster: Blob | null): Promise<Blob> {
+export async function composeCard(variant: VariantId, d: CardData, shot: DualShot | null, poster: Blob | null): Promise<Blob> {
   const W = 1080;
   const H = 1920;
   const u = W / 100; // one cqw
@@ -457,6 +458,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
         tags,
         category: category || undefined,
         mediaPrivacy: global && mediaMutuals ? 'mutuals' : undefined,
+        card: { v: variant, sets: d.sets, prs: log.prs.slice(0, 5) },
       });
       if (video) {
         setBusy('upload:0');
@@ -682,5 +684,72 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
       </Modal>
     </div>,
     document.body,
+  );
+}
+
+// ---------------------------------------------------------------- the card in the feed
+/** The same card the author saw before posting, rebuilt from the post. */
+export function postCardData(p: Post): { variant: VariantId; d: CardData } {
+  const route = p.route && p.route.length > 1 ? p.route : [];
+  const dist = p.distanceKm ?? 0;
+  const prs = p.card?.prs ?? (p.pr ? [p.pr] : []);
+  const d: CardData = {
+    title: p.title,
+    cardio: p.kind === 'cardio' || (p.kind !== 'gym' && dist > 0),
+    durationMin: p.durationMin,
+    durationSec: p.durationSec ?? p.durationMin * 60,
+    volume: p.volume,
+    sets: p.card?.sets ?? 0,
+    exercises: p.exercises,
+    distanceKm: dist,
+    route,
+    prs,
+  };
+  let variant: VariantId = p.card?.v && CARD_VARIANTS.includes(p.card.v) ? p.card.v : route.length > 1 ? 'run' : 'stats';
+  // a choice that needs data the post no longer has falls back to the stats card
+  if ((variant === 'run' && route.length < 2) || (variant === 'pr' && !prs.length) || (variant === 'list' && p.exercises.length < 2)) variant = 'stats';
+  return { variant, d };
+}
+
+export function PostCard({ post, onOpen }: { post: Post; onOpen?: () => void }) {
+  const toast = useToast();
+  const { variant, d } = postCardData(post);
+  const box = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const v = post.mediaV ?? 0;
+  const shot: DualShot | null = !post.video && post.media?.includes('a') ? { a: `/api/posts/${post.id}/media/a?v=${v}`, b: post.media.includes('b') ? `/api/posts/${post.id}/media/b?v=${v}` : null } : null;
+  const vid = post.video
+    ? ({ url: `/api/posts/${post.id}/video?v=${post.video.v}`, posterUrl: `/api/posts/${post.id}/video/poster?v=${post.video.v}`, dur: post.video.dur ?? 0, w: post.video.w ?? 0, h: post.video.h ?? 0, poster: null } as unknown as VideoPick)
+    : null;
+  useEffect(() => {
+    if (!vid || !box.current) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting && e.intersectionRatio > 0.5), { threshold: [0, 0.5, 1] });
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [vid]);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const poster = vid ? await fetch(`/api/posts/${post.id}/video/poster?v=${post.video?.v ?? 0}`).then((r) => (r.ok ? r.blob() : null)) : null;
+      const blob = await composeCard(variant, d, shot, poster);
+      const r = await saveBlob(blob, `TRAAX-${post.at.slice(0, 10)}-${post.id.slice(0, 6)}.jpg`);
+      if (r === 'downloaded') toast('Card saved to your downloads', 'lime');
+    } catch (e) {
+      toast(errorText(e), 'red');
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div ref={box} className="relative mx-auto w-full max-w-[420px] px-3 pb-3 sm:px-0">
+      <button type="button" onClick={onOpen} className="block w-full overflow-hidden rounded-[22px] text-left" aria-label="Open post">
+        <CardFace variant={variant} d={d} shot={shot} video={vid} live={!!vid && inView} />
+      </button>
+      <button type="button" onClick={() => void save()} className="absolute left-6 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md sm:left-3" aria-label="Save card">
+        {saving ? <Loader2 size={16} className="animate-spin" /> : <Share size={16} />}
+      </button>
+    </div>
   );
 }

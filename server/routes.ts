@@ -593,6 +593,14 @@ route('POST', '/api/posts', async (req) => {
   if (media) payload.media = Object.keys(media);
   if (typeof b.category === 'string' && CATEGORIES.includes(b.category)) payload.category = b.category;
   if (b.mediaPrivacy === 'mutuals') payload.mediaPrivacy = 'mutuals';
+  if (b.card && typeof b.card === 'object') {
+    const c = b.card as Record<string, unknown>;
+    if (typeof c.v === 'string' && ['stats', 'hero', 'run', 'pr', 'list'].includes(c.v)) {
+      const sets = typeof c.sets === 'number' && Number.isFinite(c.sets) ? Math.max(0, Math.min(999, Math.round(c.sets))) : 0;
+      const prs = Array.isArray(c.prs) ? c.prs.filter((x): x is string => typeof x === 'string').slice(0, 5).map((x) => x.slice(0, 120)) : [];
+      payload.card = { v: c.v, sets, prs };
+    }
+  }
   // tagged partners must be mutuals
   const tagIds = Array.isArray(b.tags) ? [...new Set(b.tags.filter((t): t is string => typeof t === 'string' && /^[0-9a-f-]{36}$/i.test(t)))].slice(0, 10) : [];
   const tags: string[] = [];

@@ -57,7 +57,7 @@ function compose(res: DataResponse): AppState {
   };
 }
 
-export function StoreProvider({ children, fallback }: { children: ReactNode; fallback: (boot: BootValue) => ReactNode }) {
+export function StoreProvider({ children, fallback, splash }: { children: ReactNode; fallback: (boot: BootValue) => ReactNode; splash?: (done: boolean) => ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [ready, setReady] = useState(false);
   const [sync, setSync] = useState<SyncStatus>('synced');
@@ -289,6 +289,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     <BootContext.Provider value={boot}>
       <ToastBridge onReady={setToast} />
       {value ? <StoreContext.Provider value={value}>{children}</StoreContext.Provider> : fallback(boot)}
+      {splash?.(ready && (!!value || !signedIn))}
     </BootContext.Provider>
   );
 }

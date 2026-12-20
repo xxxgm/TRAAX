@@ -13,9 +13,9 @@ import { BodyFigure } from './BodyMap';
 import { GuidedRoutine } from './Guided';
 import { PoseFigure, type PostureMode } from './PoseFigure';
 import { ExPhoto } from './ExercisePhoto';
-import { DemoCredit, ExerciseDemo, hasDemo } from './ExerciseDemo';
+import { ExerciseDemo, hasDemo } from './ExerciseDemo';
 import { bestLine, ExerciseProgress, exerciseHistory } from './ExerciseProgress';
-import { exercisePhoto, exercisePhotoCredit } from '@/lib/exercisePhotos';
+import { exercisePhoto } from '@/lib/exercisePhotos';
 import { Modal, Pill, Segmented, useToast } from './ui';
 
 const CAT_COLOR = { gym: '#A3E635', cardio: '#5ED6B4', sports: '#5ED6B4' } as const;
@@ -33,7 +33,6 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const photo = !!exercisePhoto(ex.id);
-  const credit = exercisePhotoCredit(ex.id);
   const [mode, setMode] = useState<PostureMode>('animated');
   const [tab, setTab] = useState<'Tutorial' | 'Warm-Up' | 'Stretch'>('Tutorial');
   const [view, setView] = useState<'Graph' | 'History'>('Graph');
@@ -94,11 +93,6 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
               </div>
             )}
           </div>
-          {demo ? <DemoCredit className="mt-2 inline-block" /> : photo && credit ? (
-            <a href={credit} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11px] text-muted underline-offset-2 hover:underline">
-              Photo via Wikimedia Commons
-            </a>
-          ) : null}
           {!demo && !photo && (
             <div className="mt-3">
               <Segmented

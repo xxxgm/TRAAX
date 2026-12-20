@@ -3,3 +3,90 @@ Exercise illustrations in this folder come from the Everkinetic project
 They are licensed under Creative Commons Attribution-ShareAlike 4.0 International
 (https://creativecommons.org/licenses/by-sa/4.0/). TRAAX trimmed, resized and
 converted them to WebP. These adapted files are shared under the same license.
+
+
+The following 64 illustrations were drawn for TRAAX in the same two frame style and are not
+from Everkinetic: assisted-pull-up, barbell-hip-thrust, battle-ropes, bayesian-cable-curl, bear-crawl, belt-squat, bird-dog, box-jump, burpee, cable-lateral-raise, cable-pull-through, cable-woodchopper, chest-supported-row, clean-and-jerk, cossack-squat, curtsy-lunge, dead-bug, devil-press, dragon-flag, face-pull, farmer-s-carry, frog-pump, glute-ham-raise, goblet-squat, hang-clean, hanging-knee-raise, hanging-leg-raise, hip-thrust-machine, hollow-body-hold, incline-push-up, kettlebell-clean, kettlebell-snatch, kettlebell-swing, landmine-press, machine-row, meadows-row, medicine-ball-slam, mountain-climber, nordic-hamstring-curl, pallof-press, pendlay-row, pendulum-squat, pistol-squat, plank, power-clean, push-press, rack-pull, russian-twist, sandbag-carry, single-arm-lat-pulldown, single-leg-romanian-deadlift, sled-push, snatch, suitcase-carry, sumo-deadlift, thruster, tibialis-raise, toes-to-bar, turkish-get-up, v-up, wall-ball, wall-sit, wrist-curl, z-press.
+
+Cardio and sports photos are shown from Wikimedia Commons. Each photo keeps the license and author
+listed on its Commons page:
+- outdoor-run: https://commons.wikimedia.org/wiki/File:London_Marathon_24.04.2016_-_DSC04997_%2826015726153%29.jpg
+- trail-run: https://commons.wikimedia.org/wiki/File:Kilian.jpg
+- running-treadmill: https://commons.wikimedia.org/wiki/File:Exercise_Treadmill_Convey_Motion.jpg
+- incline-treadmill-walk: https://commons.wikimedia.org/wiki/File:Exercise_Treadmill_Convey_Motion.jpg
+- sprint-intervals: https://commons.wikimedia.org/wiki/File:Usain_Bolt_2012_Olympics_1.jpg
+- cycling: https://commons.wikimedia.org/wiki/File:Cycliste_%C3%A0_place_d%27Italie-Paris_crop.jpg
+- stationary-bike: https://commons.wikimedia.org/wiki/File:Fahrrad-Ergometer_01_KMJ.jpg
+- rowing: https://commons.wikimedia.org/wiki/File:Rowing_Machines.jpg
+- hiking: https://commons.wikimedia.org/wiki/File:Hiking_to_the_Ice_Lakes._San_Juan_National_Forest%2C_Colorado.jpg
+- walking: https://commons.wikimedia.org/wiki/File:Women_walking_in_Hyderabad_street.jpg
+- elliptical: https://commons.wikimedia.org/wiki/File:Elliptical_machine.jpg
+- stair-climber: https://commons.wikimedia.org/wiki/File:Stair_stepper.webp
+- jump-rope: https://commons.wikimedia.org/wiki/File:USMC-120214-M-MA421-157.jpg
+- swimming: https://commons.wikimedia.org/wiki/File:Depart4x100.jpg
+- hiit-circuit: https://commons.wikimedia.org/wiki/File:HIIT_Workout.jpg
+- spinning-class: https://commons.wikimedia.org/wiki/File:Spin_Cycle_Indoor_Cycling_Class_at_a_Gym.JPG
+- ski-erg: https://commons.wikimedia.org/wiki/File:CrossFit_workout_on_SkiErg_DSC1807.jpg
+- mountain-biking: https://commons.wikimedia.org/wiki/File:Alexandra_Engen_2012_London_Olympics_002.jpg
+- open-water-swim: https://commons.wikimedia.org/wiki/File:Bold_and_the_Beautiful_swim.jpg
+- kayaking: https://commons.wikimedia.org/wiki/File:Woman_kayaking_on_a_turquoise_lake_%2851125937521%29.jpg
+- stand-up-paddle: https://commons.wikimedia.org/wiki/File:J%C3%A9r%C3%A9my-Massi%C3%A8re_stand-up-paddle_biscarrosse-2.JPG
+- inline-skating: https://commons.wikimedia.org/wiki/File:Wednesday_Night_Skate_NYC-WNS_NYC_2022-06-29-Skating_into_Manhattanhenge-IMG_2069-FRD.webm
+- nordic-walking: https://commons.wikimedia.org/wiki/File:Nordic-Walking-naturale.jpg
+- rucking: https://commons.wikimedia.org/wiki/File:The_Chilean_special_operations_team_begins_the_forced_march_event_of_Fuerzas_Comando_2011.jpg
+- triathlon: https://commons.wikimedia.org/wiki/File:Paris2024_-_Triathlon_-_02_-_Pont_Alexandre_III.jpg
+- zumba: https://commons.wikimedia.org/wiki/File:Zumba_%288158431916%29.jpg
+- step-aerobics: https://commons.wikimedia.org/wiki/File:Step_Aerobics_Class_at_a_Gym.JPG
+- crossfit-wod: https://commons.wikimedia.org/wiki/File:Crossfit_%28200277073%29.jpeg
+- padel: https://commons.wikimedia.org/wiki/File:Multiple_Paddle_tennis_players_engage_in_a_lively_match_on_blue_courts_surrounded_by_lush_greenery.jpg
+- tennis: https://commons.wikimedia.org/wiki/File:2013_Australian_Open_-_Guillaume_Rufin.jpg
+- badminton: https://commons.wikimedia.org/wiki/File:Olympics_2012_Mixed_Doubles_Final.jpg
+- table-tennis: https://commons.wikimedia.org/wiki/File:Mondial_Ping_-_Men%27s_Singles_-_Round_4_-_Kenta_Matsudaira-Vladimir_Samsonov_-_57.jpg
+- squash: https://commons.wikimedia.org/wiki/File:Semifinal_Squash_SM_2021.jpg
+- pickleball: https://commons.wikimedia.org/wiki/File:Pickle_Pro_Tour_2025_2.jpg
+- golf-18-holes: https://commons.wikimedia.org/wiki/File:Golfer_swing.jpg
+- golf-driving-range: https://commons.wikimedia.org/wiki/File:Riverwalk_Golf_Club_Driving_range.jpg
+- basketball: https://commons.wikimedia.org/wiki/File:USA_vs._China_Mens_Basketball_-_Beijing_2008_Olympic_Games_%282751923597%29.jpg
+- football-soccer: https://commons.wikimedia.org/wiki/File:Football_in_Bloomington%2C_Indiana%2C_1995.jpg
+- futsal: https://commons.wikimedia.org/wiki/File:2018-10-18_Futsal_%28Boys_Bronze_medal_match%29_at_2018_Summer_Youth_Olympics_by_Sandro_Halank%E2%80%930035.jpg
+- volleyball: https://commons.wikimedia.org/wiki/File:Brasil_vence_a_Fran%C3%A7a_no_v%C3%B4lei_masculino_1037987-15.08.2016_ffz-6369.jpg
+- boxing: https://commons.wikimedia.org/wiki/File:Hasanboy_Dusmatov_Rio2016.jpg
+- muay-thai: https://commons.wikimedia.org/wiki/File:Muay_Thai_Fight_Us_Vs_Burma_%2880668065%29.jpeg
+- kickboxing: https://commons.wikimedia.org/wiki/File:USMC-050716-M-1837P-001.jpg
+- climbing-bouldering: https://commons.wikimedia.org/wiki/File:Bouldering.jpg
+- surfing: https://commons.wikimedia.org/wiki/File:Mavericks_Surf_Contest_2010b.jpg
+- yoga: https://commons.wikimedia.org/wiki/File:Yoga4Love_Freedom_Gratitude.jpg
+- pilates: https://commons.wikimedia.org/wiki/File:Pilates_01.jpg
+- baseball: https://commons.wikimedia.org/wiki/File:Tommy_Milone_gives_up_a_home_run_to_Mike_Trout_on_May_21%2C_2017.jpg
+- softball: https://commons.wikimedia.org/wiki/File:Australia_v_Japan_Game_7_034.JPG
+- cricket: https://commons.wikimedia.org/wiki/File:Pollock_to_Hussey.jpg
+- rugby: https://commons.wikimedia.org/wiki/File:2014_Women%27s_Six_Nations_Championship_-_France_Italy_%2851%29.jpg
+- field-hockey: https://commons.wikimedia.org/wiki/File:Match_Hockey_Grande_Bretagne_x_Espagne_Jeux_Olympiques_2024_Terrain_1_Stade_Yves_Manoir_-_Colombes_%28FR92%29_-_2024-07-27_-_28.jpg
+- handball: https://commons.wikimedia.org/wiki/File:SAP_Arena_Handball_ausverkauft.jpg
+- beach-volleyball: https://commons.wikimedia.org/wiki/File:Beach_volleyball_poland1.jpg
+- sepak-takraw: https://commons.wikimedia.org/wiki/File:Incheon_AsianGames_Sepaktakraw_09_%2815291705581%29.jpg
+- ultimate-frisbee: https://commons.wikimedia.org/wiki/File:James_White_Flick.jpg
+- water-polo: https://commons.wikimedia.org/wiki/File:WaterPolo.JPG
+- pencak-silat: https://commons.wikimedia.org/wiki/File:DSC_3099_wikimedia2020_deni_dahniel_atraksi_silek_minagkabau.jpg
+- karate: https://commons.wikimedia.org/wiki/File:WKF-Karate-World-Championships_2012_Paris_558.JPG
+- taekwondo: https://commons.wikimedia.org/wiki/File:Milad_Kharchegani_at_the_2016_Summer_Olympics.jpg
+- judo: https://commons.wikimedia.org/wiki/File:White_Throws_Blue_for_Ippon.jpg
+- brazilian-jiu-jitsu: https://commons.wikimedia.org/wiki/File:GABRIEL_VELLA_vs_ROMINHO_51.jpg
+- wrestling: https://commons.wikimedia.org/wiki/File:FreestyleWrestling4.jpg
+- mma: https://commons.wikimedia.org/wiki/File:UFC_131_Carwin_vs._JDS.jpg
+- fencing: https://commons.wikimedia.org/wiki/File:Final_Trophee_Monal_2012_n08.jpg
+- archery: https://commons.wikimedia.org/wiki/File:ArcheryGermanyEarly1980s-2.jpg
+- horse-riding: https://commons.wikimedia.org/wiki/File:Horse_riding_in_coca_cola_arena_-_melbourne_show_2005.jpg
+- skiing: https://commons.wikimedia.org/wiki/File:Ladies_Giant_Slalom_2.jpg
+- snowboarding: https://commons.wikimedia.org/wiki/File:Snowboarding.jpg
+- ice-skating: https://commons.wikimedia.org/wiki/File:Fumie_Suguri_at_the_2016_ISU_Adult_Figure_Skating_Competition.jpg
+- skateboarding: https://commons.wikimedia.org/wiki/File:BackSmithGrind.jpg
+- kitesurfing: https://commons.wikimedia.org/wiki/File:Kitesurfing_Sotavento.jpg
+- wakeboarding: https://commons.wikimedia.org/wiki/File:CH.ZG.Zug_Boardstock_2008-07-27_Wakeboarder_27_16x9-R_4K.jpg
+- scuba-diving: https://commons.wikimedia.org/wiki/File:Underwater_photograph_of_a_recreational_scuba_diver_in_Playa_del_Carmen_2006.jpg
+- rock-climbing: https://commons.wikimedia.org/wiki/File:Crack_climbing_in_Indian_Creek%2C_Utah.jpg
+- gymnastics: https://commons.wikimedia.org/wiki/File:Illia_Kovtun_performing_in_the_men%27s_parallel_bars_final_at_Paris_2024.png
+- trampoline: https://commons.wikimedia.org/wiki/File:Rio_2016_Summer_Olympics_%2828558139233%29.jpg
+- calisthenics: https://commons.wikimedia.org/wiki/File:Planche.jpg
+- dance: https://commons.wikimedia.org/wiki/File:Two_dancers.jpg
+- bowling: https://commons.wikimedia.org/wiki/File:US_Navy_090819-N-2259V-119_A_Sailor_releases_the_ball_down_the_lane_at_a_bowling_competition_during_the_2009_San_Diego_Surface_Line_Week.jpg
