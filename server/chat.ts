@@ -315,7 +315,9 @@ export function registerChat(route: RouteFn, deps: ChatDeps) {
         squad: squadStreak(weeks.get(u.id), weeks.get(m.id), t?.freezes ?? [], today),
       };
     });
-    rows.sort((x, y) => (y.last?.at ?? '').localeCompare(x.last?.at ?? ''));
+    // the driver returns a Date for timestamps, so compare by time and not as text
+    const lastAt = (r: (typeof rows)[number]) => (r.last?.at ? new Date(r.last.at).getTime() : 0);
+    rows.sort((x, y) => lastAt(y) - lastAt(x));
     const duels = await q<DuelRow>(
       `SELECT * FROM duels WHERE (challenger = $1 OR opponent = $1) AND (status IN ('pending', 'active') OR (status = 'done' AND ends_at > NOW() - INTERVAL '3 days')) ORDER BY created_at DESC LIMIT 20`,
       [u.id],
