@@ -3,7 +3,7 @@
 import { Activity, ArrowUpRight, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { entriesFromLog, entriesFromRoutine, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { ROUTINE_TEMPLATES } from '@/lib/seed';
@@ -79,6 +79,16 @@ export function TodayView() {
       : tired.length === 0
         ? { title: 'Ready to push', body: `All ${freshCount} tracked muscles are recovered. A heavy session today makes sense.` }
         : { title: 'Train smart today', body: `${tired.length} muscle group${tired.length === 1 ? ' is' : 's are'} still recovering. Let the coach build a session around the fresh ones.` };
+
+  // Every routine card is as wide as the start card, so each swipe lands on the same left and right edge.
+  const rail = useRef<HTMLDivElement>(null);
+  const [card, setCard] = useState(0);
+  const railCount = 2 + (state.routines.length || ROUTINE_TEMPLATES.length);
+  const onRail = () => {
+    const el = rail.current;
+    const step = el ? (el.firstElementChild as HTMLElement).offsetWidth + 12 : 0;
+    if (el && step) setCard(Math.min(railCount - 1, Math.round(el.scrollLeft / step)));
+  };
 
   const clockNow = useNow(1000);
   const elapsed = state.active ? Math.max(0, (clockNow - state.active.startedAt) / 1000) : 0;
@@ -156,8 +166,15 @@ export function TodayView() {
             </Link>
           )}
         </div>
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3">
-          <button onClick={() => setCreating({ open: true, routine: null, key: Date.now() })} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start items-stretch overflow-hidden p-0 text-left md:w-auto md:max-w-none">
+        <div
+          ref={rail}
+          onScroll={onRail}
+          className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3"
+        >
+          <button
+            onClick={() => setCreating({ open: true, routine: null, key: Date.now() })}
+            className="card flex w-full shrink-0 snap-start snap-always items-stretch overflow-hidden p-0 text-left md:w-auto"
+          >
             <span className="grid w-20 shrink-0 place-items-center bg-white/[0.05] text-zinc-200">
               <Plus size={26} />
             </span>
@@ -166,7 +183,7 @@ export function TodayView() {
               <span className="text-xs text-muted">Build your own workout split</span>
             </span>
           </button>
-          <button onClick={() => setSmart(true)} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start items-stretch overflow-hidden p-0 text-left md:w-auto md:max-w-none">
+          <button onClick={() => setSmart(true)} className="card flex w-full shrink-0 snap-start snap-always items-stretch overflow-hidden p-0 text-left md:w-auto">
             <span className="grid w-20 shrink-0 place-items-center bg-lime/10 text-lime">
               <Sparkles size={24} />
             </span>
@@ -180,7 +197,7 @@ export function TodayView() {
             const sets = r.items.reduce((a, it) => a + it.sets, 0);
             const names = r.items.map((it) => findExercise(it.exerciseId, state.customExercises).name);
             return (
-              <div key={r.id} className="card flex w-[78vw] max-w-[320px] shrink-0 snap-start flex-col p-4 md:w-auto md:max-w-none">
+              <div key={r.id} className="card flex w-full shrink-0 snap-start snap-always flex-col p-4 md:w-auto">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{r.name}</div>
@@ -191,7 +208,11 @@ export function TodayView() {
                   </div>
                   {!template && (
                     <div className="relative">
-                      <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/10" onClick={() => setMenu(menu === r.id ? null : r.id)} aria-label="Routine options">
+                      <button
+                        className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/10"
+                        onClick={() => setMenu(menu === r.id ? null : r.id)}
+                        aria-label="Routine options"
+                      >
                         <MoreHorizontal size={18} />
                       </button>
                       {menu === r.id && (
@@ -227,25 +248,36 @@ export function TodayView() {
                 </div>
                 <p className="mt-2 line-clamp-2 text-[13px] text-zinc-400">{names.join(', ')}</p>
                 {template ? (
-                  <button
-                    className="btn-ghost mt-auto w-full pt-2"
-                    onClick={() => {
-                      update((d) => {
-                        d.routines.push({ ...structuredClone(r), id: uid('r') });
-                      });
-                      toast(`${r.name} added to your routines`);
-                    }}
-                  >
-                    <Plus size={15} /> Add
-                  </button>
+                  <div className="mt-auto pt-3">
+                    <button
+                      className="btn-ghost w-full"
+                      onClick={() => {
+                        update((d) => {
+                          d.routines.push({ ...structuredClone(r), id: uid('r') });
+                        });
+                        toast(`${r.name} added to your routines`);
+                      }}
+                    >
+                      <Plus size={15} /> Add
+                    </button>
+                  </div>
                 ) : (
-                  <button className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white font-semibold text-obsidian transition-transform active:scale-[.98]" onClick={() => beginRoutine(r)}>
+                  <button
+                    className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white font-semibold text-obsidian transition-transform active:scale-[.98]"
+                    onClick={() => beginRoutine(r)}
+                  >
                     <Play size={15} /> Start
                   </button>
                 )}
               </div>
             );
           })}
+        </div>
+        {/* which card is in view, phones only since wider screens show the whole grid */}
+        <div className="mt-3 flex justify-center gap-1.5 md:hidden" aria-hidden>
+          {Array.from({ length: railCount }, (_, i) => (
+            <span key={i} className={cx('h-1.5 rounded-full transition-all duration-300', i === card ? 'w-5 bg-lime' : 'w-1.5 bg-white/20')} />
+          ))}
         </div>
       </section>
 
@@ -267,12 +299,19 @@ export function TodayView() {
               const k = workoutKind(w, state.customExercises);
               return (
                 <li key={w.id}>
-                  <button onClick={() => repeat(w.title, w)} className="card group flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[.99]" aria-label={`Repeat ${w.title}`}>
-                    <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full', k === 'cardio' ? 'bg-cyan/15 text-cyan' : 'bg-lime/15 text-lime')}>{k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}</span>
+                  <button
+                    onClick={() => repeat(w.title, w)}
+                    className="card group flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[.99]"
+                    aria-label={`Repeat ${w.title}`}
+                  >
+                    <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full', k === 'cardio' ? 'bg-cyan/15 text-cyan' : 'bg-lime/15 text-lime')}>
+                      {k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{w.title}</span>
                       <span className="tnum block truncate text-xs text-muted">
-                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)} · {w.entries.length} exercises
+                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)} · {w.entries.length}{' '}
+                        exercises
                       </span>
                     </span>
                     <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors group-hover:bg-lime group-hover:text-obsidian">
@@ -295,7 +334,11 @@ export function TodayView() {
             const on = picked === k;
             const isToday = k === todayKey;
             return (
-              <button key={k} onClick={() => setPicked(k)} className={cx('flex min-w-[42px] flex-1 flex-col items-center rounded-2xl py-2 transition-colors duration-300', on ? 'bg-white text-obsidian' : 'hover:bg-white/[0.04]')}>
+              <button
+                key={k}
+                onClick={() => setPicked(k)}
+                className={cx('flex min-w-[42px] flex-1 flex-col items-center rounded-2xl py-2 transition-colors duration-300', on ? 'bg-white text-obsidian' : 'hover:bg-white/[0.04]')}
+              >
                 <span className={cx('text-[11px]', on ? 'text-obsidian/60' : 'text-muted')}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
                 <span className={cx('num text-[20px] leading-tight', !on && isToday && 'text-lime')}>{d.getDate()}</span>
                 <span className="mt-0.5 flex h-1.5 gap-0.5">
@@ -338,4 +381,3 @@ export function TodayView() {
     </div>
   );
 }
-

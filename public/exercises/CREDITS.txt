@@ -90,3 +90,11 @@ listed on its Commons page:
 - calisthenics: https://commons.wikimedia.org/wiki/File:Planche.jpg
 - dance: https://commons.wikimedia.org/wiki/File:Two_dancers.jpg
 - bowling: https://commons.wikimedia.org/wiki/File:US_Navy_090819-N-2259V-119_A_Sailor_releases_the_ball_down_the_lane_at_a_bowling_competition_during_the_2009_San_Diego_Surface_Line_Week.jpg
+
+Exercise icons, /exercise-icons.svg
+- Font Awesome Free 7 by Fonticons, Inc., https://fontawesome.com, icons under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/), resized: cardio (heart-pulse), cycling (person-biking), golf-driving-range (golf-ball-tee), gym (dumbbell), hiking (person-hiking), ice-skating (person-skating), outdoor-run (person-running), skiing (person-skiing), snowboarding (person-snowboarding), sports (medal), swimming (person-swimming), walking (person-walking).
+- Material Symbols by Google, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0),
+  resized: gymnastics (sports_gymnastics), handball (sports_handball), inline-skating (roller_skating), kayaking (kayaking), kitesurfing (kitesurfing), mma (sports_mma), nordic-walking (nordic_walking), open-water-swim (pool), scuba-diving (scuba_diving), skateboarding (skateboarding), sprint-intervals (sprint), surfing (surfing), taekwondo (sports_martial_arts), wrestling (sports_kabaddi), yoga (self_improvement).
+- The horse in horse-riding is based on the Font Awesome horse icon, with a rider added.
+- All other icons were drawn for TRAAX.
