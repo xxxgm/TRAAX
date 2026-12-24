@@ -8,8 +8,9 @@ import { entriesFromLog, entriesFromRoutine, startWorkout } from '@/lib/actions'
 import { findExercise } from '@/lib/exercises';
 import { ROUTINE_TEMPLATES } from '@/lib/seed';
 import { useNow, useStore } from '@/lib/store';
+import { trainingTotals } from '@/lib/totals';
 import type { Routine } from '@/lib/types';
-import { addDays, computeRecovery, cx, dayKey, daysBetween, fmtClock, fmtDuration, startOfWeek, uid, weeklyStreaks, workoutKind } from '@/lib/utils';
+import { addDays, computeRecovery, cx, dayKey, daysBetween, fmtClock, fmtDuration, startOfWeek, uid, workoutKind } from '@/lib/utils';
 import { LiveMutuals } from '../LiveTracking';
 import { CountUp, Reveal } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
@@ -59,7 +60,7 @@ export function TodayView() {
 
   const todayKey = dayKey(now);
 
-  const streak = weeklyStreaks(state.workouts, now);
+  const streak = trainingTotals(state.user.handle, state.workouts, now);
 
   const beginRoutine = (r: Routine) => {
     if (state.active) {

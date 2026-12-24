@@ -6,8 +6,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { entriesFromLog, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
+import { trainingTotals } from '@/lib/totals';
 import type { WorkoutLog } from '@/lib/types';
-import { addDays, courtDetail, cx, dayKey, daysBetween, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, weeklyStreaks, workoutDistance, workoutKind } from '@/lib/utils';
+import { addDays, courtDetail, cx, dayKey, daysBetween, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, workoutDistance, workoutKind } from '@/lib/utils';
 import { BarChart } from '../charts';
 import { Modal, Pill, useToast } from '../ui';
 
@@ -44,7 +45,7 @@ export function CalendarView() {
   });
   const last = [...state.workouts].sort((a, b) => b.date.localeCompare(a.date))[0];
   const lastAgo = last ? daysBetween(new Date(last.date), today) : null;
-  const ws = weeklyStreaks(state.workouts, today);
+  const ws = trainingTotals(state.user.handle, state.workouts, today);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(today), i));
   const weeks = Array.from({ length: 12 }, (_, i) => {
     const s = addDays(startOfWeek(today), -(11 - i) * 7);

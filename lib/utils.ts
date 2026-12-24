@@ -97,6 +97,15 @@ export function fmtDuration(sec: number): string {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
+/** The most XP an account can hold, and the level that comes with it. */
+export const MAX_XP = 10_000_000;
+export const MAX_LEVEL = MAX_XP / 1000 + 1;
+
+/** Every 1,000 XP is a level. Developers of TRAAX are at the highest one, their XP stays what they earned. */
+export function levelOf(xp: number, dev = false): number {
+  return dev ? MAX_LEVEL : Math.min(MAX_LEVEL, Math.floor(xp / 1000) + 1);
+}
+
 export function fmtNum(n: number, digits = 0): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }

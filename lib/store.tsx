@@ -131,7 +131,7 @@ export function StoreProvider({ children, fallback, splash }: { children: ReactN
       const res = await api<{ revision: number }>('PUT', '/api/data', {
         data: personal,
         revision: revision.current,
-        stats: publicStats(personal.workouts, new Date()),
+        stats: publicStats(personal.workouts, new Date(), s.user.handle),
         xp: personal.xp,
       });
       revision.current = res.revision;
@@ -186,7 +186,7 @@ export function StoreProvider({ children, fallback, splash }: { children: ReactN
       const personal = pickPersonal(s);
       const body = JSON.stringify(personal);
       if (body === savedJson.current || inFlight.current) return;
-      const payload = JSON.stringify({ data: personal, revision: revision.current, stats: publicStats(personal.workouts, new Date()), xp: personal.xp });
+      const payload = JSON.stringify({ data: personal, revision: revision.current, stats: publicStats(personal.workouts, new Date(), s.user.handle), xp: personal.xp });
       try {
         void fetch('/api/data', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: payload, keepalive: payload.length < 60_000, credentials: 'same-origin' })
           .then((r) => (r.ok ? r.json() : null))

@@ -6,7 +6,7 @@ import { api, errorText } from '@/lib/api';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { ChatMessage, Club, Person } from '@/lib/types';
-import { cx, fmtNum, isWorkoutPost, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
+import { cx, fmtNum, isWorkoutPost, levelOf, MAX_LEVEL, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
 import { CountUp, Reveal, SectionHead, SplitText } from '../motion';
 import { Avatar, avatarUrl, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
@@ -44,7 +44,8 @@ export function ChallengesView() {
   monthWs.forEach((w) => w.entries.forEach((e) => exCount.set(e.exerciseId, (exCount.get(e.exerciseId) ?? 0) + 1)));
   const topEx = [...exCount.entries()].sort((a, b) => b[1] - a[1])[0];
   const monthPrs = monthWs.flatMap((w) => w.prs);
-  const level = Math.floor(state.xp / 1000) + 1;
+  const level = levelOf(state.xp, state.user.dev);
+  const top = level >= MAX_LEVEL;
   const xpIn = state.xp % 1000;
 
   const board = [...state.friends.filter((f) => f.status === 'mutual').map((f) => ({ id: f.id, name: f.name, hue: f.hue, xp: f.xp, me: false, src: avatarUrl(f.id, f.av) })), { id: 'me', name: state.user.name, hue: state.user.hue, xp: state.xp, me: true, src: avatarUrl(state.user.id, state.user.avatarV) }].sort((a, b) => b.xp - a.xp);
@@ -129,13 +130,13 @@ export function ChallengesView() {
             </div>
             <Progress className="mt-2" value={(monthWs.length / target) * 100} height={10} />
             <div className="mt-5 flex items-center gap-4 rounded-2xl border border-line bg-obsidian/50 p-3">
-              <span className="num grid h-12 w-12 place-items-center rounded-xl bg-lime text-2xl text-obsidian">L{level}</span>
+              <span className={cx('num grid h-12 w-12 place-items-center rounded-xl bg-lime text-obsidian', top ? 'text-[15px]' : 'text-2xl')}>{top ? 'MAX' : `L${level}`}</span>
               <div className="flex-1">
                 <div className="tnum flex justify-between text-sm">
                   <span className="font-semibold">Live XP</span>
-                  <span className="text-muted">{fmtNum(xpIn)} of 1,000 XP</span>
+                  <span className="text-muted">{top ? `Level ${fmtNum(level)}` : `${fmtNum(xpIn)} of 1,000 XP`}</span>
                 </div>
-                <Progress className="mt-1.5" value={xpIn / 10} color="#5ED6B4" />
+                <Progress className="mt-1.5" value={top ? 100 : xpIn / 10} color="#5ED6B4" />
               </div>
             </div>
             <div className="mt-5">

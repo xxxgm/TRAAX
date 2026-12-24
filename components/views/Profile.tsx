@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { playRestAlert, unlockAudio } from '@/lib/audio';
 import { useStore } from '@/lib/store';
+import { trainingTotals } from '@/lib/totals';
 import type { FoodLog, SoundType, UserProfile } from '@/lib/types';
-import { addDays, cx, dayKey, fmtClock, fmtDate, fmtNum, startOfDay, uid, weeklyStreaks } from '@/lib/utils';
+import { addDays, cx, dayKey, fmtClock, fmtDate, fmtNum, levelOf, startOfDay, uid } from '@/lib/utils';
 import { BarChart, LineChart, Ring } from '../charts';
 import { REST_PRESETS } from '../RestTimer';
 import { CountUp, Reveal, SplitText } from '../motion';
@@ -32,8 +33,7 @@ export function ProfileView() {
     return () => window.removeEventListener('hashchange', sync);
   }, []);
   const u = state.user;
-  const streak = weeklyStreaks(state.workouts, new Date());
-  const prs = state.workouts.reduce((a, w) => a + w.prs.length, 0);
+  const totals = trainingTotals(state.user.handle, state.workouts, new Date());
   const badges = useMemo(() => computeBadges(state.workouts, state.user.dev), [state.workouts, state.user.dev]);
   const sheet = useBadgeSheet();
   const photo = useProfilePhoto();
@@ -77,14 +77,14 @@ export function ProfileView() {
           <div className="grid flex-1 grid-cols-4 gap-2 text-center md:ml-auto md:max-w-md">
             {(
               [
-                [state.workouts.length, 'Workouts'],
-                [streak.current, 'Week Streak'],
-                [Math.floor(state.xp / 1000) + 1, 'Level'],
-                [prs, 'PRs'],
+                [totals.workouts, 'Workouts'],
+                [totals.current, 'Week Streak'],
+                [levelOf(state.xp, u.dev), 'Level'],
+                [totals.prs, 'PRs'],
               ] as const
             ).map(([v, l]) => (
               <div key={l} className="rounded-2xl border border-white/10 bg-black/20 py-3 backdrop-blur">
-                <CountUp value={v} className="num block text-3xl" />
+                <CountUp value={v} className={cx('num block leading-9', v > 9999 ? 'text-xl' : 'text-3xl')} />
                 <div className="text-[12px] text-muted">{l}</div>
               </div>
             ))}

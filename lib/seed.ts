@@ -1,3 +1,4 @@
+import { startOf } from './totals';
 import type { AppNotification, Club, ClubEvent, FoodPoll, Friend, PersonalData, Post, Routine, SocialData } from './types';
 
 export const DEFAULT_SETTINGS: PersonalData['settings'] = {
@@ -159,6 +160,9 @@ interface FriendDto {
 export function toFriend(d: FriendDto): Friend {
   const online = !!d.lastSeenAt && Date.now() - new Date(d.lastSeenAt).getTime() < 5 * 60_000;
   const heat = Array.isArray(d.stats?.heat) ? d.stats.heat.slice(-84) : [];
+  // an account that has not saved since it got its start still sends the old numbers
+  const start = startOf(d.handle);
+  const early = !!start && (d.stats?.workouts ?? 0) < start.workouts;
   return {
     id: d.id,
     name: d.name,
@@ -169,9 +173,9 @@ export function toFriend(d: FriendDto): Friend {
     status: d.status,
     gym: d.gym || '',
     xp: d.xp ?? 0,
-    streak: d.stats?.streak ?? 0,
+    streak: early ? start.weeks : (d.stats?.streak ?? 0),
     weeklyVolume: d.stats?.weeklyVolume ?? 0,
-    workouts: d.stats?.workouts ?? 0,
+    workouts: early ? start.workouts : (d.stats?.workouts ?? 0),
     heat: heat.length === 84 ? heat : [...Array(84 - heat.length).fill(0), ...heat],
     online: online || !!d.live,
     activity: d.live ? `${d.live.activity || d.live.title || 'Training'}` : online ? 'Online now' : 'Offline',
