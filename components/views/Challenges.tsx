@@ -117,9 +117,8 @@ export function ChallengesView() {
               </div>
             </div>
             <h2 className="display mt-2 text-[38px]">
-              {MONTHS_LONG[now.getMonth()]} Grind · {target} sessions
+              {MONTHS_LONG[now.getMonth()]} Grind
             </h2>
-            <p className="text-sm text-muted">Any mix of gym, cardio and sports counts. {daysLeft} days left.</p>
             <div className="mt-5 flex items-end justify-between">
               <span className="num text-6xl">
                 <CountUp value={Math.min(monthWs.length, target)} />
@@ -270,9 +269,7 @@ export function ChallengesView() {
 
       <section id="clubs">
         <SectionHead
-          index="04"
           title="Clubs & Events"
-          sub="Run clubs, padel squads and gyms created by TRAAX athletes"
           action={
             <button className="btn-outline px-3 py-2 text-xs" onClick={() => setNewClub(true)}>
               <Plus size={14} /> New club

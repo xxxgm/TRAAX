@@ -176,15 +176,12 @@ export function PulseLine({ className, color = '#A3E635' }: { className?: string
   );
 }
 
-/** Large numbered section heading, e.g. "01 Routines". */
-export function SectionHead({ index, title, sub, action }: { index: string; title: string; sub?: string; action?: ReactNode }) {
+/** Large section heading with an optional button. */
+export function SectionHead({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
   return (
     <Reveal className="mb-4 flex items-end justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-3">
-          <span className="num text-sm text-lime">{index}</span>
-          <h2 className="display text-[28px] md:text-[34px]">{title}</h2>
-        </div>
+        <h2 className="display text-[28px] md:text-[34px]">{title}</h2>
         {sub && <p className="mt-1 t2">{sub}</p>}
       </div>
       {action && <div className="shrink-0 whitespace-nowrap">{action}</div>}

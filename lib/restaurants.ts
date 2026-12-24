@@ -1,8 +1,12 @@
+import type { PhotoId } from './foodPhotos';
 import type { Area, MenuItem, Restaurant } from './types';
 
-/** Macro values are TRAAX estimates per standard serving, for logging convenience. */
-function m(name: string, kcal: number, protein: number, carbs: number, fat: number): MenuItem {
-  return { name, kcal, protein, carbs, fat };
+/**
+ * Macro values are TRAAX estimates per standard serving, for logging convenience.
+ * The photo is a key of lib/foodPhotos.ts, a real photo of the same kind of dish.
+ */
+function m(name: string, kcal: number, protein: number, carbs: number, fat: number, photo: PhotoId): MenuItem {
+  return { name, kcal, protein, carbs, fat, photo };
 }
 
 export const AREAS: Area[] = ['Denpasar', 'Badung', 'Jimbaran', 'Gianyar', 'Klungkung'];
@@ -16,8 +20,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Denpasar Barat',
     address: 'Jl. Teuku Umar No. 33, Denpasar Barat',
     tags: ['High Protein', 'Clean Eating'],
-    style: 'salad',
-    menu: [m('Protein Boost Bowl', 520, 38, 42, 20), m('Wrap Salad', 430, 26, 48, 14), m('Thintoast', 310, 14, 36, 11)],
+    cover: 'protein_bowl',
+    menu: [m('Protein Boost Bowl', 520, 38, 42, 20, 'protein_bowl'), m('Wrap Salad', 430, 26, 48, 14, 'wrap_salad'), m('Thintoast', 310, 14, 36, 11, 'thin_toast')],
   },
   {
     id: 'saladan',
@@ -26,8 +30,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Denpasar Barat',
     address: 'Jl. Tukad Sanghyang No. 23, Denpasar Barat',
     tags: ['Clean Eating', 'High Protein'],
-    style: 'salad',
-    menu: [m('Salad Bowl', 380, 22, 30, 18), m('Chicken Wrap', 460, 32, 44, 15), m('Infused Drink', 60, 0, 15, 0)],
+    cover: 'salad_bowl',
+    menu: [m('Salad Bowl', 380, 22, 30, 18, 'salad_bowl'), m('Chicken Wrap', 460, 32, 44, 15, 'chicken_wrap'), m('Infused Drink', 60, 0, 15, 0, 'infused')],
   },
   {
     id: 'telu-coffee',
@@ -36,8 +40,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Denpasar',
     address: 'Denpasar',
     tags: ['Cafe', 'Clean Eating'],
-    style: 'bowl',
-    menu: [m('Acai Bowl', 410, 8, 68, 12), m('Salad Bowl', 360, 18, 30, 17), m('Smoothies', 220, 6, 42, 3)],
+    cover: 'acai',
+    menu: [m('Acai Bowl', 410, 8, 68, 12, 'acai'), m('Salad Bowl', 360, 18, 30, 17, 'salad_bowl2'), m('Smoothies', 220, 6, 42, 3, 'smoothie')],
   },
   {
     id: 'fnl-nourish',
@@ -46,12 +50,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Denpasar Timur',
     address: 'Jl. Letda Tantular, Denpasar Timur',
     tags: ['Clean Eating', 'High Protein'],
-    style: 'bowl',
+    cover: 'chicken_salad',
     menu: [
-      m('Breakfast Sandwich', 480, 26, 42, 22),
-      m('Chicken Salad', 400, 34, 20, 19),
-      m('Yoghurt Drink', 180, 9, 26, 4),
-      m('Smoothies', 230, 6, 44, 3),
+      m('Breakfast Sandwich', 480, 26, 42, 22, 'brek_sandwich'),
+      m('Chicken Salad', 400, 34, 20, 19, 'chicken_salad'),
+      m('Yoghurt Drink', 180, 9, 26, 4, 'yoghurt'),
+      m('Smoothies', 230, 6, 44, 3, 'smoothie2'),
     ],
   },
   {
@@ -61,8 +65,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Denpasar',
     address: 'Denpasar',
     tags: ['Clean Eating', 'Cafe'],
-    style: 'bowl',
-    menu: [m('Smoothie Bowl', 390, 9, 66, 10), m('Vegan Burger', 560, 22, 64, 22), m('Avocado Toast', 420, 12, 40, 24)],
+    cover: 'smoothie_bowl',
+    menu: [m('Smoothie Bowl', 390, 9, 66, 10, 'smoothie_bowl'), m('Vegan Burger', 560, 22, 64, 22, 'vegan_burger'), m('Avocado Toast', 420, 12, 40, 24, 'avo_toast')],
   },
   {
     id: 'mai3-cafegan',
@@ -71,12 +75,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Pesanggaran',
     address: 'Jl. Diponegoro No. 8C, Pesanggaran, Denpasar',
     tags: ['Clean Eating'],
-    style: 'asian',
+    cover: 'noodles',
     menu: [
-      m('Three-Color Mai3 Noodles', 520, 16, 82, 13),
-      m('Mushroom Satay', 280, 12, 22, 16),
-      m('Dim Sum', 320, 12, 44, 10),
-      m('Fruit Spring Rolls', 240, 4, 42, 7),
+      m('Three-Color Mai3 Noodles', 520, 16, 82, 13, 'noodles'),
+      m('Mushroom Satay', 280, 12, 22, 16, 'mushroom_satay'),
+      m('Dim Sum', 320, 12, 44, 10, 'dimsum'),
+      m('Fruit Spring Rolls', 240, 4, 42, 7, 'spring_rolls'),
     ],
   },
   // ---------------- BADUNG ----------------
@@ -87,11 +91,11 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Canggu',
     address: 'Jl. Batu Mejan, Canggu',
     tags: ['Cafe', 'Clean Eating'],
-    style: 'bowl',
+    cover: 'poke',
     menu: [
-      m('Avo Cheese Croissant XL', 640, 18, 52, 40),
-      m('Poke Bowl', 560, 32, 62, 19),
-      m('Chocolate-Avocado Mousse', 330, 5, 30, 22),
+      m('Avo Cheese Croissant XL', 640, 18, 52, 40, 'avo_croissant'),
+      m('Poke Bowl', 560, 32, 62, 19, 'poke'),
+      m('Chocolate-Avocado Mousse', 330, 5, 30, 22, 'mousse'),
     ],
   },
   {
@@ -101,12 +105,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Canggu',
     address: 'Jl. Tanah Barak No. 57, Canggu',
     tags: ['High Protein', 'Clean Eating'],
-    style: 'bowl',
+    cover: 'protein_bowl2',
     menu: [
-      m('Haloumi Bowl', 590, 26, 50, 30),
-      m('Protein Bowl', 540, 40, 46, 20),
-      m('The Better Banh Mi', 520, 22, 60, 20),
-      m('Shark Attack Burger', 680, 28, 66, 32),
+      m('Haloumi Bowl', 590, 26, 50, 30, 'halloumi'),
+      m('Protein Bowl', 540, 40, 46, 20, 'protein_bowl2'),
+      m('The Better Banh Mi', 520, 22, 60, 20, 'banhmi'),
+      m('Shark Attack Burger', 680, 28, 66, 32, 'shark_burger'),
     ],
   },
   {
@@ -116,8 +120,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Canggu',
     address: 'Jl. Pantai Batu Bolong No. 92, Canggu',
     tags: ['Cafe'],
-    style: 'western',
-    menu: [m('Brekkie Set', 720, 36, 54, 38), m('Croissant Croque Madam', 690, 30, 44, 42), m('Lava Stone Pizzas', 820, 32, 92, 34)],
+    cover: 'brekkie',
+    menu: [m('Brekkie Set', 720, 36, 54, 38, 'brekkie'), m('Croissant Croque Madam', 690, 30, 44, 42, 'croque'), m('Lava Stone Pizzas', 820, 32, 92, 34, 'pizza_stone')],
   },
   {
     id: 'nude-cafe',
@@ -126,11 +130,11 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Berawa',
     address: 'Jl. Pantai Berawa, Canggu',
     tags: ['Cafe', 'Clean Eating'],
-    style: 'cafe',
+    cover: 'brunch',
     menu: [
-      m('Build Your Own Brunch', 600, 32, 48, 28),
-      m('Buttermilk Pancakes', 640, 14, 96, 20),
-      m('Chilli Scrambled Tofu', 420, 24, 30, 22),
+      m('Build Your Own Brunch', 600, 32, 48, 28, 'brunch'),
+      m('Buttermilk Pancakes', 640, 14, 96, 20, 'pancakes'),
+      m('Chilli Scrambled Tofu', 420, 24, 30, 22, 'tofu_scramble'),
     ],
   },
   {
@@ -140,11 +144,11 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Pererenan & Berawa',
     address: 'Jl. Pantai Pererenan No. 118 & Berawa',
     tags: ['Cafe'],
-    style: 'bakery',
+    cover: 'honey_toast',
     menu: [
-      m('Korean Honey Toast', 560, 12, 74, 24),
-      m('Parisian Omelette & Asparagus', 430, 28, 12, 30),
-      m('Cardamom Granola & Strawberry', 450, 12, 62, 17),
+      m('Korean Honey Toast', 560, 12, 74, 24, 'honey_toast'),
+      m('Parisian Omelette & Asparagus', 430, 28, 12, 30, 'omelette'),
+      m('Cardamom Granola & Strawberry', 450, 12, 62, 17, 'granola'),
     ],
   },
   {
@@ -154,8 +158,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Canggu',
     address: 'Jl. Canggu Padang Linjong No. 49',
     tags: ['Cafe'],
-    style: 'cafe',
-    menu: [m('Wuddup Toastie', 540, 26, 46, 28), m('Veto Toast', 420, 14, 44, 21), m('Roll Over Omelette', 450, 30, 10, 32)],
+    cover: 'veto_toast',
+    menu: [m('Wuddup Toastie', 540, 26, 46, 28, 'toastie'), m('Veto Toast', 420, 14, 44, 21, 'veto_toast'), m('Roll Over Omelette', 450, 30, 10, 32, 'omelette2')],
   },
   // ---------------- JIMBARAN ----------------
   {
@@ -165,11 +169,11 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Pantai Jimbaran',
     address: 'Pantai Jimbaran',
     tags: ['High Protein'],
-    style: 'seafood',
+    cover: 'jimbaran',
     menu: [
-      m('Jimbaran Style Grill Single Plate', 780, 72, 58, 26),
-      m('The Matchmaker Surf & Turf', 920, 80, 44, 46),
-      m('Grilled Australian Sirloin Steak', 720, 62, 30, 38),
+      m('Jimbaran Style Grill Single Plate', 780, 72, 58, 26, 'jimbaran'),
+      m('The Matchmaker Surf & Turf', 920, 80, 44, 46, 'surf_turf'),
+      m('Grilled Australian Sirloin Steak', 720, 62, 30, 38, 'steak'),
     ],
   },
   {
@@ -179,13 +183,13 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Kampus Unud',
     address: 'Jl. Raya Kampus Unud No. 70, Jimbaran',
     tags: ['Cafe'],
-    style: 'asian',
+    cover: 'bakmi',
     menu: [
-      m('Chicken Rice Bowl', 560, 32, 70, 15),
-      m('Bakmi', 540, 22, 74, 17),
-      m('Bebek Goreng', 760, 40, 64, 38),
-      m('Pizza', 780, 30, 88, 32),
-      m('Pancake', 520, 10, 80, 17),
+      m('Chicken Rice Bowl', 560, 32, 70, 15, 'rice_bowl'),
+      m('Bakmi', 540, 22, 74, 17, 'bakmi'),
+      m('Bebek Goreng', 760, 40, 64, 38, 'bebek'),
+      m('Pizza', 780, 30, 88, 32, 'pizza2'),
+      m('Pancake', 520, 10, 80, 17, 'pancake2'),
     ],
   },
   {
@@ -195,12 +199,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Kampus Unud',
     address: 'Jl. Raya Kampus Unud No. 19, Jimbaran',
     tags: ['Cafe'],
-    style: 'bakery',
+    cover: 'scone',
     menu: [
-      m('Scramble Mushroom Cheese on Toast', 480, 24, 36, 26),
-      m('Croissant Egg Benedict', 620, 24, 40, 40),
-      m('Seafood Pomodoro', 610, 32, 78, 17),
-      m('Classic Scone', 340, 6, 44, 15),
+      m('Scramble Mushroom Cheese on Toast', 480, 24, 36, 26, 'mushroom_egg'),
+      m('Croissant Egg Benedict', 620, 24, 40, 40, 'benedict'),
+      m('Seafood Pomodoro', 610, 32, 78, 17, 'seafood_pasta'),
+      m('Classic Scone', 340, 6, 44, 15, 'scone'),
     ],
   },
   {
@@ -210,11 +214,11 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Jimbaran',
     address: 'Jl. Raya Uluwatu No. 4, Jimbaran',
     tags: ['Cafe'],
-    style: 'cafe',
+    cover: 'almond_croissant',
     menu: [
-      m('Smoked Chicken & Cheese Sandwich', 520, 32, 42, 24),
-      m('Almond Croissant', 450, 9, 42, 28),
-      m('Vegan Cake', 380, 5, 52, 17),
+      m('Smoked Chicken & Cheese Sandwich', 520, 32, 42, 24, 'chicken_sandwich'),
+      m('Almond Croissant', 450, 9, 42, 28, 'almond_croissant'),
+      m('Vegan Cake', 380, 5, 52, 17, 'cake'),
     ],
   },
   {
@@ -224,12 +228,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Kampus Unud',
     address: 'Jl. Raya Kampus Unud, Jimbaran',
     tags: ['Cafe', 'High Protein'],
-    style: 'western',
+    cover: 'burger',
     menu: [
-      m('Chicken Cordon Bleu', 680, 44, 42, 36),
-      m('Burger', 690, 34, 54, 36),
-      m('Sandwich', 480, 24, 48, 20),
-      m('Nasi Goreng', 620, 22, 80, 22),
+      m('Chicken Cordon Bleu', 680, 44, 42, 36, 'cordon'),
+      m('Burger', 690, 34, 54, 36, 'burger'),
+      m('Sandwich', 480, 24, 48, 20, 'sandwich'),
+      m('Nasi Goreng', 620, 22, 80, 22, 'nasgor'),
     ],
   },
   {
@@ -239,12 +243,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Jimbaran',
     address: 'Jl. Danau Batur II No. 4, Jimbaran',
     tags: ['Cafe'],
-    style: 'western',
+    cover: 'fishchips',
     menu: [
-      m('Spaghetti Tuna', 590, 30, 76, 17),
-      m('Fish & Chips', 720, 34, 70, 34),
-      m('Burger', 680, 32, 54, 36),
-      m('Smoothie Bowl', 380, 8, 66, 9),
+      m('Spaghetti Tuna', 590, 30, 76, 17, 'tuna_pasta'),
+      m('Fish & Chips', 720, 34, 70, 34, 'fishchips'),
+      m('Burger', 680, 32, 54, 36, 'burger2'),
+      m('Smoothie Bowl', 380, 8, 66, 9, 'smoothie_bowl2'),
     ],
   },
   // ---------------- GIANYAR ----------------
@@ -255,8 +259,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Ubud',
     address: 'Jl. Raya Ubud No. 23, Ubud',
     tags: ['Cafe', 'Clean Eating'],
-    style: 'cafe',
-    menu: [m('Hummus Wrap', 470, 16, 58, 19), m('Carrot Soup', 210, 4, 26, 10), m('All-Vegetarian Platter', 560, 20, 62, 25)],
+    cover: 'mezze',
+    menu: [m('Hummus Wrap', 470, 16, 58, 19, 'hummus_wrap'), m('Carrot Soup', 210, 4, 26, 10, 'carrot_soup'), m('All-Vegetarian Platter', 560, 20, 62, 25, 'mezze')],
   },
   {
     id: 'kubu-luwih',
@@ -265,12 +269,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Ubud',
     address: 'Ubud, Gianyar',
     tags: ['High Protein', 'Balinese'],
-    style: 'balinese',
+    cover: 'rosemary',
     menu: [
-      m('Chicken Caesar Salad', 450, 34, 18, 27),
-      m('Grill Chicken Rosemary', 540, 48, 30, 24),
-      m('Honey Mustard Chicken', 580, 44, 40, 24),
-      m('Rendang Fried Rice', 720, 32, 86, 27),
+      m('Chicken Caesar Salad', 450, 34, 18, 27, 'caesar'),
+      m('Grill Chicken Rosemary', 540, 48, 30, 24, 'rosemary'),
+      m('Honey Mustard Chicken', 580, 44, 40, 24, 'honey_mustard'),
+      m('Rendang Fried Rice', 720, 32, 86, 27, 'rendang'),
     ],
   },
   {
@@ -280,8 +284,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Sukawati',
     address: 'Jl. Raya Batubulan No. 16, Sukawati',
     tags: ['Balinese', 'High Protein'],
-    style: 'balinese',
-    menu: [m('Nasi Ayam Campur Bali', 650, 34, 78, 22), m('Sate Lilit', 260, 22, 6, 16), m('Sayur Urap', 140, 5, 12, 8), m('Lawar', 220, 14, 8, 15)],
+    cover: 'campur',
+    menu: [m('Nasi Ayam Campur Bali', 650, 34, 78, 22, 'campur'), m('Sate Lilit', 260, 22, 6, 16, 'satelilit'), m('Sayur Urap', 140, 5, 12, 8, 'urap'), m('Lawar', 220, 14, 8, 15, 'lawar2')],
   },
   {
     id: 'boni-bali',
@@ -290,8 +294,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Tegallalang',
     address: 'Jl. Pakudui, Kedisan, Tegallalang',
     tags: ['Balinese'],
-    style: 'balinese',
-    menu: [m('Paket Sate Lilit Daun Pisang', 620, 36, 70, 20), m('Sayur & Aneka Sambal Bali', 220, 6, 18, 14)],
+    cover: 'campur2',
+    menu: [m('Paket Sate Lilit Daun Pisang', 620, 36, 70, 20, 'campur2'), m('Sayur & Aneka Sambal Bali', 220, 6, 18, 14, 'sambal')],
   },
   {
     id: 'warong-legong',
@@ -300,8 +304,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Keramas',
     address: 'Jl. Prof. Dr. Ida Bagus Mantra No. 300A, Keramas',
     tags: ['Clean Eating'],
-    style: 'western',
-    menu: [m('Wood-Fired Pizza', 820, 32, 94, 34), m('Barbeque', 760, 56, 30, 46), m('Vegan & Gluten-Free Menu', 480, 18, 56, 20)],
+    cover: 'pizza',
+    menu: [m('Wood-Fired Pizza', 820, 32, 94, 34, 'pizza'), m('Barbeque', 760, 56, 30, 46, 'bbq'), m('Vegan & Gluten-Free Menu', 480, 18, 56, 20, 'vegan_bowl')],
   },
   {
     id: 'rice-terrace-cafe',
@@ -310,12 +314,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Tegallalang',
     address: 'Jl. Raya Tegallalang No. 5758, Gianyar',
     tags: ['Balinese', 'Cafe'],
-    style: 'balinese',
+    cover: 'veg_campur',
     menu: [
-      m('Ham Scramble', 460, 28, 24, 28),
-      m('Spaghetti Bolognese', 640, 28, 82, 21),
-      m('Tofu Goreng', 320, 16, 18, 20),
-      m('Nasi Campur Vegetarian', 560, 18, 82, 17),
+      m('Ham Scramble', 460, 28, 24, 28, 'ham_scramble'),
+      m('Spaghetti Bolognese', 640, 28, 82, 21, 'bolognese'),
+      m('Tofu Goreng', 320, 16, 18, 20, 'tofu'),
+      m('Nasi Campur Vegetarian', 560, 18, 82, 17, 'veg_campur'),
     ],
   },
   // ---------------- KLUNGKUNG ----------------
@@ -326,8 +330,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Semarapura',
     address: 'Jl. Ngurah Rai No. 27, Semarapura',
     tags: ['Cafe'],
-    style: 'cafe',
-    menu: [m('Cappuccino', 120, 6, 10, 6), m('Coffee Latte', 170, 9, 14, 9), m('Pizza', 780, 30, 88, 32), m('Nasi Goreng', 620, 22, 80, 22)],
+    cover: 'cappuccino',
+    menu: [m('Cappuccino', 120, 6, 10, 6, 'cappuccino'), m('Coffee Latte', 170, 9, 14, 9, 'latte'), m('Pizza', 780, 30, 88, 32, 'pizza2'), m('Nasi Goreng', 620, 22, 80, 22, 'nasgor2')],
   },
   {
     id: 'likelike-coffee',
@@ -336,12 +340,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Semarapura Kauh',
     address: 'Jl. Flamboyan No. 36A, Semarapura Kauh',
     tags: ['Cafe', 'Balinese'],
-    style: 'balinese',
+    cover: 'matah',
     menu: [
-      m('Chicken Sambal Matah', 620, 40, 66, 21),
-      m('Chicken Balinese', 640, 38, 70, 22),
-      m('Fish and Chips', 720, 34, 70, 34),
-      m('Caramel Macchiato', 240, 8, 34, 8),
+      m('Chicken Sambal Matah', 620, 40, 66, 21, 'matah'),
+      m('Chicken Balinese', 640, 38, 70, 22, 'betutu1'),
+      m('Fish and Chips', 720, 34, 70, 34, 'fishchips2'),
+      m('Caramel Macchiato', 240, 8, 34, 8, 'macchiato2'),
     ],
   },
   {
@@ -351,8 +355,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Semarapura Kelod',
     address: 'Jl. Flamboyan No. 19, Semarapura Kelod',
     tags: ['Cafe'],
-    style: 'bakery',
-    menu: [m('Aneka Croissant', 420, 8, 44, 24), m('Kopi Susu', 190, 5, 28, 6), m('Manual Brew', 10, 0, 2, 0)],
+    cover: 'croissants',
+    menu: [m('Aneka Croissant', 420, 8, 44, 24, 'croissants'), m('Kopi Susu', 190, 5, 28, 6, 'kopsus'), m('Manual Brew', 10, 0, 2, 0, 'manual')],
   },
   {
     id: 'tjangkir-tua',
@@ -361,12 +365,12 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Semarapura Kangin',
     address: 'Semarapura Kangin, Klungkung',
     tags: ['Cafe'],
-    style: 'cafe',
+    cover: 'katsu',
     menu: [
-      m('Nasi Katsu Lada Hitam', 680, 32, 82, 24),
-      m('Rice Bowl Ayam Cabe Garam', 620, 30, 78, 20),
-      m('Butterscotch Sea Salt Latte', 260, 7, 38, 9),
-      m('Kopi Susu Gula Aren', 210, 5, 32, 7),
+      m('Nasi Katsu Lada Hitam', 680, 32, 82, 24, 'katsu'),
+      m('Rice Bowl Ayam Cabe Garam', 620, 30, 78, 20, 'salt_chicken'),
+      m('Butterscotch Sea Salt Latte', 260, 7, 38, 9, 'butterscotch'),
+      m('Kopi Susu Gula Aren', 210, 5, 32, 7, 'kopsus2'),
     ],
   },
   {
@@ -376,8 +380,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Klungkung',
     address: 'Klungkung',
     tags: ['Cafe'],
-    style: 'cafe',
-    menu: [m('Kopi Susu', 190, 5, 28, 6), m('Aneka Rice Bowl', 580, 26, 76, 18), m('Camilan Nongkrong', 320, 6, 38, 16)],
+    cover: 'rice_bowls',
+    menu: [m('Kopi Susu', 190, 5, 28, 6, 'kopsus3'), m('Aneka Rice Bowl', 580, 26, 76, 18, 'rice_bowls'), m('Camilan Nongkrong', 320, 6, 38, 16, 'snacks')],
   },
   {
     id: 'dians-garden',
@@ -386,8 +390,8 @@ export const RESTAURANTS: Restaurant[] = [
     locality: 'Klungkung',
     address: 'Klungkung',
     tags: ['Balinese'],
-    style: 'balinese',
-    menu: [m('Hidangan Keluarga (per porsi)', 640, 30, 74, 24), m('Aneka Minuman Segar', 140, 1, 34, 0)],
+    cover: 'family',
+    menu: [m('Hidangan Keluarga (per porsi)', 640, 30, 74, 24, 'family'), m('Aneka Minuman Segar', 140, 1, 34, 0, 'drinks')],
   },
 ];
 

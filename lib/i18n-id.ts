@@ -1965,6 +1965,8 @@ export const ID: Record<string, string> = {
   "e.g. Upper Body": "contoh Upper Body",
   "Picture source": "Sumber gambar",
   "{n} strokes": "{n} pukulan",
+  "Photos show the same kind of dish and were not taken here. Open Google Maps to see photos from this place.": "Foto menunjukkan hidangan sejenis dan tidak diambil di sini. Buka Google Maps untuk melihat foto dari tempat ini.",
+  "Photo sources": "Sumber foto",
   "{n} km · {n} minute": "{n} km · {n} menit",
   "{n} km · {n} minutes": "{n} km · {n} menit",
   "{n} MIN": "{n} MENIT",

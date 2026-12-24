@@ -8,7 +8,7 @@ import { AREAS, RESTAURANT_MAP, RESTAURANTS } from '@/lib/restaurants';
 import { useStore } from '@/lib/store';
 import type { Area, FoodLog, FoodTag, MenuItem, Restaurant } from '@/lib/types';
 import { cx, uid } from '@/lib/utils';
-import { FoodArt } from '../Art';
+import { DishPhoto } from '../DishPhoto';
 import { Reveal, SplitText } from '../motion';
 import { Avatar, avatarUrl, CardHead, Modal, Pill, Progress, useToast } from '../ui';
 
@@ -128,7 +128,7 @@ export function EatsView() {
             {list.map((r, i) => (
               <Reveal key={r.id} delay={i % 3} className="card group flex flex-col overflow-hidden">
                 <button onClick={() => setOpen(r)} className="relative block overflow-hidden" aria-label={`Open ${r.name}`}>
-                  <FoodArt r={r} className="h-36 w-full transition-transform duration-700 group-hover:scale-[1.06]" />
+                  <DishPhoto id={r.cover} alt={`${r.name}, example dish`} className="aspect-[16/10] w-full transition-transform duration-700 group-hover:scale-[1.04]" />
                   <span className="absolute left-2 top-2 rounded-full bg-obsidian/80 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">{r.area}</span>
                 </button>
                 <div className="flex flex-1 flex-col p-4">
@@ -185,11 +185,11 @@ function MenuCard({ m, onLog }: { m: MenuItem; onLog: () => void }) {
   const macroKcal = Math.max(1, m.protein * 4 + m.carbs * 4 + m.fat * 9);
   return (
     <li className="rounded-[20px] border border-white/[0.07] bg-raised p-3.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 font-semibold">{m.name}</div>
-        <div className="shrink-0 text-right">
-          <span className="num text-[22px] leading-none">{m.kcal}</span>
-          <span className="ml-1 text-[12px] text-muted">kcal</span>
+      <div className="flex items-center gap-3">
+        {m.photo && <DishPhoto id={m.photo} alt={m.name} small className="h-[72px] w-[72px] shrink-0 rounded-2xl" />}
+        <div className="min-w-0 flex-1">
+          <div className="t1">{m.name}</div>
+          <div className="tnum mt-1 t2">{m.kcal} kcal</div>
         </div>
       </div>
       <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-white/5">
@@ -253,7 +253,7 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
       {r && (
         <div>
           <div className="relative">
-            <FoodArt r={r} className="h-44 w-full md:h-52" />
+            <DishPhoto key={r.id} id={r.cover} alt={`${r.name}, example dish`} eager className="aspect-[4/3] w-full md:aspect-[16/9]" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0f1615] via-[#0f1615]/40 to-transparent" />
             <button onClick={onClose} className="glass absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full" aria-label="Close">
               <X size={16} />
@@ -272,7 +272,7 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <a className="btn-ghost py-2 text-xs" href={mapsSearchUrl(`${r.name}, ${r.address}, Bali`)} target="_blank" rel="noreferrer">
-                <MapPin size={14} /> Open in Google Maps
+                <MapPin size={14} /> Google Maps
               </a>
               <a className="btn-ghost py-2 text-xs" href={mapsDirectionsUrl(`${r.name}, ${r.address}, Bali`)} target="_blank" rel="noreferrer">
                 <Navigation size={14} /> Directions
@@ -283,7 +283,13 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
                 <MenuCard key={m.name} m={m} onLog={() => log(r, m)} />
               ))}
             </ul>
-            <p className="mt-3 text-[11px] text-dim">Menu items are from each venue’s menu. Nutrition values are TRAAX estimates per standard portion, based on the dish type, and actual portions vary. Daily values follow a 2,000 kcal adult diet.</p>
+            <p className="mt-3 text-[11px] text-dim">
+              Photos show the same kind of dish and were not taken here. Open Google Maps to see photos from this place.{' '}
+              <a href="/eats/CREDITS.txt" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                Photo sources
+              </a>
+            </p>
+            <p className="mt-2 text-[11px] text-dim">Menu items are from each venue’s menu. Nutrition values are TRAAX estimates per standard portion, based on the dish type, and actual portions vary. Daily values follow a 2,000 kcal adult diet.</p>
             <button className="btn-ghost mt-3 w-full" onClick={() => void addToPoll(r)}>
               <Vote size={15} /> Add to Squad Food Poll
             </button>
@@ -378,6 +384,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         {result ? (
           <div className="mt-5 rounded-2xl border border-lime/40 bg-lime/[0.06] p-4 animate-scale-in">
+            {result.m.photo && <DishPhoto key={result.m.photo} id={result.m.photo} alt={result.m.name} eager className="mb-3 aspect-[16/10] w-full rounded-xl" />}
             <div className="t1">{result.r.name}</div>
             <div className="t2">
               {result.r.locality} · {result.r.area}

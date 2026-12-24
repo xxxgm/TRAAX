@@ -165,6 +165,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {/* Mobile header */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/[0.05] bg-obsidian/70 px-4 backdrop-blur-xl lg:hidden">
+        {/* Safari draws the page behind the clock, this keeps what scrolls away out of sight there */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-full h-40 bg-obsidian" aria-hidden />
         <Link href="/" className="flex items-center gap-2.5" aria-label="TRAAX home">
           {title === 'Today' ? (
             <Logo size={14} />

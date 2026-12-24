@@ -1,3 +1,4 @@
+import type { PhotoId } from './foodPhotos';
 export type Category = 'gym' | 'cardio' | 'sports';
 
 export type Muscle =
@@ -461,6 +462,7 @@ export interface MenuItem {
   protein: number;
   carbs: number;
   fat: number;
+  photo?: PhotoId;
 }
 
 export interface Restaurant {
@@ -470,6 +472,7 @@ export interface Restaurant {
   locality: string;
   address: string;
   tags: FoodTag[];
-  style: 'salad' | 'bowl' | 'cafe' | 'seafood' | 'balinese' | 'western' | 'asian' | 'bakery';
+  /** the photo on the card */
+  cover: PhotoId;
   menu: MenuItem[];
 }

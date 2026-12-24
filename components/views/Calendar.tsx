@@ -7,7 +7,7 @@ import { entriesFromLog, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { WorkoutLog } from '@/lib/types';
-import { addDays, courtDetail, cx, dayKey, daysBetween, dayStreak, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, weeklyStreaks, workoutDistance, workoutKind } from '@/lib/utils';
+import { addDays, courtDetail, cx, dayKey, daysBetween, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, weeklyStreaks, workoutDistance, workoutKind } from '@/lib/utils';
 import { BarChart } from '../charts';
 import { Modal, Pill, useToast } from '../ui';
 
@@ -45,7 +45,6 @@ export function CalendarView() {
   const last = [...state.workouts].sort((a, b) => b.date.localeCompare(a.date))[0];
   const lastAgo = last ? daysBetween(new Date(last.date), today) : null;
   const ws = weeklyStreaks(state.workouts, today);
-  const ds = dayStreak(state.workouts, today);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(today), i));
   const weeks = Array.from({ length: 12 }, (_, i) => {
     const s = addDays(startOfWeek(today), -(11 - i) * 7);
@@ -169,9 +168,6 @@ export function CalendarView() {
               <div className="t2">Longest streak (weeks)</div>
             </div>
           </div>
-          <p className="tnum mt-3 t2">
-            A streak week = 3+ sessions. This week {ws.thisWeekCount}/3 · Day streak {ds.current} (best {ds.longest})
-          </p>
           <div className="mt-4 grid grid-cols-7 gap-1.5">
             {weekDays.map((d, i) => {
               const k = dayKey(d);

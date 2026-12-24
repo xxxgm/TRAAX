@@ -37,7 +37,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^(\d+) votes? · by (.+)$/, (_, n, a) => `${n} suara · oleh ${a}`],
   [/^No one found for “(.+)”$/, (_, a) => `Tidak ada yang ditemukan untuk “${a}”`],
   [/^No results for “(.+)”$/, (_, a) => `Tidak ada hasil untuk “${a}”`],
-  [/^(.+) dish illustration$/, (_, a) => `Ilustrasi hidangan ${a}`],
+  [/^(.+), example dish$/, (_, a) => `${a}, contoh hidangan`],
   [/^(.+)’s post$/, (_, a) => `Postingan ${a}`],
   [/^(.+) added$/, (_, a) => `${id(a)} ditambahkan`],
   [/^(.+) posture$/, (_, a) => `Postur ${id(a)}`],
