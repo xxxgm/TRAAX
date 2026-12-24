@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Languages, Camera, Droplets, KeyRound, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Trash2, UserX, Volume2 } from 'lucide-react';
+import { Bell, Languages, Camera, Droplets, KeyRound, Loader2, LogOut, Mail, Pencil, Plus, RotateCcw, Ruler, Scale, Ticket, Trash2, UserX, Volume2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, errorText } from '@/lib/api';
@@ -505,8 +505,21 @@ function SettingsTab() {
       return false;
     }
   };
+  // the beta answers are only offered to the owner, the server checks it again
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    api<{ owner?: boolean }>('GET', '/api/auth/me').then((r) => setOwner(!!r.owner), () => undefined);
+  }, []);
   return (
     <div id="settings" className="grid gap-5 lg:grid-cols-2">
+      {owner && (
+        <section className="card p-5 lg:col-span-2">
+          <CardHead title="Beta Testers" sub="Answers from the form, invite links and the sign up switch" action={<Ticket size={18} className="text-muted" />} />
+          <a className="btn-primary h-11" href="/beta/answers">
+            Open Answers
+          </a>
+        </section>
+      )}
       <section className="card p-5 lg:col-span-2">
         <CardHead title="Language" sub="Choose the language of the whole app" action={<Languages size={18} className="text-muted" />} />
         <LangSwitch long onChange={(l) => update((d) => void (d.settings.language = l))} />

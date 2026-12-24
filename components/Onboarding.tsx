@@ -1,8 +1,8 @@
 'use client';
 
-import { ArrowRight, Bike, Check, Dumbbell, Eye, EyeOff, HeartPulse, Loader2, Trophy } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { errorText } from '@/lib/api';
+import { ArrowRight, Bike, Check, Dumbbell, Eye, EyeOff, HeartPulse, Loader2, Ticket, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { api, errorText } from '@/lib/api';
 import type { useBoot } from '@/lib/store';
 import { cx } from '@/lib/utils';
 import { Wordmark } from './Logo';
@@ -39,15 +39,41 @@ const HERO_ROWS = [
   [card('recovery', 'Muscle recovery today'), card('friend', 'Live tracking of a mutual'), card('padel', 'Padel score'), card('volume', 'Weekly training volume'), card('run', 'Live GPS run with pace')],
 ];
 
+type Invite = { open: boolean; ok: boolean };
+const INVITE_KEY = 'traax-invite';
+const cleanCode = (v: string) => v.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+
+/** The code from the invite link. Kept on the device, so closing the page before signing up loses nothing. */
+function readInvite(): string {
+  const fromLink = cleanCode(new URLSearchParams(window.location.search).get('invite') ?? '');
+  try {
+    if (fromLink) localStorage.setItem(INVITE_KEY, fromLink);
+    return fromLink || (localStorage.getItem(INVITE_KEY) ?? '');
+  } catch {
+    return fromLink;
+  }
+}
+const checkInvite = (code: string) => api<Invite>('GET', `/api/beta/invite?code=${encodeURIComponent(code)}`);
+
 export function Onboarding({ boot }: { boot: Boot }) {
-  const [mode, setMode] = useState<'intro' | 'goal' | 'register' | 'login'>('intro');
+  const [mode, setMode] = useState<'intro' | 'invite' | 'goal' | 'register' | 'login'>('intro');
+  const [code, setCode] = useState('');
+  const [invite, setInvite] = useState<Invite | null>(null);
   const [goal, setGoal] = useState('Muscle Gain');
   const [level, setLevel] = useState('Intermediate');
+
+  useEffect(() => {
+    const c = readInvite();
+    setCode(c);
+    // when this check cannot be made the server still decides at sign up
+    checkInvite(c).then(setInvite, () => undefined);
+  }, []);
+  const begin = useCallback(() => setMode(invite && !invite.open && !invite.ok ? 'invite' : 'goal'), [invite]);
 
   // no loading screen, the page stays empty for the moment it takes to check the session
   if (!boot.ready) return null;
 
-  const step = mode === 'intro' ? 0 : mode === 'goal' ? 1 : 2;
+  const step = mode === 'intro' || mode === 'invite' ? 0 : mode === 'goal' ? 1 : 2;
   const intro = mode === 'intro';
 
   return (
@@ -94,8 +120,13 @@ export function Onboarding({ boot }: { boot: Boot }) {
               <p className="mt-4 text-[15px] font-medium tracking-wide text-zinc-300 animate-fade-up md:text-[17px]" translate="no">
                 Track every move with <span className="font-semibold text-lime">TRAAX!</span>
               </p>
+              {invite && !invite.open && invite.ok && (
+                <p className="mt-5 inline-flex items-center gap-2 text-[14px] font-medium text-lime animate-fade-up">
+                  <Ticket size={16} /> Your beta invite is ready
+                </p>
+              )}
               <div className="mt-9 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
-                <button className="btn-primary h-12 px-7 text-base" onClick={() => setMode('goal')}>
+                <button className="btn-primary h-12 px-7 text-base" onClick={begin}>
                   Get Started <ArrowRight size={18} />
                 </button>
                 <button className="btn-ghost h-12 px-6 backdrop-blur" onClick={() => setMode('login')}>
@@ -110,7 +141,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
                 <button onClick={() => setMode('intro')} aria-label="Back to welcome" className="focus-ring rounded-md">
                   <Wordmark height={15} />
                 </button>
-                {mode !== 'login' && (
+                {mode !== 'login' && mode !== 'invite' && (
                   <div className="flex gap-1.5">
                     {[0, 1, 2].map((i) => (
                       <span key={i} className={cx('h-1.5 rounded-full transition-all duration-500', i === step ? 'w-7 bg-lime' : 'w-1.5 bg-white/15')} />
@@ -118,6 +149,17 @@ export function Onboarding({ boot }: { boot: Boot }) {
                   </div>
                 )}
               </div>
+              {mode === 'invite' && (
+                <InviteForm
+                  first={code}
+                  onBack={() => setMode('intro')}
+                  onReady={(c, i) => {
+                    setCode(c);
+                    setInvite(i);
+                    setMode('goal');
+                  }}
+                />
+              )}
           {mode === 'goal' && (
             <div key="goal" className="animate-page-in">
               <h1 className="display text-[30px] md:text-[34px]">What Are You Training For?</h1>
@@ -162,8 +204,8 @@ export function Onboarding({ boot }: { boot: Boot }) {
             </div>
           )}
 
-              {mode === 'register' && <RegisterForm boot={boot} goal={goal} level={level} onBack={() => setMode('goal')} onLogin={() => setMode('login')} />}
-              {mode === 'login' && <LoginForm boot={boot} onRegister={() => setMode('goal')} />}
+              {mode === 'register' && <RegisterForm boot={boot} invite={code} goal={goal} level={level} onBack={() => setMode('goal')} onLogin={() => setMode('login')} />}
+              {mode === 'login' && <LoginForm boot={boot} onRegister={begin} />}
             </div>
           )}
         </div>
@@ -184,7 +226,61 @@ function PasswordInput({ value, onChange, id, autoComplete }: { value: string; o
   );
 }
 
-function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal: string; level: string; onBack: () => void; onLogin: () => void }) {
+/** Shown when sign up is invite only and there is no usable invite yet. */
+function InviteForm({ first, onBack, onReady }: { first: string; onBack: () => void; onReady: (code: string, invite: Invite) => void }) {
+  const [code, setCode] = useState(first);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(first ? 'This invite was already used or has ended.' : '');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const i = await checkInvite(code);
+      if (i.open || i.ok) {
+        try {
+          localStorage.setItem(INVITE_KEY, code);
+        } catch {
+          /* private mode, the code still travels with the form */
+        }
+        return onReady(code, i);
+      }
+      setError('That code does not work. Check it once more.');
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <form key="invite" onSubmit={submit} className="animate-page-in" noValidate>
+      <h1 className="display text-[30px] md:text-[34px]">Invite Only for Now</h1>
+      <p className="mt-2 text-sm text-muted">TRAAX is in beta. Open the link from your invite email, or type the code here.</p>
+      <div className="mt-6">
+        <label className="label" htmlFor="i-code">
+          Invite code
+        </label>
+        <input id="i-code" className="input tnum text-center !text-[22px] font-semibold tracking-[.22em]" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={12} />
+      </div>
+      {error && <p className="mt-4 rounded-xl border border-alert/40 bg-alert/10 px-3 py-2 text-sm text-alert animate-fade-up">{error}</p>}
+      <div className="mt-6 grid gap-2">
+        <button type="submit" className="btn-primary h-12 text-base" disabled={busy || code.length !== 8}>
+          {busy ? <Loader2 size={18} className="animate-spin" /> : null} Continue
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn-ghost h-11" onClick={onBack}>
+            Go Back
+          </button>
+          <a className="btn-ghost h-11" href="/beta#join">
+            Join the beta
+          </a>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function RegisterForm({ boot, invite, goal, level, onBack, onLogin }: { boot: Boot; invite: string; goal: string; level: string; onBack: () => void; onLogin: () => void }) {
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [handleTouched, setHandleTouched] = useState(false);
@@ -200,7 +296,13 @@ function RegisterForm({ boot, goal, level, onBack, onLogin }: { boot: Boot; goal
     setError('');
     setBusy(true);
     try {
-      await boot.register({ name: name.trim(), handle: handle.trim(), email: email.trim(), password, goal, level });
+      await boot.register({ name: name.trim(), handle: handle.trim(), email: email.trim(), password, goal, level, invite });
+      try {
+        localStorage.removeItem(INVITE_KEY);
+      } catch {
+        /* nothing was stored */
+      }
+      if (window.location.search.includes('invite=')) window.history.replaceState(null, '', window.location.pathname);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);

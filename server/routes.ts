@@ -18,6 +18,7 @@ import {
   verifyPassword,
   type SessionUser,
 } from './auth';
+import { claimInvite, cleanCode, inviteOnly, isOwner, registerBeta } from './beta';
 import { dmUnread, registerChat } from './chat';
 import { registerPostVideo } from './postVideo';
 import { registerPush } from './push';
@@ -63,6 +64,9 @@ async function isMutual(a: string, b: string): Promise<boolean> {
 // ---------------------------------------------------------------- auth
 route('POST', '/api/auth/register', async (req) => {
   const b = await readJson(req);
+  const locked = await inviteOnly();
+  const invite = cleanCode(b.invite);
+  if (locked && !invite) throw new HttpError(403, 'TRAAX is invite only until launch. Open the link from your invite email.');
   const email = validateEmail(b.email);
   const password = validatePassword(b.password);
   const name = str(b.name, 'Name', 2, 60);
@@ -71,6 +75,8 @@ route('POST', '/api/auth/register', async (req) => {
   const level = LEVELS.includes(String(b.level)) ? String(b.level) : 'Intermediate';
   if (await one(`SELECT 1 FROM users WHERE LOWER(email) = $1`, [email])) throw new HttpError(409, 'An account with this email already exists. Try signing in.');
   if (await one(`SELECT 1 FROM users WHERE LOWER(handle) = $1`, [handle])) throw new HttpError(409, 'That username is taken. Please choose another one.');
+  // the owner's name can never be taken by someone else while the owner's account is away
+  if (isOwner(email, handle) && (await one(`SELECT 1 FROM users LIMIT 1`))) throw new HttpError(409, 'That username is taken. Please choose another one.');
   const hash = await hashPassword(password);
   let user: SessionUser | null;
   try {
@@ -80,6 +86,7 @@ route('POST', '/api/auth/register', async (req) => {
         [email, hash, name, handle, hueFor(handle), goal, level],
         c,
       );
+      if (locked) await claimInvite(invite, u!.id, c);
       await q(`INSERT INTO user_data (user_id, data) VALUES ($1, '{}'::jsonb)`, [u!.id], c);
       return u;
     });
@@ -119,7 +126,7 @@ route('GET', '/api/auth/session', async (req) => {
 
 route('GET', '/api/auth/me', async (req) => {
   const u = await requireUser(req);
-  return json({ user: publicUser(u) });
+  return json({ user: publicUser(u), owner: isOwner(u.email, u.handle) });
 });
 
 route('POST', '/api/auth/password', async (req) => {
@@ -905,6 +912,7 @@ route('GET', '/api/health', async () => {
 
 registerChat(route, { isMutual, notify });
 registerPush(route);
+registerBeta(route, { notify });
 registerPostVideo(route, { canSeePost: canSeePostMedia });
 
 // ---------------------------------------------------------------- router

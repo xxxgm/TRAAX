@@ -24,6 +24,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^([▲▼] \d+)% vs previous (\d+)([DMY])$/, (_, a, n, u) => `${a}% dari ${n}${{ D: 'H', M: 'B', Y: 'T' }[u]} lalu`],
   [/^(.+) followed you back\. You are now mutuals\.$/, (_, a) => `${a} mengikutimu balik. Sekarang kalian mutual.`],
   [/^(.+) hit a new PR\. (.+)$/, (_, a, b) => `${a} mencetak PR baru. ${b}`],
+  [/^(.+) wants to be a beta tester\.$/, (_, a) => `${a} ingin menjadi beta tester.`],
   [/^(.+) started following you\.$/, (_, a) => `${a} mulai mengikutimu.`],
   [/^(.+) invited you to work out together\.$/, (_, a) => `${a} mengajakmu latihan bareng.`],
   [/^You and (.+) are now mutuals$/, (_, a) => `Kamu dan ${a} sekarang mutual`],

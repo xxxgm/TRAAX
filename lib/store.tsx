@@ -27,6 +27,8 @@ export interface RegisterInput {
   password: string;
   goal: string;
   level: string;
+  /** Code from an invite link, needed while sign up is invite only. */
+  invite?: string;
 }
 
 interface BootValue {

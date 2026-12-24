@@ -2004,5 +2004,16 @@ export const ID: Record<string, string> = {
   "{n}× Chime": "{n}× Lonceng",
   "{n}× Whistle": "{n}× Peluit",
   "· online": "· online",
-  "’s {n}-Month Activity": ", Aktivitas {n} Bulan"
+  "’s {n}-Month Activity": ", Aktivitas {n} Bulan",
+  "Invite Only for Now": "Khusus Undangan Dulu",
+  "TRAAX is in beta. Open the link from your invite email, or type the code here.": "TRAAX masih beta. Buka link dari email undanganmu, atau ketik kodenya di sini.",
+  "Invite code": "Kode undangan",
+  "This invite was already used or has ended.": "Undangan ini sudah dipakai atau sudah berakhir.",
+  "That code does not work. Check it once more.": "Kode itu tidak cocok. Cek sekali lagi.",
+  "TRAAX is invite only until launch. Open the link from your invite email.": "TRAAX khusus undangan sampai peluncuran. Buka link dari email undanganmu.",
+  "Join the beta": "Gabung beta",
+  "Your beta invite is ready": "Undangan betamu siap",
+  "Beta Testers": "Beta Tester",
+  "Answers from the form, invite links and the sign up switch": "Jawaban formulir, link undangan, dan kunci pendaftaran",
+  "Open Answers": "Buka Jawaban"
 };

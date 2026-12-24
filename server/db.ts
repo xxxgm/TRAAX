@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 
-type Queryable = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
+export type Queryable = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
 
 let pool: Pool | null = null;
 

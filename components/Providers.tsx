@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LangProvider } from '@/lib/i18n';
 import { StoreProvider } from '@/lib/store';
@@ -11,6 +12,8 @@ import { Shell } from './Shell';
 import { ToastProvider } from './ui';
 
 export function Providers({ children }: { children: ReactNode }) {
+  // the white beta pages stand on their own, without the app around them
+  if (usePathname()?.startsWith('/beta')) return <>{children}</>;
   return (
     <LangProvider>
       <ToastProvider>
