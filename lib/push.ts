@@ -1,4 +1,5 @@
 import { api } from './api';
+import { readLang } from './i18n';
 
 /**
  * Push notifications for the rest timer. On iPhone they work once TRAAX is added to the
@@ -70,8 +71,57 @@ export async function disablePush() {
   }
 }
 
+/** The rest that should ring, and the one the server confirmed. */
+let wanted = 0;
+let armed = 0;
+let queue: Promise<void> = Promise.resolve();
+const listeners = new Set<() => void>();
+const setArmed = (v: number) => {
+  armed = v;
+  listeners.forEach((fn) => fn());
+};
+/** The end time of the rest the server will ring for, 0 when there is none. */
+export const armedRest = {
+  subscribe: (fn: () => void) => {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  },
+  get: () => armed,
+};
+
 // keepalive lets the request finish when the person leaves TRAAX right after starting a rest
-export const armRestPush = (endsAt: number, lang: string) => api('POST', '/api/push/rest', { endsAt, lang }, { keepalive: true }).catch(() => undefined);
-export const cancelRestPush = () => api('DELETE', '/api/push/rest').catch(() => undefined);
+const send = (endsAt: number, lang: string) => api<{ armed: boolean }>('POST', '/api/push/rest', { endsAt, lang }, { keepalive: true });
+
+/** Asks the server to ring at the end of a rest. A gym often has a poor signal, so it tries again. */
+export function armRestPush(endsAt: number, lang: string) {
+  wanted = endsAt;
+  queue = queue.then(async () => {
+    for (let i = 0; i < 5 && wanted === endsAt && endsAt > Date.now(); i++) {
+      try {
+        let r = await send(endsAt, lang);
+        // the server lost this phone, sign it up again
+        if (!r.armed && (await enablePush().catch(() => false))) r = await send(endsAt, lang);
+        if (r.armed) setArmed(endsAt);
+        return;
+      } catch {
+        await new Promise((res) => setTimeout(res, 1200 * (i + 1)));
+      }
+    }
+  });
+}
+
+export function cancelRestPush() {
+  if (!wanted) return;
+  wanted = 0;
+  setArmed(0);
+  queue = queue.then(() => (wanted ? undefined : api('DELETE', '/api/push/rest', undefined, { keepalive: true }).then(() => undefined, () => undefined)));
+}
+
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    // last chance before the phone pauses the page
+    if (document.visibilityState === 'hidden' && wanted > Date.now() && armed !== wanted) void send(wanted, readLang()).catch(() => undefined);
+  });
+
 /** Sends a test after a few seconds, so there is time to lock the phone. */
 export const testPush = (lang: string) => api('POST', '/api/push/test', { lang }, { keepalive: true });

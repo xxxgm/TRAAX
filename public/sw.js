@@ -17,6 +17,7 @@ self.addEventListener('push', (event) => {
       badge: '/icon-192.png',
       tag: data.kind || 'traax',
       renotify: true,
+      silent: false,
       requireInteraction: data.kind === 'rest',
       vibrate: [200, 100, 200, 100, 200],
       data: { url: data.url || '/' },

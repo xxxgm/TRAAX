@@ -1,15 +1,13 @@
 'use client';
 
 import { BellOff, BellRing, Minus, Pause, Play, Plus, SkipForward, Timer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { mixWithOtherAudio, playCountdownBeep, playRestAlert, unlockAudio } from '@/lib/audio';
 import { startRest } from '@/lib/actions';
-import { alarmActive, armAlarm, disarmAlarm, prepareAlarm } from '@/lib/bgAlarm';
-import { readLang, translate } from '@/lib/i18n';
-import { armRestPush, cancelRestPush, disablePush, enablePush, pushSupport, syncPush, testPush } from '@/lib/push';
+import { readLang } from '@/lib/i18n';
+import { armedRest, armRestPush, cancelRestPush, disablePush, enablePush, pushSupport, syncPush, testPush, type PushSupport } from '@/lib/push';
 import { useNow, useStore } from '@/lib/store';
-import type { AppState } from '@/lib/types';
 import { cx } from '@/lib/utils';
 import { Modal, Toggle, useToast } from './ui';
 
@@ -82,23 +80,46 @@ export function CircularTimer({ size = 220, remaining, duration, label = 'Rest T
 }
 
 // ---------------------------------------------------------------- controls
-type Update = ReturnType<typeof useStore>['update'];
-type RingSettings = Pick<AppState['settings'], 'restRing' | 'sound' | 'soundType' | 'volume'>;
-const ringOn = (s: RingSettings) => !!s.restRing && s.sound;
-
-/** Arms the alarm that also rings with TRAAX in the background, when the person wants it. */
-function ringAt(endsAt: number, s: RingSettings, update: Update) {
-  if (!ringOn(s)) return;
-  armAlarm(endsAt, { kind: s.soundType, volume: s.volume }, translate('Rest Timer', readLang()), () => update((d) => (d.rest.alertAt = null)));
+/** True once the server will ring at the end of the running rest, also outside TRAAX. */
+function useArmed(): boolean {
+  const { state } = useStore();
+  const at = useSyncExternalStore(armedRest.subscribe, armedRest.get, () => 0);
+  return at > 0 && at === state.rest.endsAt;
 }
+
+let toldInstall = false;
 
 function useRestActions() {
   const { state, update } = useStore();
+  const toast = useToast();
+  /**
+   * The phone pauses TRAAX when another app opens or the screen locks, and only a notification
+   * rings then without stopping the music. So the first rest asks for it, right from the tap.
+   */
+  const askOnce = () => {
+    const sup = pushSupport();
+    if (sup === 'needs-install' && !toldInstall) {
+      toldInstall = true;
+      toast('Stay on this page to hear the timer, or add TRAAX to your Home Screen so it rings outside Safari too', 'cyan');
+    }
+    // switched off by the person, or already on here
+    if (sup !== 'ok' || state.settings.restPush === false) return;
+    if (Notification.permission === 'granted' && state.settings.restPush) return;
+    if (Notification.permission === 'default') {
+      try {
+        if (localStorage.getItem('traax-push-asked')) return;
+        localStorage.setItem('traax-push-asked', '1');
+      } catch {
+        /* private browsing */
+      }
+    }
+    void enablePush()
+      .then((ok) => ok && update((d) => void (d.settings.restPush = true)))
+      .catch(() => undefined);
+  };
   const start = (s: number) => {
-    unlockAudio();
-    mixWithOtherAudio();
-    // the phone only lets a sound start from a tap, so the background alarm starts right here
-    ringAt(Date.now() + Math.max(5, Math.round(s)) * 1000, state.settings, update);
+    if (state.settings.sound) unlockAudio();
+    askOnce();
     update((d) => startRest(d, s));
   };
   const adjust = (delta: number) =>
@@ -137,14 +158,15 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
   const { start, adjust, togglePause, skip } = useRestActions();
   const s = state.settings;
   const [busy, setBusy] = useState(false);
-  const [steps, setSteps] = useState(false);
+  const [support, setSupport] = useState<PushSupport>('ok');
+  useEffect(() => setSupport(pushSupport()), [s.restPush]);
+  const armed = useArmed();
   // the switch follows the account, but only this device can say if notifications reach it
   const [device, setDevice] = useState(true);
   useEffect(() => {
     if (s.restPush) void syncPush().then(setDevice);
   }, [s.restPush]);
   const pushOn = !!s.restPush && device;
-  useEffect(() => void prepareAlarm({ kind: s.soundType, volume: s.volume }), [s.soundType, s.volume]);
   const shown = active ? remaining : s.restDefault;
 
   const setPush = async (on: boolean) => {
@@ -154,11 +176,8 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
       return;
     }
     const sup = pushSupport();
-    if (sup === 'needs-install') {
-      setSteps(true);
-      return;
-    }
     if (sup === 'denied') {
+      setSupport('denied');
       toast('Notifications are blocked for TRAAX. Allow them in your phone settings', 'red');
       return;
     }
@@ -187,7 +206,10 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
         </button>
         <div className="text-center">
           <div className={cx('num text-[56px] leading-none tracking-tight', active && 'text-lime')}>{clock(shown)}</div>
-          <div className="mt-1 text-xs text-muted">{paused ? 'Paused' : running ? 'Resting' : 'Rest length'}</div>
+          <div className="mt-1 flex items-center justify-center gap-1 text-xs text-muted">
+            {armed && <BellRing size={12} className="text-lime" />}
+            <span>{paused ? 'Paused' : armed ? 'Rings outside TRAAX too' : running ? 'Resting' : 'Rest length'}</span>
+          </div>
         </div>
         <button className="grid h-12 w-12 place-items-center rounded-full bg-white/[0.08] transition-transform active:scale-90" onClick={() => adjust(15)} aria-label="Plus 15 seconds">
           <Plus size={20} />
@@ -224,61 +246,48 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
 
       <div>
         <div className="flex items-center gap-2 px-1 pb-2">
-          <BellRing size={15} className={pushOn || ringOn(s) ? 'text-lime' : 'text-muted'} />
+          <BellRing size={15} className={pushOn ? 'text-lime' : 'text-muted'} />
           <span className="text-sm font-semibold">When You Leave TRAAX</span>
         </div>
-        {!pushOn && !ringOn(s) && <p className="px-1 pb-2.5 text-xs text-amber">The timer is silent once you switch apps or lock your phone. Turn on one of these to hear it.</p>}
-        <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[22px] border border-white/[0.07] bg-raised/50">
-          <label className="flex items-center gap-3 px-4 py-3.5">
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">TRAAX Alarm</span>
-              <span className="block text-xs text-muted">Rings with the TRAAX tone. Keep the browser open in the background. Music from other apps pauses</span>
-            </span>
-            <Toggle
-              checked={ringOn(s)}
-              onChange={(v) => {
-                // turned on during a rest, this tap may start the sound for it
-                if (v && state.rest.endsAt) ringAt(state.rest.endsAt, { ...s, restRing: true, sound: true }, update);
-                update((d) => {
-                  d.settings.restRing = v;
-                  if (v) d.settings.sound = true;
-                });
-              }}
-              label="TRAAX Alarm"
-            />
-          </label>
-          <div>
-            <label className="flex items-center gap-3 px-4 py-3.5">
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Push Notifications</span>
-                <span className="block text-xs text-muted">Arrives even with TRAAX closed, with the sound of your phone. Your music keeps playing</span>
-              </span>
-              <Toggle checked={pushOn} onChange={(v) => void setPush(v)} label="Push Notifications" disabled={busy} />
-            </label>
-            {pushOn && (
-              <div className="px-4 pb-3.5">
-                <button
-                  className="btn-ghost h-10 w-full text-sm"
-                  onClick={() => {
-                    void testPush(readLang()).catch(() => undefined);
-                    toast('Lock your phone now. The test arrives in a few seconds', 'cyan');
-                  }}
-                >
-                  Send a test
-                </button>
-              </div>
-            )}
-            {steps && !pushOn && (
-              <ol className="grid gap-2 px-4 pb-4 text-sm text-zinc-300">
-                {['Tap Share in Safari, then Add to Home Screen', 'Open TRAAX from the new icon and sign in', 'Start a rest there and turn on Push Notifications'].map((t, i) => (
+        <div className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-raised/50">
+          {support === 'needs-install' ? (
+            <div className="p-4">
+              <p className="font-semibold">Hear the timer over your music</p>
+              <p className="mt-0.5 text-xs text-muted">Safari goes quiet when you switch apps or lock your phone. From the Home Screen TRAAX rings and your music keeps playing.</p>
+              <ol className="mt-3.5 grid gap-2.5 text-sm text-zinc-300">
+                {['Open Share in Safari, then tap Add to Home Screen', 'Open TRAAX from the new icon and sign in', 'Start a rest there and allow notifications'].map((t, i) => (
                   <li key={t} className="flex items-center gap-3">
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime text-xs font-bold text-obsidian">{i + 1}</span>
                     <span>{t}</span>
                   </li>
                 ))}
               </ol>
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <label className="flex items-center gap-3 px-4 py-3.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Push Notifications</span>
+                  <span className="block text-xs text-muted">{support === 'denied' ? 'Blocked on this device. Allow TRAAX under Notifications in your phone settings' : 'Rings with another app open or the screen locked. Your music keeps playing'}</span>
+                </span>
+                <Toggle checked={pushOn} onChange={(v) => void setPush(v)} label="Push Notifications" disabled={busy} />
+              </label>
+              {pushOn && (
+                <div className="px-4 pb-3.5">
+                  <button
+                    className="btn-ghost h-10 w-full text-sm"
+                    onClick={() => {
+                      void testPush(readLang()).catch(() => undefined);
+                      toast('Play a song and lock your phone now. The test arrives in a few seconds', 'cyan');
+                    }}
+                  >
+                    Send a test
+                  </button>
+                  <p className="mt-2 text-center text-xs text-muted">Silent mode and Focus on your phone mute it</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -332,6 +341,7 @@ export function RestIsland() {
   const { remaining, running, paused, duration, active } = useRest();
   const { skip } = useRestActions();
   const [big, setBig] = useState(false);
+  const armed = useArmed();
   const sheet = useSheetOpen();
   useEffect(() => {
     if (!active) setBig(false);
@@ -364,7 +374,10 @@ export function RestIsland() {
           <div className="relative flex flex-1 items-center justify-center">
             <div className="text-center">
               <div className="num text-[58px] leading-none text-lime">{clock(remaining)}</div>
-              <div className="mt-1 text-sm text-zinc-400">{paused ? 'Paused' : running ? 'Rest' : ''}</div>
+              <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-zinc-400">
+                {armed && <BellRing size={13} className="text-lime" />}
+                <span>{paused ? 'Paused' : running ? 'Rest' : ''}</span>
+              </div>
             </div>
             <button
               onClick={(e) => {
@@ -401,8 +414,8 @@ export function RestIsland() {
 /**
  * Runs the rest in the app. While counting down TRAAX plays nothing, so Spotify or Apple Music
  * keep playing. The beeps at the end are short and mixed on top of the music. With another app
- * open or the phone locked the page is paused. Then the TRAAX alarm file rings, a push
- * notification from the server arrives, or both, whatever the person turned on.
+ * open or the phone locked the page is paused, so the server sends a notification at the end.
+ * The phone plays it over the music, the way it does for every app.
  */
 export function RestWatcher() {
   const { state, update } = useStore();
@@ -410,8 +423,6 @@ export function RestWatcher() {
   const endsAt = state.rest.endsAt;
   const settingsRef = useRef(state.settings);
   settingsRef.current = state.settings;
-  const endsRef = useRef(endsAt);
-  endsRef.current = endsAt;
 
   // countdown beeps and the finish tone, only while TRAAX is on screen
   useEffect(() => {
@@ -424,13 +435,19 @@ export function RestWatcher() {
         timers.push(
           window.setTimeout(() => {
             const s = settingsRef.current;
-            if (s.sound && !alarmActive() && document.visibilityState === 'visible') playCountdownBeep(s.volume);
+            if (s.sound && document.visibilityState === 'visible') void playCountdownBeep(s.volume);
           }, at),
         );
     }
     const fire = () => {
       const s = settingsRef.current;
-      if (s.sound && !alarmActive() && document.visibilityState === 'visible') playRestAlert(s.soundType, s.volume);
+      const onScreen = document.visibilityState === 'visible';
+      // coming back long after the end shows the card, the notification has rung by then
+      const rings = s.sound && onScreen && Date.now() - endsAt < RING_MS;
+      void (rings ? playRestAlert(s.soundType, s.volume) : Promise.resolve(!s.sound)).then((ok) => {
+        // when TRAAX cannot make a sound here, the notification stays on and rings instead
+        if (ok && onScreen) cancelRestPush();
+      });
       if ('vibrate' in navigator) {
         try {
           navigator.vibrate([180, 120, 180, 120, 180]);
@@ -439,7 +456,7 @@ export function RestWatcher() {
         }
       }
       update((d) => {
-        if (d.rest.endsAt === endsAt) d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: Date.now() };
+        if (d.rest.endsAt === endsAt) d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: endsAt };
       });
       toast('Rest complete. Next set!', 'lime');
     };
@@ -450,40 +467,25 @@ export function RestWatcher() {
 
   // the server push for a locked phone follows the timer
   const restPush = !!state.settings.restPush;
+  const alertAt = state.rest.alertAt;
   useEffect(() => {
     if (!restPush) return;
-    if (endsAt && endsAt > Date.now() + 1500) void armRestPush(endsAt, readLang());
-    // with TRAAX in the background the alarm may ring while nobody sees the page, keep the notification
-    else if (document.visibilityState === 'visible') void cancelRestPush();
-  }, [endsAt, restPush]);
+    if (endsAt) {
+      if (endsAt > Date.now() + 1500) armRestPush(endsAt, readLang());
+    } else if (alertAt === null) cancelRestPush(); // paused, skipped or the card was closed
+  }, [endsAt, alertAt, restPush]);
   useEffect(() => {
     if (restPush) void syncPush();
   }, [restPush]);
 
-  // the alarm file follows the timer too, plus and minus, pause and skip
-  const alertAt = state.rest.alertAt;
-  const { restRing, sound, soundType, volume } = state.settings;
-  const ring = ringOn({ restRing, sound, soundType, volume });
+  // after a reload the browser wants one tap before TRAAX may beep, only needed during a rest
   useEffect(() => {
-    if (ring) void prepareAlarm({ kind: soundType, volume });
-  }, [ring, soundType, volume]);
-  useEffect(() => {
-    if (ring && endsAt) {
-      if (endsAt > Date.now()) ringAt(endsAt, settingsRef.current, update);
-    } else if (!ring || alertAt === null) disarmAlarm();
-  }, [ring, endsAt, alertAt, update]);
-
-  useEffect(() => {
-    const unlock = () => {
-      mixWithOtherAudio();
-      unlockAudio();
-      // after a reload the phone refuses the alarm until the first tap
-      const end = endsRef.current;
-      if (end && end > Date.now() && !alarmActive()) ringAt(end, settingsRef.current, update);
-    };
+    mixWithOtherAudio();
+    if (!endsAt) return;
+    const unlock = () => settingsRef.current.sound && unlockAudio();
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
-  }, [update]);
+  }, [endsAt]);
 
   return null;
 }
@@ -510,7 +512,7 @@ export function RestAlertModal() {
     const t = window.setInterval(() => {
       const s = settings.current;
       if (Date.now() - alertAt > RING_MS) return;
-      if (s.sound && !alarmActive() && document.visibilityState === 'visible') playRestAlert(s.soundType, s.volume);
+      if (s.sound && document.visibilityState === 'visible') void playRestAlert(s.soundType, s.volume);
     }, 2200);
     return () => window.clearInterval(t);
   }, [alertAt, update]);

@@ -339,8 +339,6 @@ export interface Settings {
   notifications: boolean;
   /** Countdown beeps in the last three seconds of a rest */
   countdown?: boolean;
-  /** The TRAAX tone also rings when another app is open, it pauses music from other apps */
-  restRing?: boolean;
   /** Push notification when a rest ends while the phone is locked */
   restPush?: boolean;
 }

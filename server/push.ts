@@ -56,7 +56,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** One function run waits at most this long, a longer rest hands over to a fresh run. */
 const HOP_MS = 240_000;
 /** TRAAX on screen rings itself and calls the push off, this leaves it the time to do so. */
-const GRACE_MS = 1000;
+const GRACE_MS = 1500;
 
 type Lang = 'en' | 'id';
 const langOf = (v: unknown): Lang => (v === 'id' ? 'id' : 'en');
