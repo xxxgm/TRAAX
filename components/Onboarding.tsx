@@ -9,6 +9,8 @@ import { Wordmark } from './Logo';
 import EdgeBlurMarqueeHero from './ui/edge-blur-marquee-hero';
 import { SplitText } from './motion';
 import { LangSwitch } from './LangSwitch';
+import '@fontsource-variable/outfit';
+import '@fontsource-variable/plus-jakarta-sans';
 
 type Boot = ReturnType<typeof useBoot>;
 
@@ -80,7 +82,7 @@ export function Onboarding({ boot }: { boot: Boot }) {
       >
         <div className="mx-auto max-h-[calc(100dvh-40px)] w-full overflow-y-auto no-scrollbar">
           {intro ? (
-            <div key="intro" className="flex flex-col items-center text-center animate-page-in">
+            <div key="intro" className="welcome flex flex-col items-center text-center animate-page-in">
               <LangSwitch long className="mb-6" />
               <Wordmark height={20} />
               <h1 className="display-i mt-7 text-[46px] leading-[1.04] md:text-[76px]" translate="no">
