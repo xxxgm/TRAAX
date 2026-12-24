@@ -55,7 +55,7 @@ export function Logo({ size = 18, className }: { size?: number; className?: stri
   );
 }
 
-/** Rounded app tile, deep teal like the app icon. */
+/** Rounded app tile, black with a soft slanted light like the app icon. */
 export function AppIcon({ size = 72 }: { size?: number }) {
   return (
     <span
@@ -63,8 +63,8 @@ export function AppIcon({ size = 72 }: { size?: number }) {
       style={{
         width: size,
         height: size,
-        background: 'radial-gradient(120% 120% at 30% 20%, #1F5A52 0%, #0F3F3F 55%, #071F1F 100%)',
-        boxShadow: '0 18px 50px rgba(15,63,63,.55), inset 0 1px 0 rgba(255,255,255,.08)',
+        background: 'linear-gradient(112deg, #090909 0%, #171717 28%, #2E2E2E 50%, #171717 72%, #060606 100%)',
+        boxShadow: '0 18px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08)',
       }}
     >
       <Monogram size={size * 0.5} />
