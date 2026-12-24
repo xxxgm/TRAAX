@@ -7,7 +7,7 @@ import { entriesFromLog, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { WorkoutLog } from '@/lib/types';
-import { addDays, cx, dayKey, daysBetween, dayStreak, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, weeklyStreaks, workoutDistance, workoutKind } from '@/lib/utils';
+import { addDays, courtDetail, cx, dayKey, daysBetween, dayStreak, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, weeklyStreaks, workoutDistance, workoutKind } from '@/lib/utils';
 import { BarChart } from '../charts';
 import { Modal, Pill, useToast } from '../ui';
 
@@ -270,7 +270,7 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
                           : e.racket
                             ? e.racket.sets.map((s) => s.join('-')).join(', ')
                             : e.court
-                              ? `${e.court.points} pts · ${e.court.sprints} sprints`
+                              ? courtDetail(e.court)
                               : e.golf
                                 ? `${e.golf.strokes.reduce((a, b) => a + b, 0)} strokes`
                                 : `${e.durationMin ?? 0} min`;

@@ -89,6 +89,10 @@ function settleLive(e: WorkoutEntry, now: number) {
     e.cardio.tracking = false;
     e.cardio.startedAt = null;
   }
+  if (e.court?.startedAt) {
+    e.court.durationSec += Math.max(0, Math.round((now - e.court.startedAt) / 1000));
+    e.court.startedAt = null;
+  }
 }
 
 export function finishWorkout(d: AppState): WorkoutLog | null {
@@ -103,7 +107,6 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
       const ex = findExercise(e.exerciseId, d.customExercises);
       if (ex.track === 'strength' || ex.track === 'bodyweight') return e.sets.length > 0;
       if (e.cardio) return e.cardio.durationSec > 0 || e.cardio.distanceKm > 0;
-      if (e.court) return e.court.durationSec > 0 || e.court.points > 0 || e.court.sprints > 0;
       if (e.golf) return e.golf.strokes.some((x) => x > 0);
       return true;
     });
@@ -115,6 +118,8 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
     e.cardio = { ...e.cardio, segments: total > 400 ? segs.map((s) => downsample(s, Math.max(2, Math.round((s.length / total) * 400)))) : segs };
   }
   const elapsed = Math.max(60, Math.round((now - a.startedAt) / 1000));
+  // a match played without starting its timer lasted as long as the session
+  if (entries.length === 1 && entries[0].court && !entries[0].court.durationSec) entries[0].court = { ...entries[0].court, durationSec: elapsed };
   const sumMin = entries.reduce((acc, e) => acc + entryMinutes(e), 0);
   const durationSec = Math.max(elapsed, Math.round(sumMin * 60 * 0.6));
   const kg = bodyWeight(d);

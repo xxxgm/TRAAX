@@ -55,20 +55,30 @@ async function sendTo(userId: string, payload: Record<string, unknown>) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** One function run waits at most this long, a longer rest hands over to a fresh run. */
 const HOP_MS = 240_000;
+/** TRAAX on screen rings itself and calls the push off, this leaves it the time to do so. */
+const GRACE_MS = 1000;
 
-function schedule(origin: string, userId: string, token: string, fireAt: number) {
+type Lang = 'en' | 'id';
+const langOf = (v: unknown): Lang => (v === 'id' ? 'id' : 'en');
+const TEXT = {
+  en: { rest: ['Rest is over', 'Time for your next set.'], test: ['TRAAX notifications are on', 'You will get a ping like this when your rest ends.'] },
+  id: { rest: ['Istirahat selesai', 'Waktunya set berikutnya.'], test: ['Notifikasi TRAAX sudah aktif', 'Kamu akan dapat notifikasi seperti ini saat istirahat selesai.'] },
+};
+
+function schedule(origin: string, userId: string, token: string, fireAt: number, lang: Lang) {
   after(async () => {
     const wait = fireAt - Date.now();
     if (wait > HOP_MS) {
       await sleep(HOP_MS);
       const k = await keys();
-      await fetch(`${origin}/api/push/rest/relay`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-traax-relay': k.relay }, body: JSON.stringify({ userId, token }) }).catch(() => undefined);
+      await fetch(`${origin}/api/push/rest/relay`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-traax-relay': k.relay }, body: JSON.stringify({ userId, token, lang }) }).catch(() => undefined);
       return;
     }
     if (wait > 0) await sleep(wait);
     const row = await one<{ token: string }>(`DELETE FROM rest_push WHERE user_id = $1 AND token = $2 RETURNING token`, [userId, token]);
     if (!row) return; // the rest was stopped, paused or replaced
-    await sendTo(userId, { kind: 'rest', title: 'Rest is over', body: 'Time for your next set.', url: '/workout' });
+    const [title, body] = TEXT[lang].rest;
+    await sendTo(userId, { kind: 'rest', title, body, url: '/workout' });
   });
 }
 
@@ -113,9 +123,9 @@ export function registerPush(route: RouteFn) {
     await q(
       `INSERT INTO rest_push (user_id, fire_at, token) VALUES ($1, to_timestamp($2 / 1000.0), $3)
        ON CONFLICT (user_id) DO UPDATE SET fire_at = EXCLUDED.fire_at, token = EXCLUDED.token`,
-      [u.id, endsAt, token],
+      [u.id, endsAt + GRACE_MS, token],
     );
-    schedule(new URL(req.url).origin, u.id, token, endsAt);
+    schedule(new URL(req.url).origin, u.id, token, endsAt + GRACE_MS, langOf(b.lang));
     return json({ armed: true });
   });
 
@@ -133,14 +143,19 @@ export function registerPush(route: RouteFn) {
     const userId = String(b.userId ?? '');
     const token = String(b.token ?? '');
     const row = await one<{ fire_at: string }>(`SELECT fire_at FROM rest_push WHERE user_id = $1 AND token = $2`, [userId, token]);
-    if (row) schedule(new URL(req.url).origin, userId, token, new Date(row.fire_at).getTime());
+    if (row) schedule(new URL(req.url).origin, userId, token, new Date(row.fire_at).getTime(), langOf(b.lang));
     return json({ ok: true });
   });
 
-  /** A test push from Settings, so people can check notifications reach their phone. */
+  /** A test push a few seconds later, so people can lock the phone and hear whether it arrives. */
   route('POST', '/api/push/test', async (req) => {
     const u = await requireUser(req);
-    await sendTo(u.id, { kind: 'test', title: 'TRAAX notifications are on', body: 'You will get a ping like this when your rest ends.', url: '/workout' });
+    const b = await readJson(req);
+    const [title, body] = TEXT[langOf(b.lang)].test;
+    after(async () => {
+      await sleep(6000);
+      await sendTo(u.id, { kind: 'test', title, body, url: '/workout' });
+    });
     return json({ ok: true });
   });
 }

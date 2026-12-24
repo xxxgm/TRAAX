@@ -6,7 +6,7 @@ import { api, errorText } from '@/lib/api';
 import { readVideo, uploadPostVideo, type VideoPick } from '@/lib/postVideo';
 import { useStore } from '@/lib/store';
 import type { Post } from '@/lib/types';
-import { cx } from '@/lib/utils';
+import { cx, isWorkoutPost } from '@/lib/utils';
 import { DualCamera, type DualShot } from './DualCamera';
 import { Modal, Toggle, useToast } from './ui';
 
@@ -39,7 +39,7 @@ function EditBody({ post, onClose }: { post: Post; onClose: () => void }) {
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const isWorkout = post.exercises.length > 0;
+  const isWorkout = isWorkoutPost(post);
   const hadMedia = !!post.media?.includes('a') || !!post.video;
 
   const preview =

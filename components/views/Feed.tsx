@@ -10,7 +10,7 @@ import { toFriend } from '@/lib/seed';
 import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
-import { addDays, cx, fmtNum, startOfWeek, timeAgo, uid } from '@/lib/utils';
+import { addDays, cx, fmtNum, isWorkoutPost, startOfWeek, timeAgo, uid } from '@/lib/utils';
 import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
 import { LiveMutuals } from '../LiveTracking';
 import { WorkoutRecap } from '../WorkoutRecap';
@@ -261,7 +261,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
         )}
         {posts.map((p, i) => {
           const a = person(p.author);
-          const isStatus = p.exercises.length === 0;
+          const isStatus = !isWorkoutPost(p);
           return (
             <Reveal key={p.id} delay={Math.min(i, 4)}>
               <article className={cx('card overflow-hidden', leaving === p.id && 'pointer-events-none animate-post-out')}>
@@ -356,7 +356,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                     />
                   </button>
                 )}
-                {!isStatus && (
+                {!isStatus && p.exercises.length > 0 && (
                   <button className="block w-full border-y border-white/[0.05] text-left" onClick={() => setDetail(p.id)} aria-label="Open workout recap">
                     <WorkoutRecap data={p} maxRows={3} stats={false} />
                   </button>

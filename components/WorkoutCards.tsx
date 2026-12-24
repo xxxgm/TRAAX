@@ -781,18 +781,19 @@ export function GolfBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
 export function CourtBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exercise; upd: Upd }) {
   const now = useNow(1000);
   const c = entry.court!;
-  const [runningSince, setRunningSince] = useState<number | null>(null);
-  const live = runningSince ? (now - runningSince) / 1000 : 0;
+  const runningSince = c.startedAt ?? null;
+  const live = runningSince ? Math.max(0, (now - runningSince) / 1000) : 0;
   const dur = c.durationSec + live;
   const isBasket = ex.id === 'basketball';
   const isVolley = ex.id === 'volleyball';
-  const toggle = () => {
-    if (runningSince) {
-      const add = Math.round((Date.now() - runningSince) / 1000);
-      upd((e) => (e.court!.durationSec += add));
-      setRunningSince(null);
-    } else setRunningSince(Date.now());
-  };
+  const toggle = () =>
+    upd((e) => {
+      const k = e.court!;
+      if (k.startedAt) {
+        k.durationSec += Math.max(0, Math.round((Date.now() - k.startedAt) / 1000));
+        k.startedAt = null;
+      } else k.startedAt = Date.now();
+    });
   const intensity = Math.min(1, c.sprints / Math.max(1, dur / 60) / 1.2);
   return (
     <div className="grid gap-3 md:grid-cols-[1fr_170px]">

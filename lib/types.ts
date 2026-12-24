@@ -110,6 +110,8 @@ export interface CourtData {
   sprints: number;
   assists: number;
   durationSec: number;
+  /** Set while the match timer runs, so it survives leaving the page */
+  startedAt?: number | null;
 }
 
 export interface WorkoutEntry {
@@ -270,7 +272,7 @@ export interface Post {
   /** The photo or video is only for mutuals, even on a public post */
   mediaPrivacy?: 'mutuals';
   /** The TRAAX card picked before posting, shown the same way in the feed */
-  card?: { v: 'stats' | 'hero' | 'run' | 'pr' | 'list'; sets?: number; prs?: string[] };
+  card?: { v: 'photo' | 'stats' | 'hero' | 'run' | 'pr' | 'list'; sets?: number; prs?: string[] };
 }
 
 export type NotificationKind = 'mutual' | 'pr' | 'invite' | 'system';
@@ -337,6 +339,8 @@ export interface Settings {
   notifications: boolean;
   /** Countdown beeps in the last three seconds of a rest */
   countdown?: boolean;
+  /** The TRAAX tone also rings when another app is open, it pauses music from other apps */
+  restRing?: boolean;
   /** Push notification when a rest ends while the phone is locked */
   restPush?: boolean;
 }

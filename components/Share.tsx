@@ -6,7 +6,7 @@ import { findExercise } from '@/lib/exercises';
 import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
-import { workoutDistance, workoutKind } from '@/lib/utils';
+import { courtDetail, workoutDistance, workoutKind } from '@/lib/utils';
 import { downsample } from '@/lib/gps';
 import { DualCamera, DualPhoto, type DualShot } from './DualCamera';
 import { RouteCard } from './LiveTracking';
@@ -24,7 +24,7 @@ export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeo
     } else if (e.cardio) detail = `${e.cardio.distanceKm.toFixed(1)} km · ${Math.round(e.cardio.durationSec / 60)} min`;
     else if (e.racket) detail = `${e.racket.sets.map((s) => s.join('-')).join(', ')}`;
     else if (e.golf) detail = `${e.golf.strokes.reduce((a, b) => a + b, 0)} strokes`;
-    else if (e.court) detail = `${e.court.points} pts · ${e.court.sprints} sprints`;
+    else if (e.court) detail = courtDetail(e.court);
     else if (e.durationMin) detail = `${e.durationMin} min`;
     return { name: ex.name, detail };
   });

@@ -1,5 +1,5 @@
 import { findExercise } from './exercises';
-import type { Category, Exercise, Muscle, WorkoutEntry, WorkoutLog } from './types';
+import type { Category, CourtData, Exercise, Muscle, Post, WorkoutEntry, WorkoutLog } from './types';
 
 export function uid(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-4)}`;
@@ -153,6 +153,16 @@ export function workoutKind(w: WorkoutLog, custom: Exercise[] = []): 'gym' | 'ca
   const other = c.has('cardio') || c.has('sports');
   if (gym && other) return 'both';
   return gym ? 'gym' : 'cardio';
+}
+
+/** Points and sprints when they were counted, otherwise how long the match was. */
+export function courtDetail(c: CourtData): string {
+  return c.points || c.sprints || !c.durationSec ? `${c.points} pts · ${c.sprints} sprints` : `${Math.max(1, Math.round(c.durationSec / 60))} min`;
+}
+
+/** A shared workout, also when no exercise was logged. A status post has no card and no time. */
+export function isWorkoutPost(p: Pick<Post, 'exercises' | 'card' | 'durationMin'>): boolean {
+  return p.exercises.length > 0 || !!p.card || p.durationMin > 0;
 }
 
 export function workoutDistance(w: WorkoutLog): number {

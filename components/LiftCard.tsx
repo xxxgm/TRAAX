@@ -8,16 +8,17 @@ import { api, errorText } from '@/lib/api';
 import { uploadMedia } from '@/lib/chat';
 import { downsample } from '@/lib/gps';
 import { readVideo, uploadPostVideo, type VideoPick } from '@/lib/postVideo';
+import { readLang, translate, useLang } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
 import { cx, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
-import { coverDraw, DualCamera, loadImage, roundRect, routePoints, runPace, runTime, saveBlob, WORDMARK_SVG, type DualShot } from './DualCamera';
+import { composeDual, coverDraw, DualCamera, emojiOnly, loadImage, roundRect, routePoints, runPace, runTime, saveBlob, WORDMARK_SVG, type DualShot } from './DualCamera';
 import { Wordmark } from './Logo';
 import { describeEntries } from './Share';
 import { Avatar, avatarUrl, Modal, Toggle, useToast } from './ui';
 
-export type VariantId = 'stats' | 'hero' | 'run' | 'pr' | 'list';
-export const CARD_VARIANTS: VariantId[] = ['stats', 'hero', 'run', 'pr', 'list'];
+export type VariantId = 'photo' | 'stats' | 'hero' | 'run' | 'pr' | 'list';
+export const CARD_VARIANTS: VariantId[] = ['photo', 'stats', 'hero', 'run', 'pr', 'list'];
 
 export interface CardData {
   title: string;
@@ -56,13 +57,58 @@ function hero(d: CardData): { v: string; l: string } {
   return { v: `${d.durationMin} MIN`, l: 'Total time' };
 }
 
+/** The line under the name on a photo, the duration and for a run also its distance. */
+function photoLine(d: CardData): string {
+  const time = `${d.durationMin} ${d.durationMin === 1 ? 'minute' : 'minutes'}`;
+  return d.distanceKm > 0 ? `${d.distanceKm.toFixed(2)} km · ${time}` : time;
+}
+
+/** A match or an empty session has no sets, weight or distance, only a name and a time. */
+const timeOnly = (d: CardData) => d.sets === 0 && d.volume === 0 && d.distanceKm === 0;
+
 // ---------------------------------------------------------------- the card itself
+/** The photo as it was taken, with the name and duration right above the wordmark. */
+function PhotoFace({ d, shot, video, className, live }: { d: CardData; shot: DualShot | null; video: VideoPick | null; className?: string; live: boolean }) {
+  return (
+    <div data-card="photo" className={cx('relative w-full overflow-hidden bg-[#07110e] text-white [container-type:inline-size]', video ? 'aspect-[9/16]' : 'aspect-[3/4]', className)}>
+      {video ? (
+        live ? (
+          <video src={video.url} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          video.posterUrl && <img src={video.posterUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        )
+      ) : (
+        shot && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={shot.a} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            {shot.b && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shot.b} alt="" className="absolute left-[3.15cqw] top-[3.15cqw] aspect-[3/4] w-[29.1cqw] rounded-[3.7cqw] border-[0.55cqw] border-black bg-black object-cover shadow-xl" />
+            )}
+          </>
+        )
+      )}
+      <div className="absolute inset-x-0 bottom-0 h-[57cqw] bg-gradient-to-t from-black/60 to-transparent" />
+      <div className="absolute inset-x-[7cqw] bottom-[10.9cqw] flex flex-col items-center text-center uppercase" style={{ textShadow: '0 .3cqw 1.7cqw rgba(0,0,0,.45)', fontFamily: "'Outfit Variable', 'Plus Jakarta Sans Variable', sans-serif" }}>
+        <div className={cx('max-w-full truncate font-semibold', emojiOnly(d.title) ? 'text-[6.85cqw] leading-[1.2]' : 'text-[4.26cqw] leading-[1.25]')} translate="no">
+          {d.title}
+        </div>
+        <div className="text-[3.43cqw] font-medium leading-[1.25]">{photoLine(d)}</div>
+        <Wordmark height={0} className="wm-solid mt-[4.65cqw] h-[6cqw] w-auto" />
+      </div>
+    </div>
+  );
+}
+
 /** The card as shown on screen. Sizes follow the card width, so the small preview matches. */
 export function CardFace({ variant, d, shot, video, className, live = true }: { variant: VariantId; d: CardData; shot: DualShot | null; video: VideoPick | null; className?: string; live?: boolean }) {
+  if (variant === 'photo' && (shot || video)) return <PhotoFace d={d} shot={shot} video={video} className={className} live={live} />;
   const pts = d.route.length > 1 ? routePoints(d.route, 100, 56) : [];
   const shade = { textShadow: '0 2px 16px rgba(0,0,0,.45)' };
   return (
-    <div className={cx('relative aspect-[9/16] w-full overflow-hidden bg-[#07110e] text-white [container-type:inline-size]', className)}>
+    <div data-card={variant} className={cx('relative w-full overflow-hidden bg-[#07110e] text-white [container-type:inline-size]', shot && !video ? 'aspect-[3/4]' : 'aspect-[9/16]', className)}>
       {video ? (
         live ? (
           <video src={video.url} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
@@ -76,7 +122,7 @@ export function CardFace({ variant, d, shot, video, className, live = true }: { 
           <img src={shot.a} alt="" className="absolute inset-0 h-full w-full object-cover" />
           {shot.b && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={shot.b} alt="" className="absolute right-[5cqw] top-[15cqw] aspect-[3/4] w-[26cqw] rounded-[4cqw] border-[0.8cqw] border-black object-cover shadow-xl" />
+            <img src={shot.b} alt="" className="absolute left-[3.15cqw] top-[3.15cqw] aspect-[3/4] w-[29.1cqw] rounded-[3.7cqw] border-[0.55cqw] border-black bg-black object-cover shadow-xl" />
           )}
         </>
       ) : (
@@ -88,7 +134,9 @@ export function CardFace({ variant, d, shot, video, className, live = true }: { 
         </div>
       )}
       <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
-      <div className="absolute right-[5cqw] top-[5cqw] text-[2.9cqw] font-semibold uppercase tracking-[0.32em] text-white/85">TRAAX Card</div>
+      {/* a dark corner so the label reads on a bright sky */}
+      {(shot || video) && <div className="absolute right-0 top-0 h-[34cqw] w-[70cqw]" style={{ background: 'radial-gradient(100% 100% at 100% 0%, rgba(0,0,0,.62), transparent)' }} />}
+      <div className="absolute right-[5cqw] top-[5cqw] text-[2.9cqw] font-semibold uppercase tracking-[0.32em] text-white/90">TRAAX Card</div>
 
       <div className="absolute inset-x-[7cqw] bottom-[9cqw]" style={shade}>
         {variant === 'run' && pts.length > 1 && (
@@ -159,9 +207,21 @@ export function CardFace({ variant, d, shot, video, className, live = true }: { 
 
 // ---------------------------------------------------------------- the card as an image
 export async function composeCard(variant: VariantId, d: CardData, shot: DualShot | null, poster: Blob | null): Promise<Blob> {
+  if (variant === 'photo') {
+    const src = poster ? URL.createObjectURL(poster) : shot?.a;
+    if (!src) return composeCard('stats', d, shot, poster);
+    try {
+      return await composeDual(src, poster ? null : shot?.b, null, { title: d.title, line: translate(photoLine(d), readLang()) }, !!poster);
+    } finally {
+      if (poster) URL.revokeObjectURL(src);
+    }
+  }
+  // a photo keeps its own 3:4 shape so nothing is cut off, a video poster and the plain card are 9:16
   const W = 1080;
-  const H = 1920;
+  const H = shot && !poster ? 1440 : 1920;
   const u = W / 100; // one cqw
+  const lang = readLang();
+  const tr = (s: string) => translate(s, lang);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -189,15 +249,15 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
     ctx.fillRect(0, 0, W, H);
   }
   if (inset) {
-    const iw = 26 * u;
+    const iw = 28 * u;
     const ih = iw * (4 / 3);
-    const x = W - 5 * u - iw;
-    const y = 15 * u;
+    const x = 3.7 * u;
+    const y = 3.7 * u;
     ctx.save();
-    roundRect(ctx, x - 0.8 * u, y - 0.8 * u, iw + 1.6 * u, ih + 1.6 * u, 4.6 * u);
+    roundRect(ctx, x - 0.55 * u, y - 0.55 * u, iw + 1.1 * u, ih + 1.1 * u, 3.7 * u);
     ctx.fillStyle = '#000';
     ctx.fill();
-    roundRect(ctx, x, y, iw, ih, 4 * u);
+    roundRect(ctx, x, y, iw, ih, 3.15 * u);
     ctx.clip();
     coverDraw(ctx, inset, x, y, iw, ih);
     ctx.restore();
@@ -209,7 +269,19 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
   ctx.fillStyle = sh;
   ctx.fillRect(0, H * 0.3, W, H * 0.7);
 
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  if (bg) {
+    // a dark corner so the label reads on a bright sky
+    ctx.save();
+    ctx.translate(W, 0);
+    ctx.scale(70, 34);
+    const r = ctx.createRadialGradient(0, 0, 0, 0, 0, u);
+    r.addColorStop(0, 'rgba(0,0,0,.62)');
+    r.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(-u, 0, u, u);
+    ctx.restore();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
   ctx.font = `600 ${2.9 * u}px ${family}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
@@ -224,8 +296,11 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
   ctx.shadowBlur = 24;
   const x0 = 7 * u;
   let y = H - 9 * u;
-  const text = (t: string, size: number, weight: number, color = '#fff', x = x0, align: CanvasTextAlign = 'left') => {
+  const text = (t: string, size: number, weight: number, color = '#fff', x = x0, align: CanvasTextAlign = 'left', max = 0) => {
     ctx.font = `${weight} ${size * u}px ${family}`;
+    // a long value gets smaller instead of running into its neighbour or off the card
+    const w = max ? ctx.measureText(t).width : 0;
+    if (w > max) ctx.font = `${weight} ${(size * u * max) / w}px ${family}`;
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.fillText(t, x, y);
@@ -233,33 +308,35 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
   const colW = 43 * u;
   if (variant === 'stats') {
     const s = stats(d);
-    for (let row = 1; row >= 0; row--) {
-      text(s[row * 2].v, 7.6, 700);
-      text(s[row * 2 + 1].v, 7.6, 700, '#fff', x0 + colW);
+    // a session without sets has three figures, so the last row can hold one
+    for (let row = Math.ceil(s.length / 2) - 1; row >= 0; row--) {
+      const pair = s.slice(row * 2, row * 2 + 2);
+      pair.forEach((it, i) => text(tr(it.v), 7.6, 700, '#fff', x0 + i * colW));
       y -= 8.6 * u;
-      text(s[row * 2].l, 3.7, 500, 'rgba(255,255,255,.85)');
-      text(s[row * 2 + 1].l, 3.7, 500, 'rgba(255,255,255,.85)', x0 + colW);
+      pair.forEach((it, i) => text(tr(it.l), 3.7, 500, 'rgba(255,255,255,.85)', x0 + i * colW));
       y -= 6 * u;
     }
     y -= 1 * u;
   } else if (variant === 'hero') {
     const h = hero(d);
-    text(h.l, 3.9, 500, 'rgba(255,255,255,.85)');
+    text(tr(h.l), 3.9, 500, 'rgba(255,255,255,.85)');
     y -= 6 * u;
-    text(h.v, 16, 700);
+    text(tr(h.v), 16, 700);
     y -= 19 * u;
   } else if (variant === 'run') {
     const s = stats(d).slice(0, 3);
-    s.forEach((it, i) => text(it.v, 6, 700, '#fff', x0 + i * 29 * u));
+    y -= 3 * u; // the third figure sits above the wordmark
+    s.forEach((it, i) => text(tr(it.v), 6, 700, '#fff', x0 + i * 29 * u, 'left', 26 * u));
     y -= 7 * u;
-    s.forEach((it, i) => text(it.l, 3.4, 500, 'rgba(255,255,255,.85)', x0 + i * 29 * u));
+    s.forEach((it, i) => text(tr(it.l), 3.4, 500, 'rgba(255,255,255,.85)', x0 + i * 29 * u));
     y -= 6 * u;
   } else if (variant === 'pr') {
+    y -= 3 * u; // clear of the wordmark
     if (d.prs.length > 1) {
-      text(`+${d.prs.length - 1} more`, 3.6, 400, 'rgba(255,255,255,.8)');
+      text(tr(`+${d.prs.length - 1} more`), 3.6, 400, 'rgba(255,255,255,.8)');
       y -= 6 * u;
     }
-    text(d.prs[0] ?? '', 6.4, 700);
+    text(d.prs[0] ?? '', 6.4, 700, '#fff', x0, 'left', W - 2 * x0);
     y -= 9 * u;
     ctx.shadowBlur = 0;
     ctx.font = `700 ${3.4 * u}px ${family}`;
@@ -273,7 +350,7 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
   } else if (variant === 'list') {
     const rows = d.exercises.slice(0, 5);
     if (d.exercises.length > 5) {
-      text(`+${d.exercises.length - 5} more`, 3.5, 400, 'rgba(255,255,255,.75)');
+      text(tr(`+${d.exercises.length - 5} more`), 3.5, 400, 'rgba(255,255,255,.75)');
       y -= 6.6 * u;
     }
     for (let i = rows.length - 1; i >= 0; i--) {
@@ -325,28 +402,36 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
   const route = useMemo(() => downsample(segs.flat(), 250), [segs]);
   const sportish = log.entries.some((e) => e.racket || e.court || e.golf);
   const exercises = useMemo(() => describeEntries(log, state.customExercises), [log, state.customExercises]);
-  const d: CardData = {
-    title: log.title,
-    cardio: kind === 'cardio' || (kind !== 'gym' && dist > 0),
+  // the workout exactly as it will be posted. The preview is drawn from this same data by the
+  // same function as the feed, so the card in the feed cannot differ from the one shown here
+  const fields = {
+    title: log.title.trim().slice(0, 120),
+    kind: (kind === 'gym' || kind === 'both' ? 'gym' : sportish ? 'sports' : 'cardio') as Post['kind'],
     durationMin: Math.round(log.durationSec / 60),
     durationSec: log.durationSec,
     volume: log.volume,
-    sets: log.entries.reduce((a, e) => a + e.sets.filter((s) => s.done !== false).length, 0),
+    distanceKm: dist || undefined,
     exercises,
-    distanceKm: dist,
-    route,
-    prs: log.prs,
+    route: route.length > 1 ? route : undefined,
+    pr: log.prs[0],
+    card: { sets: log.entries.reduce((a, e) => a + e.sets.filter((s) => s.done !== false).length, 0), prs: log.prs.slice(0, 5) },
   };
-  const variants: VariantId[] = ['stats', 'hero'];
-  if (route.length > 1) variants.splice(1, 0, 'run');
-  if (log.prs.length) variants.push('pr');
-  if (exercises.length > 1) variants.push('list');
-
+  const d = cardDataOf(fields);
   const [step, setStep] = useState<'card' | 'details'>('card');
   const [vi, setVi] = useState(0);
-  const variant = variants[Math.min(vi, variants.length - 1)];
   const [shot, setShot] = useState<DualShot | null>(null);
   const [video, setVideo] = useState<VideoPick | null>(null);
+  const { lang } = useLang();
+  // with a photo or video the first card is the picture itself, the other cards are a swipe away
+  const media = !!shot || !!video;
+  const photo = !!shot && !video;
+  const variants: VariantId[] = media ? ['photo'] : [];
+  if (!media || !timeOnly(d)) variants.push('stats');
+  if (route.length > 1) variants.push('run');
+  variants.push('hero');
+  if (log.prs.length) variants.push('pr');
+  if (exercises.length > 1) variants.push('list');
+  const variant = variants[Math.min(vi, variants.length - 1)];
   const [camera, setCamera] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
@@ -354,7 +439,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
   const [tags, setTags] = useState<string[]>([]);
   const [global, setGlobal] = useState(false);
   const [mediaMutuals, setMediaMutuals] = useState(true);
-  const [category, setCategory] = useState<string>(kind === 'cardio' ? 'Cardio' : sportish ? 'Sports' : '');
+  const [category, setCategory] = useState<string>(sportish ? 'Sports' : kind === 'cardio' ? 'Cardio' : '');
   const [location, setLocation] = useState(state.user.gym);
   const [busy, setBusy] = useState<null | string>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -363,7 +448,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
 
   // the image is made ahead of time, iPhone only opens the share sheet straight from a tap
   const ready = useRef<{ key: string; blob: Promise<Blob> } | null>(null);
-  const key = `${variant}|${shot?.a.length ?? 0}|${video?.url ?? ''}`;
+  const key = `${variant}|${lang}|${shot?.a.length ?? 0}|${video?.url ?? ''}`;
   const cardBlob = () => {
     if (!ready.current || ready.current.key !== key) ready.current = { key, blob: composeCard(variant, d, shot, video?.poster ?? null) };
     return ready.current.blob;
@@ -411,7 +496,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     try {
       const blob = await cardBlob();
       const t = await api<{ thread: { id: string } }>('POST', '/api/dm/threads', { userId });
-      await uploadMedia(t.thread.id, 'photo', blob, { w: 1080, h: 1920 });
+      await uploadMedia(t.thread.id, 'photo', blob, { w: 1080, h: shot && !video ? 1440 : 1920 });
       toast('Card sent', 'lime');
       setChatOpen(false);
     } catch (e) {
@@ -429,6 +514,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
       const v = await readVideo(f);
       setVideo(v);
       setShot(null);
+      setVi(0);
     } catch (e) {
       toast(errorText(e), 'red');
     } finally {
@@ -441,24 +527,16 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     setBusy('post');
     try {
       const r = await api<{ id: string }>('POST', '/api/posts', {
-        title: log.title,
+        ...fields,
         caption: caption.trim() || `${log.title} done`,
-        kind: kind === 'gym' || kind === 'both' ? 'gym' : sportish ? 'sports' : 'cardio',
-        durationMin: d.durationMin,
-        volume: log.volume,
-        distanceKm: dist || undefined,
-        exercises,
         privacy: global ? 'public' : 'mutuals',
         location: location.trim(),
         scene: (kind === 'gym' ? 'gym' : log.entries.some((e) => e.racket) ? 'padel' : log.entries.some((e) => e.court) ? 'court' : 'run') as Post['scene'],
-        pr: log.prs[0],
-        route: route.length > 1 ? route : undefined,
-        durationSec: log.durationSec,
         media: shot && !video ? { a: shot.a, b: shot.b } : undefined,
         tags,
         category: category || undefined,
         mediaPrivacy: global && mediaMutuals ? 'mutuals' : undefined,
-        card: { v: variant, sets: d.sets, prs: log.prs.slice(0, 5) },
+        card: { v: variant, ...fields.card },
       });
       if (video) {
         setBusy('upload:0');
@@ -478,10 +556,15 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
   const body =
     step === 'card' ? (
       <div className="flex h-full flex-col">
-        <div className="relative mx-auto flex min-h-0 w-full max-w-[460px] flex-1 items-center justify-center px-3 pt-[max(10px,env(safe-area-inset-top))]">
+        <div className="relative mx-auto flex min-h-0 w-full max-w-[460px] flex-1 items-center justify-center px-3" style={{ paddingTop: `calc(max(10px, env(safe-area-inset-top)) + ${photo ? 52 : 0}px)` }}>
+          {photo && (
+            <button onClick={onClose} className="absolute left-3 grid h-11 w-11 place-items-center rounded-full bg-white/[0.1] text-white" style={{ top: 'max(10px, env(safe-area-inset-top))' }} aria-label="Close">
+              <X size={20} />
+            </button>
+          )}
           <div
             className="relative w-full overflow-hidden rounded-[30px] shadow-2xl"
-            style={{ maxWidth: 'min(100%, calc((100dvh - 190px) * 9 / 16))' }}
+            style={{ maxWidth: photo ? 'min(100%, calc((100dvh - 250px) * 3 / 4))' : 'min(100%, calc((100dvh - 190px) * 9 / 16))' }}
             onPointerDown={(e) => (swipe.current = e.clientX)}
             onPointerUp={(e) => {
               const s = swipe.current;
@@ -492,9 +575,11 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
             <div key={variant} className="animate-fade-in">
               <CardFace variant={variant} d={d} shot={shot} video={video} />
             </div>
-            <button onClick={onClose} className="absolute left-[4%] top-[3%] grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur" aria-label="Close">
-              <X size={20} />
-            </button>
+            {!photo && (
+              <button onClick={onClose} className="absolute left-[4%] top-[3%] grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur" aria-label="Close">
+                <X size={20} />
+              </button>
+            )}
             {variants.length > 1 && (
               <>
                 <button onClick={() => go(-1)} className="absolute left-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur md:grid" aria-label="Previous card">
@@ -525,6 +610,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
                 onClick={() => {
                   setShot(null);
                   setVideo(null);
+                  setVi(0);
                 }}
                 className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.08] text-zinc-300"
                 aria-label="Remove photo or video"
@@ -641,6 +727,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
         onDone={(s) => {
           setShot(s);
           setVideo(null);
+          setVi(0);
           setCamera(false);
         }}
       />
@@ -688,26 +775,33 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
 }
 
 // ---------------------------------------------------------------- the card in the feed
-/** The same card the author saw before posting, rebuilt from the post. */
-export function postCardData(p: Post): { variant: VariantId; d: CardData } {
-  const route = p.route && p.route.length > 1 ? p.route : [];
+type CardFields = Pick<Post, 'title' | 'durationMin' | 'volume' | 'exercises' | 'distanceKm' | 'route' | 'durationSec' | 'pr'> & { card?: { sets?: number; prs?: string[] } };
+
+/** What the card shows, for the preview before posting and for the post in the feed alike. */
+export function cardDataOf(p: CardFields): CardData {
   const dist = p.distanceKm ?? 0;
-  const prs = p.card?.prs ?? (p.pr ? [p.pr] : []);
-  const d: CardData = {
+  return {
     title: p.title,
-    cardio: p.kind === 'cardio' || (p.kind !== 'gym' && dist > 0),
+    cardio: dist > 0,
     durationMin: p.durationMin,
     durationSec: p.durationSec ?? p.durationMin * 60,
     volume: p.volume,
     sets: p.card?.sets ?? 0,
     exercises: p.exercises,
     distanceKm: dist,
-    route,
-    prs,
+    route: p.route && p.route.length > 1 ? p.route : [],
+    prs: p.card?.prs ?? (p.pr ? [p.pr] : []),
   };
+}
+
+/** The same card the author saw before posting, rebuilt from the post. */
+export function postCardData(p: Post): { variant: VariantId; d: CardData } {
+  const d = cardDataOf(p);
+  const { route, prs } = d;
   let variant: VariantId = p.card?.v && CARD_VARIANTS.includes(p.card.v) ? p.card.v : route.length > 1 ? 'run' : 'stats';
+  const media = !!p.video || !!p.media?.includes('a');
   // a choice that needs data the post no longer has falls back to the stats card
-  if ((variant === 'run' && route.length < 2) || (variant === 'pr' && !prs.length) || (variant === 'list' && p.exercises.length < 2)) variant = 'stats';
+  if ((variant === 'photo' && !media) || (variant === 'run' && route.length < 2) || (variant === 'pr' && !prs.length) || (variant === 'list' && p.exercises.length < 2)) variant = 'stats';
   return { variant, d };
 }
 
@@ -747,7 +841,7 @@ export function PostCard({ post, onOpen }: { post: Post; onOpen?: () => void }) 
       <button type="button" onClick={onOpen} className="block w-full overflow-hidden rounded-[22px] text-left" aria-label="Open post">
         <CardFace variant={variant} d={d} shot={shot} video={vid} live={!!vid && inView} />
       </button>
-      <button type="button" onClick={() => void save()} className="absolute left-6 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md sm:left-3" aria-label="Save card">
+      <button type="button" onClick={() => void save()} className={cx('absolute grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md', shot ? 'right-6 sm:right-3' : 'left-6 sm:left-3', shot && variant !== 'photo' ? 'top-11' : 'top-3')} aria-label="Save card">
         {saving ? <Loader2 size={16} className="animate-spin" /> : <Share size={16} />}
       </button>
     </div>

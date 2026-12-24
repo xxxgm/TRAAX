@@ -380,15 +380,32 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
   ctx.closePath();
 }
 
-/** Flattens a dual photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark. */
-export async function composeDual(srcA: string, srcB?: string | null, run?: RunStats | null): Promise<Blob> {
+/** A name made of emoji alone is drawn larger, at text size it is hard to see on a photo. */
+export function emojiOnly(s: string): boolean {
+  return /\p{Extended_Pictographic}/u.test(s) && !/[\p{L}\p{N}]/u.test(s);
+}
+
+/** Cuts a line so it fits the width, with an ellipsis. */
+function fitLine(ctx: CanvasRenderingContext2D, s: string, max: number): string {
+  if (ctx.measureText(s).width <= max) return s;
+  const ch = Array.from(s);
+  while (ch.length > 1 && ctx.measureText(`${ch.join('').trimEnd()}…`).width > max) ch.pop();
+  return `${ch.join('').trimEnd()}…`;
+}
+
+/**
+ * Flattens a dual photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark.
+ * A label puts the workout name and its duration right above the wordmark. A tall picture
+ * is 9:16, for the poster of a video.
+ */
+export async function composeDual(srcA: string, srcB?: string | null, run?: RunStats | null, label?: { title: string; line: string } | null, tall = false): Promise<Blob> {
   const [main, inset, mark] = await Promise.all([
     loadImage(srcA),
     srcB ? loadImage(srcB) : Promise.resolve(null),
     loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(WORDMARK_SVG)}`),
   ]);
   const W = MAIN_W;
-  const H = MAIN_H;
+  const H = tall ? 1920 : MAIN_H;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -414,11 +431,12 @@ export async function composeDual(srcA: string, srcB?: string | null, run?: RunS
     ctx.restore();
   }
   // gentle shade so the mark reads on bright photos
-  const g = ctx.createLinearGradient(0, H - 300, 0, H);
+  const sh = label ? 620 : 300;
+  const g = ctx.createLinearGradient(0, H - sh, 0, H);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,.38)');
+  g.addColorStop(1, label ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.38)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, H - 300, W, 300);
+  ctx.fillRect(0, H - sh, W, sh);
   if (run) drawRun(ctx, run, W, H);
   // solid TRAAX wordmark, a little above the bottom edge
   const mw = 340;
@@ -429,6 +447,16 @@ export async function composeDual(srcA: string, srcB?: string | null, run?: RunS
   ctx.shadowColor = 'rgba(0,0,0,.45)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 3;
+  if (label) {
+    const family = `'Outfit Variable', ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 ${emojiOnly(label.title) ? 74 : 46}px ${family}`;
+    ctx.fillText(fitLine(ctx, label.title.toUpperCase(), W * 0.86), W / 2, my - 109);
+    ctx.font = `500 37px ${family}`;
+    ctx.fillText(label.line.toUpperCase(), W / 2, my - 60);
+  }
   ctx.drawImage(mark, mx, my, mw, mh);
   ctx.restore();
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));

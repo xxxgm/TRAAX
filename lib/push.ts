@@ -39,10 +39,25 @@ export async function enablePush(): Promise<boolean> {
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) as BufferSource });
   await api('POST', '/api/push/subscribe', { subscription: sub.toJSON() });
+  synced = Promise.resolve(true);
   return true;
 }
 
+/**
+ * The setting follows the account, the permission belongs to one device. This tells whether
+ * this device gets the notification, and renews its subscription when it may.
+ */
+let synced: Promise<boolean> | null = null;
+export function syncPush(): Promise<boolean> {
+  synced ??= (async () => {
+    if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return false;
+    return enablePush();
+  })().catch(() => false);
+  return synced;
+}
+
 export async function disablePush() {
+  synced = null;
   try {
     const reg = await navigator.serviceWorker.getRegistration('/');
     const sub = await reg?.pushManager.getSubscription();
@@ -55,6 +70,8 @@ export async function disablePush() {
   }
 }
 
-export const armRestPush = (endsAt: number) => api('POST', '/api/push/rest', { endsAt }).catch(() => undefined);
+// keepalive lets the request finish when the person leaves TRAAX right after starting a rest
+export const armRestPush = (endsAt: number, lang: string) => api('POST', '/api/push/rest', { endsAt, lang }, { keepalive: true }).catch(() => undefined);
 export const cancelRestPush = () => api('DELETE', '/api/push/rest').catch(() => undefined);
-export const testPush = () => api('POST', '/api/push/test');
+/** Sends a test after a few seconds, so there is time to lock the phone. */
+export const testPush = (lang: string) => api('POST', '/api/push/test', { lang }, { keepalive: true });

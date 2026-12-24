@@ -6,7 +6,7 @@ import { api, errorText } from '@/lib/api';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { ChatMessage, Club, Person } from '@/lib/types';
-import { cx, fmtNum, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
+import { cx, fmtNum, isWorkoutPost, MONTHS_LONG, timeAgo, weeklyStreaks } from '@/lib/utils';
 import { CountUp, Reveal, SectionHead, SplitText } from '../motion';
 import { Avatar, avatarUrl, CardHead, Modal, NumberStepper, Progress, Segmented, Toggle, useToast } from '../ui';
 
@@ -56,7 +56,7 @@ export function ChallengesView() {
   const bigSession = Math.max(0, ...state.workouts.map((w) => w.volume));
   const prCount = state.workouts.reduce((a, w) => a + w.prs.length, 0);
   const streak = weeklyStreaks(state.workouts, now).longest;
-  const myPosts = state.posts.filter((p) => p.author === 'me' && p.exercises.length > 0).length;
+  const myPosts = state.posts.filter((p) => p.author === 'me' && isWorkoutPost(p)).length;
   const badges = [
     { id: 'first', name: 'First Rep', desc: 'Log your first workout', icon: Star, got: state.workouts.length >= 1, color: '#A3E635', prog: state.workouts.length },
     { id: 'fifty', name: 'Half Century', desc: '50 workouts logged', icon: Dumbbell, got: state.workouts.length >= 50, color: '#A3E635', prog: state.workouts.length / 50 },

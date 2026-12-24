@@ -18,6 +18,13 @@ function getCtx(): AudioContext | null {
   return ctx;
 }
 
+/** The background alarm needs a real playback session, a mixed one goes quiet off screen. */
+let held = false;
+export function holdPlayback(on: boolean) {
+  held = on;
+  mixWithOtherAudio();
+}
+
 /**
  * TRAAX sounds are short beeps, so they should play over Spotify or Apple Music instead
  * of stopping it. Safari 17+ lets a page ask for that with the Audio Session API.
@@ -25,8 +32,9 @@ function getCtx(): AudioContext | null {
 export function mixWithOtherAudio() {
   if (typeof navigator === 'undefined') return;
   const n = navigator as Navigator & { audioSession?: { type: string } };
+  const type = held ? 'playback' : 'ambient';
   try {
-    if (n.audioSession && n.audioSession.type !== 'ambient') n.audioSession.type = 'ambient';
+    if (n.audioSession && n.audioSession.type !== type) n.audioSession.type = type;
   } catch {
     /* not supported */
   }
@@ -46,7 +54,7 @@ export function unlockAudio() {
   if (c && c.state === 'suspended') void c.resume().catch(() => undefined);
 }
 
-function tone(c: AudioContext, freq: number, start: number, dur: number, vol: number, type: OscillatorType) {
+export function tone(c: BaseAudioContext, freq: number, start: number, dur: number, vol: number, type: OscillatorType) {
   const osc = c.createOscillator();
   const gain = c.createGain();
   osc.type = type;
@@ -64,8 +72,11 @@ export function playRestAlert(kind: SoundType = 'beep', volume = 0.7) {
   const c = getCtx();
   if (!c) return;
   if (c.state === 'suspended') void c.resume().catch(() => undefined);
-  const t = c.currentTime + 0.02;
-  const v = Math.max(0, Math.min(1, volume)) * 0.35;
+  restTones(c, kind, c.currentTime + 0.02, Math.max(0, Math.min(1, volume)) * 0.35);
+}
+
+/** The three finish tones from time t on, at loudness v. */
+export function restTones(c: BaseAudioContext, kind: SoundType, t: number, v: number) {
   for (let i = 0; i < 3; i++) {
     const s = t + i * 0.32;
     if (kind === 'beep') tone(c, 880, s, 0.18, v, 'square');
