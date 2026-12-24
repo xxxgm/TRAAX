@@ -83,7 +83,7 @@ export function BetaPage({ onSend, saved, onChange, pictures = PICTURES }: { onS
         </ImageStreamHero>
       </section>
 
-      <section ref={two} className={cn("page border-t border-[#e8e8ed]", !twoSeen && "is-resting")} aria-label="What TRAAX does">
+      <section ref={two} className={cn("page", !twoSeen && "is-resting")} aria-label="What TRAAX does">
         <TiltedGridHero key={tall ? "p" : "l"} images={images} onCenter={setNow} axis={tall ? 54 : 56} {...(tall ? { aspectRatio: 0.72, tileHeight: 39, maxWidth: 54, curve: 52, gap: 8, fade: 8 } : {})} className="h-full">
           <div className="relative z-10 flex h-full flex-col items-center px-5 text-center">
             <h2 className="display mt-[clamp(52px,11svh,120px)]">Built for the gym,<br />and the hours after.</h2>
@@ -100,10 +100,10 @@ export function BetaPage({ onSend, saved, onChange, pictures = PICTURES }: { onS
         </TiltedGridHero>
       </section>
 
-      <section id="join" className="border-t border-[#e8e8ed] px-5 pb-20 pt-[clamp(64px,12svh,130px)]" aria-label="Join the beta">
+      <section id="join" className="px-5 pb-20 pt-[clamp(64px,12svh,130px)]" aria-label="Join the beta">
         <BetaForm onSend={onSend} saved={saved} onChange={onChange} />
       </section>
-      <footer className="flex items-center justify-between border-t border-[#e8e8ed] px-5 py-7 sm:px-10">
+      <footer className="flex items-center justify-between px-5 py-7 sm:px-10">
         <Wordmark height={13} color="#000" accent="#8FD021" />
         <a href="https://www.instagram.com/traax.co" target="_blank" rel="noopener" className="py-3 text-[15px] font-bold">@traax.co</a>
       </footer>

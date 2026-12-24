@@ -117,7 +117,7 @@ export function BetaForm({ onSend, saved, onChange }: { onSend: (answer: BetaAns
           </div>
           <Problem id="used" text={errors.used} />
         </fieldset>
-        <div className={cn("reveal", v.used === "yes" && "is-open")} inert={v.used !== "yes"}>
+        <div className={cn("which-app", v.used === "yes" && "is-open")} inert={v.used !== "yes"}>
           <div className="min-h-0 overflow-hidden px-[2px] -mx-[2px]">
             <Field id="app" label="Which app?" error={errors.app}>
               <input id="app" name="app" autoComplete="off" maxLength={120} value={v.app} onChange={(e) => set("app", e.target.value)} className={cn(box, "h-[54px]", edge("app"))} {...aria("app")} />
