@@ -1,7 +1,7 @@
 'use client';
 
 import { BadgeCheck, Check, Loader2, MapPin, Navigation, Plus, Search, Shuffle, Vote, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DAILY_VALUE, mapsDirectionsUrl, mapsSearchUrl, MICRO_ROWS, nutritionFor } from '@/lib/nutrition';
 import { api, errorText } from '@/lib/api';
 import { AREAS, RESTAURANT_MAP, RESTAURANTS } from '@/lib/restaurants';
@@ -33,10 +33,6 @@ function useLogMacro() {
     );
     toast(`${m.name} logged · ${m.kcal} kcal, ${m.protein} g protein`);
   };
-}
-
-function bestPick(r: Restaurant): MenuItem {
-  return [...r.menu].sort((a, b) => b.protein / Math.max(1, b.kcal) - a.protein / Math.max(1, a.kcal))[0];
 }
 
 /** Adds a place to my open poll, or starts a new one with it. */
@@ -302,37 +298,71 @@ function RestaurantModal({ r, onClose }: { r: Restaurant | null; onClose: () => 
 
 const WHEEL_COLORS = ['#A3E635', '#5ED6B4', '#F59E0B', '#EF4444', '#a78bfa', '#2dd4bf'];
 
+const SLICES = 8;
+const inArea = (area: 'All' | Area) => RESTAURANTS.filter((r) => area === 'All' || r.area === area);
+function shuffled<T>(list: T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [area, setArea] = useState<'All' | Area>('All');
+  const [pool, setPool] = useState<Restaurant[]>(() => shuffled(inArea('All')).slice(0, SLICES));
   const [rot, setRot] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<{ r: Restaurant; m: MenuItem } | null>(null);
+  const timer = useRef<number | null>(null);
+  const resultBox = useRef<HTMLDivElement>(null);
   const log = useLogMacro();
   const addToPoll = useAddToPoll();
-  const pool = useMemo(() => {
-    const base = RESTAURANTS.filter((r) => area === 'All' || r.area === area);
-    // keep the wheel readable: max 8 segments, sampled deterministically by area
-    return base.length > 8 ? base.filter((_, i) => i % Math.ceil(base.length / 8) === 0).slice(0, 8) : base;
-  }, [area]);
   const seg = 360 / pool.length;
 
+  useEffect(() => () => void (timer.current !== null && window.clearTimeout(timer.current)), []);
+  useEffect(() => {
+    if (result) resultBox.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [result]);
+
+  /** Every place of the area can win, the wheel gets a fresh mix for each spin. */
   const go = () => {
     if (spinning) return;
-    const idx = Math.floor(Math.random() * pool.length);
-    const target = 360 - (idx * seg + seg / 2);
-    const next = rot + 360 * 5 + ((target - (rot % 360) + 360) % 360);
+    const all = inArea(area);
+    const last = result?.r.id;
+    const winner = shuffled(all.length > 1 ? all.filter((r) => r.id !== last) : all)[0];
+    if (!winner) return;
+    const wheel = shuffled([winner, ...shuffled(all.filter((r) => r.id !== winner.id)).slice(0, SLICES - 1)]);
+    const slice = 360 / wheel.length;
+    const target = 360 - (wheel.indexOf(winner) * slice + slice / 2);
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     setResult(null);
+    setPool(wheel);
     setSpinning(true);
-    setRot(next);
-    window.setTimeout(() => {
-      const r = pool[idx];
-      setResult({ r, m: bestPick(r) });
-      setSpinning(false);
-    }, 3600);
+    setRot(rot + 360 * 5 + ((target - (rot % 360) + 360) % 360));
+    timer.current = window.setTimeout(
+      () => {
+        setResult({ r: winner, m: shuffled(winner.menu)[0] });
+        setSpinning(false);
+      },
+      calm ? 350 : 3600,
+    );
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="What Should I Eat?" subtitle="Meal Decider Roulette" size="sm">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="What Should I Eat?"
+      subtitle="Meal Decider Roulette"
+      size="sm"
+      footer={
+        <button className="btn-primary h-12 w-full text-base font-bold" onClick={go} disabled={spinning}>
+          {spinning ? 'Spinning' : result ? 'SPIN AGAIN' : 'SPIN'}
+        </button>
+      }
+    >
       <div className="p-5">
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {(['All', ...AREAS] as const).map((a) => (
@@ -341,6 +371,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
               className={cx('chip', area === a && 'chip-on')}
               onClick={() => {
                 setArea(a);
+                setPool(shuffled(inArea(a)).slice(0, SLICES));
                 setResult(null);
               }}
               disabled={spinning}
@@ -351,6 +382,8 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div className="relative mx-auto mt-5 aspect-square w-full max-w-[300px]">
           <div className="absolute left-1/2 top-[-6px] z-10 h-0 w-0 -translate-x-1/2 border-x-[12px] border-t-[20px] border-x-transparent border-t-lime drop-shadow" />
+          {/* the whole wheel is the button, people tap it before they look for one */}
+          <button type="button" onClick={go} disabled={spinning} className="absolute inset-0 z-[5] touch-manipulation rounded-full active:bg-white/[0.06]" aria-label="Spin the wheel" />
           <svg viewBox="-110 -110 220 220" className="h-full w-full" style={{ transform: `rotate(${rot}deg)`, transition: spinning ? 'transform 3.5s cubic-bezier(.12,.8,.18,1)' : 'none' }}>
             <circle r="108" fill="#0A0A0B" stroke="#A3E635" strokeWidth="3" />
             {pool.map((r, i) => {
@@ -379,11 +412,11 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
             <circle r="22" fill="#161618" stroke="#26262A" strokeWidth="2" />
           </svg>
           <div className="pointer-events-none absolute left-1/2 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center text-lime">
-            <Shuffle size={18} />
+            <Shuffle size={18} className={spinning ? 'animate-spin' : undefined} />
           </div>
         </div>
         {result ? (
-          <div className="mt-5 rounded-2xl border border-lime/40 bg-lime/[0.06] p-4 animate-scale-in">
+          <div ref={resultBox} className="mt-5 scroll-m-4 rounded-2xl border border-lime/40 bg-lime/[0.06] p-4 animate-scale-in">
             {result.m.photo && <DishPhoto key={result.m.photo} id={result.m.photo} alt={result.m.name} eager className="mb-3 aspect-[16/10] w-full rounded-xl" />}
             <div className="t1">{result.r.name}</div>
             <div className="t2">
@@ -415,9 +448,6 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
           </div>
         ) : null}
-        <button className="btn-primary mt-5 h-12 w-full text-base font-bold" onClick={go} disabled={spinning || pool.length === 0}>
-          {spinning ? 'Spinning' : result ? 'SPIN AGAIN' : 'SPIN'}
-        </button>
       </div>
     </Modal>
   );

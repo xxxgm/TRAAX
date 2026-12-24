@@ -67,7 +67,8 @@ export function ChallengesView() {
     { id: 'pr', name: 'PR Hunter', desc: 'Set 10 personal records', icon: Trophy, got: prCount >= 10, color: '#EF4444', prog: prCount / 10 },
     { id: 'streak', name: 'Iron Habit', desc: '8 week streak', icon: Flame, got: streak >= 8, color: '#EF4444', prog: streak / 8 },
     { id: 'community', name: 'Community Contributor', desc: 'Share 3 workouts', icon: Users, got: myPosts >= 3, color: '#A3E635', prog: myPosts / 3 },
-  ];
+    // developers of TRAAX have every badge
+  ].map((b) => (state.user.dev ? { ...b, got: true } : b));
   const ev = state.events.find((e) => e.id === eventId) ?? null;
   const evClub = ev ? state.clubs.find((c) => c.id === ev.clubId) : null;
 

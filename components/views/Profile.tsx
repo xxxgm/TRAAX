@@ -34,7 +34,7 @@ export function ProfileView() {
   const u = state.user;
   const streak = weeklyStreaks(state.workouts, new Date());
   const prs = state.workouts.reduce((a, w) => a + w.prs.length, 0);
-  const badges = useMemo(() => computeBadges(state.workouts), [state.workouts]);
+  const badges = useMemo(() => computeBadges(state.workouts, state.user.dev), [state.workouts, state.user.dev]);
   const sheet = useBadgeSheet();
   const photo = useProfilePhoto();
 
@@ -77,14 +77,14 @@ export function ProfileView() {
           <div className="grid flex-1 grid-cols-4 gap-2 text-center md:ml-auto md:max-w-md">
             {(
               [
-                [state.workouts.length, 'Workouts', ''],
-                [streak.current, 'Week Streak', ''],
-                [Math.floor(state.xp / 1000) + 1, 'Level', 'L'],
-                [prs, 'PRs', ''],
+                [state.workouts.length, 'Workouts'],
+                [streak.current, 'Week Streak'],
+                [Math.floor(state.xp / 1000) + 1, 'Level'],
+                [prs, 'PRs'],
               ] as const
-            ).map(([v, l, pre]) => (
+            ).map(([v, l]) => (
               <div key={l} className="rounded-2xl border border-white/10 bg-black/20 py-3 backdrop-blur">
-                <CountUp value={v} format={(n) => `${pre}${Math.round(n)}`} className="num block text-3xl" />
+                <CountUp value={v} className="num block text-3xl" />
                 <div className="text-[12px] text-muted">{l}</div>
               </div>
             ))}

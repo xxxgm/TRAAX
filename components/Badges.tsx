@@ -58,18 +58,20 @@ export interface BadgeDef {
   tone: [string, string, string];
 }
 
-export function computeBadges(workouts: WorkoutLog[], now = new Date()): BadgeDef[] {
+/** Developers of TRAAX have every badge, everyone else earns them. */
+export function computeBadges(workouts: WorkoutLog[], dev = false, now = new Date()): BadgeDef[] {
   const streak = weeklyStreaks(workouts, now).longest;
   const prs = workouts.reduce((a, w) => a + w.prs.length, 0);
   const km = workouts.reduce((a, w) => a + workoutDistance(w), 0);
   const kg = workouts.reduce((a, w) => a + (w.volume || 0), 0);
-  return [
+  const all: BadgeDef[] = [
     { id: 'first', name: 'First Rep', how: 'Log your first workout', icon: Dumbbell, value: workouts.length, goal: 1, unit: 'workout', tone: ['#E8FFB0', '#A3E635', '#1E3A12'] },
     { id: 'flame', name: 'Streak Flame', how: 'Hit 3 sessions a week for 4 weeks in a row', icon: Flame, value: streak, goal: 4, unit: 'weeks', tone: ['#FFE0A3', '#FF8A3D', '#45160A'] },
     { id: 'pr', name: 'PR Hunter', how: 'Set 10 personal records', icon: Trophy, value: prs, goal: 10, unit: 'PRs', tone: ['#FFF3B8', '#E9B949', '#3D2A05'] },
     { id: 'road', name: 'Road Runner', how: 'Cover a marathon, 42.2 km in total', icon: Footprints, value: Math.round(km * 10) / 10, goal: 42.2, unit: 'km', tone: ['#C9FFF0', '#5ED6B4', '#08302A'] },
     { id: 'iron', name: 'Iron 10K', how: 'Lift 10,000 kg of total volume', icon: Weight, value: Math.round(kg), goal: 10000, unit: 'kg', tone: ['#E4ECF5', '#8FA3B8', '#18222D'] },
   ];
+  return dev ? all.map((b) => ({ ...b, value: Math.max(b.value, b.goal) })) : all;
 }
 
 const HEX = 'polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)';
