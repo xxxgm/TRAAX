@@ -138,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/[0.05] bg-obsidian/60 px-8 backdrop-blur-xl lg:ml-[252px] lg:flex">
         <button onClick={() => setSearchOpen(true)} className="focus-ring flex h-10 w-full max-w-md items-center gap-2.5 rounded-full border border-white/[0.07] bg-surface/70 px-4 text-sm text-dim transition-colors hover:border-white/15">
           <Search size={16} /> Search exercises, people, places
-          <kbd className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted">/</kbd>
+          <kbd className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[12px] text-muted">/</kbd>
         </button>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/workout" className="btn-primary h-10">
@@ -239,7 +239,7 @@ function SidebarWorkoutCard() {
     return (
       <Link href="/workout" className="group relative overflow-hidden rounded-2xl border border-line bg-surface p-3.5 transition-colors hover:border-lime/50">
         <span className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-lime/10 blur-2xl transition-opacity group-hover:opacity-100" />
-        <div className="text-xs text-muted">Ready to train?</div>
+        <div className="t2">Ready to train?</div>
         <div className="mt-1 flex items-center justify-between font-semibold">
           Start Workout <span className="text-lime transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
         </div>
@@ -347,8 +347,8 @@ function LiveActivity({ path }: { path: string }) {
         <Dumbbell size={18} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{state.active.title}</span>
-        <span className="tnum block text-xs text-muted">{rest.active ? `Rest ${fmtClock(rest.remaining)}` : `${state.active.entries.length} exercises`}</span>
+        <span className="block truncate t1">{state.active.title}</span>
+        <span className="tnum block t2">{rest.active ? `Rest ${fmtClock(rest.remaining)}` : `${state.active.entries.length} ${state.active.entries.length === 1 ? 'exercise' : 'exercises'}`}</span>
       </span>
       <span className="num text-2xl text-lime">{fmtClock(elapsed)}</span>
     </Link>
@@ -423,7 +423,7 @@ function NotificationsModal({ open, onClose }: { open: boolean; onClose: () => v
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-sm leading-snug">{n.text}</p>
-                <div className="mt-1 text-xs text-muted">{timeAgo(n.at)}</div>
+                <div className="mt-1 t2">{timeAgo(n.at)}</div>
                 {n.kind === 'invite' && !n.read && (
                   <div className="mt-2 flex gap-2">
                     <button
@@ -510,8 +510,8 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
           {exs.length > 0 && <div className="eyebrow px-3 pb-1 pt-2">Exercises</div>}
           {exs.map((e) => (
             <button key={e.id} onClick={() => setEx(e)} className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left hover:bg-white/5">
-              <span className="text-sm font-medium">{e.name}</span>
-              <span className="text-xs capitalize text-muted">
+              <span className="t1">{e.name}</span>
+              <span className="t2 capitalize">
                 {e.category} · {e.group}
               </span>
             </button>
@@ -527,8 +527,8 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5"
             >
               <Avatar name={p.name} hue={p.hue} size={30} src={avatarUrl(p.id, p.av)} />
-              <span className="text-sm font-medium">{p.name}</span>
-              <span className="text-xs text-muted">@{p.handle}</span>
+              <span className="t1">{p.name}</span>
+              <span className="t2">@{p.handle}</span>
             </button>
           ))}
           {places.length > 0 && <div className="eyebrow px-3 pb-1 pt-3">Bali Eats</div>}
@@ -541,8 +541,8 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
               }}
               className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left hover:bg-white/5"
             >
-              <span className="text-sm font-medium">{r.name}</span>
-              <span className="text-xs text-muted">{r.area}</span>
+              <span className="t1">{r.name}</span>
+              <span className="t2">{r.area}</span>
             </button>
           ))}
         </div>

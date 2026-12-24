@@ -180,14 +180,14 @@ export function PulseLine({ className, color = '#A3E635' }: { className?: string
 export function SectionHead({ index, title, sub, action }: { index: string; title: string; sub?: string; action?: ReactNode }) {
   return (
     <Reveal className="mb-4 flex items-end justify-between gap-3">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-3">
           <span className="num text-sm text-lime">{index}</span>
           <h2 className="display text-[28px] md:text-[34px]">{title}</h2>
         </div>
-        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+        {sub && <p className="mt-1 t2">{sub}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0 whitespace-nowrap">{action}</div>}
     </Reveal>
   );
 }

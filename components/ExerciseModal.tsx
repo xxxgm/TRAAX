@@ -13,7 +13,7 @@ import { BodyFigure } from './BodyMap';
 import { GuidedRoutine } from './Guided';
 import { PoseFigure, type PostureMode } from './PoseFigure';
 import { ExPhoto } from './ExercisePhoto';
-import { ExerciseDemo, hasDemo } from './ExerciseDemo';
+import { ExerciseDemo, hasDemo, PictureSource } from './ExerciseDemo';
 import { bestLine, ExerciseProgress, exerciseHistory } from './ExerciseProgress';
 import { exercisePhoto } from '@/lib/exercisePhotos';
 import { Modal, Pill, Segmented, useToast } from './ui';
@@ -107,7 +107,10 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
               />
             </div>
           )}
-          <p className="tnum mt-3 text-sm text-muted">{bestLine(ex, state.workouts)}</p>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="tnum t2">{bestLine(ex, state.workouts)}</p>
+            {(demo || photo) && <PictureSource className="shrink-0" />}
+          </div>
 
           {view === 'Graph' ? (
             <div className="mt-5">
@@ -126,8 +129,8 @@ function ExerciseBody({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
                   {history.map((h) => (
                     <li key={h.at} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-semibold">{h.title}</span>
-                        <span className="shrink-0 text-xs text-muted">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                        <span className="truncate t1">{h.title}</span>
+                        <span className="shrink-0 t2">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                       </div>
                       <div className="tnum mt-2 flex flex-wrap gap-1.5 text-xs">
                         {h.sets.map((st, k) => (

@@ -97,7 +97,7 @@ export function WorkoutRecap({
         {stats && (
           <>
             <div className="mt-4">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-muted">{hero.l}</div>
+              <div className="text-[12px] text-muted">{hero.l}</div>
               <div className="num mt-1 leading-none" style={{ color: k.color, fontSize: 'clamp(46px, 14vw, 64px)' }}>
                 {hero.v}
                 <span className="ml-1 text-xl text-zinc-400">{hero.u}</span>
@@ -111,7 +111,7 @@ export function WorkoutRecap({
             >
               {side.map((s) => (
                 <div key={s.l} className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
-                  <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted">
+                  <div className="flex items-center gap-1.5 text-[12px] text-muted">
                     <s.icon size={12} className="shrink-0" style={{ color: k.color }} />
                     <span className="truncate">{s.l}</span>
                   </div>
@@ -123,14 +123,16 @@ export function WorkoutRecap({
         )}
 
         {shown.length > 0 && (
-          <ol className={cx('grid gap-2.5', stats ? 'mt-4 border-t border-white/[0.06] pt-4' : 'mt-3')}>
+          <ol className={cx('grid gap-3', stats ? 'mt-4 border-t border-white/[0.06] pt-4' : 'mt-3')}>
             {shown.map((r, i) => (
-              <li key={i} className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
-                <span className="num text-sm text-dim">{String(i + 1).padStart(2, '0')}</span>
-                <span className="truncate text-sm font-semibold text-zinc-100">{r.name}</span>
-                <span className="tnum text-right text-xs text-muted">{r.detail}</span>
+              <li key={i} className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1.5">
+                <span className="tnum t2">{String(i + 1).padStart(2, '0')}</span>
+                <span className="min-w-0">
+                  <span className="block truncate t1">{r.name}</span>
+                  <span className="tnum block truncate t2">{r.detail}</span>
+                </span>
                 <span />
-                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                   <span
                     className="block h-full rounded-full"
                     style={{
@@ -141,7 +143,7 @@ export function WorkoutRecap({
                 </span>
               </li>
             ))}
-            {more > 0 && <li className="pl-8 text-xs text-muted">{more === 1 ? '+1 more exercise' : `+${more} more exercises`}</li>}
+            {more > 0 && <li className="pl-8 t2">{more === 1 ? '+1 more exercise' : `+${more} more exercises`}</li>}
           </ol>
         )}
 

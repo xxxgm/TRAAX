@@ -124,7 +124,7 @@ export function AnalyticsView() {
           { l: 'Active Calories', v: fmtNum(kcal), u: 'kcal', d: pct(kcal, prevWs.reduce((a, w) => a + w.calories, 0)), icon: Flame, c: '#F59E0B' },
         ].map((k) => (
           <div key={k.l} className="card p-4">
-            <div className="flex items-center justify-between text-xs text-muted">
+            <div className="flex items-center justify-between t2">
               {k.l}
               <k.icon size={16} style={{ color: k.c }} />
             </div>
@@ -132,13 +132,13 @@ export function AnalyticsView() {
               {k.v}
               {k.u && <span className="ml-1 text-sm font-medium text-muted">{k.u}</span>}
             </div>
-            <div className={cx('tnum mt-1 text-xs', k.d >= 0 ? 'text-lime' : 'text-alert')}>
-              {k.d >= 0 ? '▲' : '▼'} {Math.abs(k.d)}% vs previous {range}
+            <div className={cx('tnum mt-1 truncate text-[12px]', k.d >= 0 ? 'text-lime' : 'text-alert')}>
+              {`${k.d >= 0 ? '▲' : '▼'} ${Math.abs(k.d)}% vs previous ${range}`}
             </div>
           </div>
         ))}
         <div className="card col-span-2 p-4 lg:col-span-1">
-          <div className="flex items-center justify-between text-xs text-muted">
+          <div className="flex items-center justify-between t2">
             Consistency
             <PieChart size={16} className="text-cyan" />
           </div>
@@ -179,16 +179,16 @@ export function AnalyticsView() {
           </div>
           <div className="mt-4 grid gap-2">
             {[
-              { l: 'Fatigued', r: '0 to 40%', n: counts.f, c: '#EF4444' },
-              { l: 'Recovering', r: '41 to 79%', n: counts.r, c: '#F59E0B' },
-              { l: 'Fresh', r: '80 to 100%', n: counts.g, c: '#A3E635' },
+              { l: 'Fatigued', r: '0-40%', n: counts.f, c: '#EF4444' },
+              { l: 'Recovering', r: '41-79%', n: counts.r, c: '#F59E0B' },
+              { l: 'Fresh', r: '80-100%', n: counts.g, c: '#A3E635' },
             ].map((x) => (
-              <div key={x.l} className="grid grid-cols-[110px_1fr_70px] items-center gap-3 text-sm">
+              <div key={x.l} className="grid grid-cols-[92px_minmax(24px,1fr)_auto] items-center gap-3 text-sm">
                 <span className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded" style={{ background: x.c }} /> {x.l}
                 </span>
                 <Progress value={(x.n / 18) * 100} color={x.c} height={8} />
-                <span className="tnum text-right text-xs text-muted">
+                <span className="tnum whitespace-nowrap text-right t2">
                   {x.n} · {x.r}
                 </span>
               </div>
@@ -211,7 +211,7 @@ export function AnalyticsView() {
                   <div className="tnum text-sm font-bold" style={{ color: recoveryColor(r.pct) }}>
                     {r.pct}%
                   </div>
-                  <div className="tnum text-[11px] text-muted">{r.pct >= 80 ? (r.pct >= 100 ? recoveryLabel(r.pct) : `100% in ${r.hoursToFull}h`) : `Ready in ${r.hoursToReady}h`}</div>
+                  <div className="tnum text-[12px] text-muted">{r.pct >= 80 ? (r.pct >= 100 ? recoveryLabel(r.pct) : `100% in ${r.hoursToFull}h`) : `Ready in ${r.hoursToReady}h`}</div>
                 </div>
               </li>
             ))}
@@ -224,7 +224,7 @@ export function AnalyticsView() {
         <div className="card p-5">
           <CardHead title="Muscle Volume & Balance" sub="Avg weekly working sets" />
           <Radar axes={[...axes]} values={weekly.map((v) => v / maxW)} />
-          <div className="tnum mt-2 grid grid-cols-4 gap-1 text-center text-[11px] text-muted">
+          <div className="tnum mt-2 grid grid-cols-4 gap-1 text-center text-[12px] text-muted">
             {axes.slice(0, 4).map((a, i) => (
               <div key={a}>
                 <div className="font-semibold text-zinc-200">{weekly[i].toFixed(1)}</div>
@@ -247,7 +247,7 @@ export function AnalyticsView() {
                   <span className="font-semibold text-lime">
                     {x.a} {x.av}
                   </span>
-                  <span className="tnum text-xs text-muted">ratio {ratioTxt}</span>
+                  <span className="tnum t2">ratio {ratioTxt}</span>
                   <span className="font-semibold text-cyan">
                     {x.bv} {x.b}
                   </span>
@@ -259,9 +259,9 @@ export function AnalyticsView() {
               </div>
             );
           })}
-          <p className="text-xs text-muted">{Math.abs(pp.push - pp.pull) / Math.max(1, pp.push + pp.pull) > 0.15 ? 'Imbalance above 15%. Add sets to the lower side next week.' : 'Balanced. Keep the ratio between 0.85 and 1.15.'}</p>
+          <p className="t2">{Math.abs(pp.push - pp.pull) / Math.max(1, pp.push + pp.pull) > 0.15 ? 'Imbalance above 15%. Add sets to the lower side next week.' : 'Balanced. Keep the ratio between 0.85 and 1.15.'}</p>
           <div className="mt-4">
-            <BarChart height={150} data={axes.map((a, i) => ({ label: a.slice(0, 3), value: Math.round(weekly[i] * 10) / 10, color: weekly[i] < 6 ? '#F59E0B' : '#A3E635' }))} yFormat={(v) => v.toFixed(0)} />
+            <BarChart allLabels height={150} data={axes.map((a, i) => ({ label: a, value: Math.round(weekly[i] * 10) / 10, color: weekly[i] < 6 ? '#F59E0B' : '#A3E635' }))} yFormat={(v) => v.toFixed(0)} />
           </div>
         </div>
         <div className="card p-5">
@@ -319,7 +319,7 @@ export function AnalyticsView() {
             <p className="py-10 text-center text-sm text-muted">No GPS or distance sessions in this range.</p>
           )}
           {cardioSessions.length > 0 && (
-            <div className="tnum mt-2 flex flex-wrap gap-4 text-xs text-muted">
+            <div className="tnum mt-2 flex flex-wrap gap-4 t2">
               <span>
                 Avg running pace{' '}
                 <b className="text-cyan">
@@ -374,12 +374,12 @@ export function AnalyticsView() {
                   {/cycl|bike/i.test(name) ? <Bike size={18} /> : /swim|surf/i.test(name) ? <Waves size={18} /> : /run|walk|hik/i.test(name) ? <Footprints size={18} /> : <Activity size={18} />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{name}</div>
-                  <div className="tnum text-xs text-muted">{s.n} sessions</div>
+                  <div className="truncate t1">{name}</div>
+                  <div className="tnum t2">{s.n} sessions</div>
                 </div>
                 <div className="tnum text-right">
-                  <div className="font-bold">{s.km > 0 ? `${s.km.toFixed(1)} km` : `${(s.mins / 60).toFixed(1)} h`}</div>
-                  <div className="text-[11px] text-muted">{Math.round(s.mins)} min</div>
+                  <div className="font-bold">{s.km > 0 ? `${s.km.toFixed(1)} km` : `${(s.mins / 60).toFixed(1)}h`}</div>
+                  <div className="text-[12px] text-muted">{Math.round(s.mins)} min</div>
                 </div>
               </div>
             ))}
@@ -489,7 +489,7 @@ function SorenessModal({ open, onClose }: { open: boolean; onClose: () => void }
                 </li>
               ))}
           </ul>
-          <p className="mt-4 text-xs text-muted">Sharp or joint pain that lasts more than a few days should be checked by a doctor or physiotherapist.</p>
+          <p className="mt-4 t2">Sharp or joint pain that lasts more than a few days should be checked by a doctor or physiotherapist.</p>
         </div>
       </div>
     </Modal>

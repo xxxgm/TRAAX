@@ -132,8 +132,8 @@ export function Onboarding({ boot }: { boot: Boot }) {
                       <g.icon size={20} />
                     </span>
                     <span className="flex-1">
-                      <span className="block font-semibold">{g.id}</span>
-                      <span className="block text-xs text-muted">{g.text}</span>
+                      <span className="block t1">{g.id}</span>
+                      <span className="block t2">{g.text}</span>
                     </span>
                     {goal === g.id && <Check size={18} className="text-lime" />}
                   </button>

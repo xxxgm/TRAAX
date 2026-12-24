@@ -21,7 +21,9 @@ const id = (x: string) => translate(x, 'id');
 
 /** Sentences that carry names or other free text. */
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^([▲▼] \d+)% vs previous (\d+)([DMY])$/, (_, a, n, u) => `${a}% dari ${n}${{ D: 'H', M: 'B', Y: 'T' }[u]} lalu`],
   [/^(.+) followed you back\. You are now mutuals\.$/, (_, a) => `${a} mengikutimu balik. Sekarang kalian mutual.`],
+  [/^(.+) hit a new PR\. (.+)$/, (_, a, b) => `${a} mencetak PR baru. ${b}`],
   [/^(.+) started following you\.$/, (_, a) => `${a} mulai mengikutimu.`],
   [/^(.+) invited you to work out together\.$/, (_, a) => `${a} mengajakmu latihan bareng.`],
   [/^You and (.+) are now mutuals$/, (_, a) => `Kamu dan ${a} sekarang mutual`],
@@ -151,7 +153,8 @@ function doText(n: Node) {
 }
 
 function doAttrs(el: Element) {
-  if (skip(el)) return;
+  // what people type into a text area is theirs, its placeholder is ours
+  if (skip(el.tagName === 'TEXTAREA' ? el.parentElement : el)) return;
   for (const a of ATTRS) {
     const v = el.getAttribute(a);
     if (!v) continue;
@@ -174,10 +177,15 @@ function walk(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) return doText(root);
   if (root.nodeType !== Node.ELEMENT_NODE) return;
   const el = root as Element;
+  if (el.tagName === 'TEXTAREA') return doAttrs(el);
   if (skip(el)) return;
   doAttrs(el);
   const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && (n as Element).matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => {
+      if (n.nodeType !== Node.ELEMENT_NODE || !(n as Element).matches(SKIP)) return NodeFilter.FILTER_ACCEPT;
+      if ((n as Element).tagName === 'TEXTAREA') doAttrs(n as Element);
+      return NodeFilter.FILTER_REJECT;
+    },
   });
   let n = tw.nextNode();
   while (n) {

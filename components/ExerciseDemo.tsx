@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEMO_CREDIT, exerciseDemo } from '@/lib/exerciseDemos';
+import { exerciseDemo } from '@/lib/exerciseDemos';
 import type { Exercise } from '@/lib/types';
 import { cx } from '@/lib/utils';
 
@@ -53,10 +53,11 @@ export function ExerciseDemo({ ex, className, small = false, still = false }: { 
   );
 }
 
-export function DemoCredit({ className }: { className?: string }) {
+/** The licenses of the pictures ask for a source, so it stands quietly under the picture itself. */
+export function PictureSource({ className }: { className?: string }) {
   return (
-    <a href={DEMO_CREDIT.url} target="_blank" rel="noopener noreferrer" className={cx('text-[11px] text-muted underline-offset-2 hover:underline', className)} translate="no">
-      {DEMO_CREDIT.text}
+    <a href="/exercises/CREDITS.txt" target="_blank" rel="noopener noreferrer" className={cx('text-[11px] leading-none text-white/30 hover:text-white/60', className)}>
+      Picture source
     </a>
   );
 }

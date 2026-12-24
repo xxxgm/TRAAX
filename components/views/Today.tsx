@@ -30,7 +30,6 @@ export function TodayView() {
   const [smart, setSmart] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const now = useMemo(() => new Date(), []);
-  const [picked, setPicked] = useState(dayKey(now));
   const first = state.user.name.split(' ')[0];
 
   const rec = useMemo(() => computeRecovery(state.workouts, Date.now(), state.customExercises), [state.workouts, state.customExercises]);
@@ -61,7 +60,6 @@ export function TodayView() {
   const todayKey = dayKey(now);
 
   const streak = weeklyStreaks(state.workouts, now);
-  const pickedWs = byDay.get(picked) ?? [];
 
   const beginRoutine = (r: Routine) => {
     if (state.active) {
@@ -122,7 +120,7 @@ export function TodayView() {
               {greeting(now.getHours())}, <span className="text-zinc-200">{first}</span>
             </p>
           </div>
-          <span className="pb-1 text-right text-xs text-muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="pb-1 text-right t2">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         </div>
       </Reveal>
 
@@ -134,7 +132,7 @@ export function TodayView() {
             <div className="min-w-0 flex-1">
               <div className="display truncate text-[26px] leading-tight">{state.active.title}</div>
               <div className="tnum mt-1 flex items-center gap-2 text-sm text-muted">
-                <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> In progress · {fmtClock(elapsed)}
+                <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> {`In progress · ${fmtClock(elapsed)}`}
               </div>
             </div>
             <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-obsidian transition-transform duration-300 group-hover:rotate-45">
@@ -179,8 +177,8 @@ export function TodayView() {
               <Plus size={26} />
             </span>
             <span className="flex flex-col justify-center px-4 py-4">
-              <span className="font-semibold">Create Routine</span>
-              <span className="text-xs text-muted">Build your own workout split</span>
+              <span className="t1">Create Routine</span>
+              <span className="t2">Build your own workout split</span>
             </span>
           </button>
           <button onClick={() => setSmart(true)} className="card flex w-full shrink-0 snap-start snap-always items-stretch overflow-hidden p-0 text-left md:w-auto">
@@ -188,8 +186,8 @@ export function TodayView() {
               <Sparkles size={24} />
             </span>
             <span className="flex min-w-0 flex-col justify-center px-4 py-4">
-              <span className="font-semibold">{insight.title}</span>
-              <span className="line-clamp-2 text-xs text-muted">Let the coach build a plan around your fresh muscles</span>
+              <span className="t1">{insight.title}</span>
+              <span className="line-clamp-2 t2">Let the coach build a plan around your fresh muscles</span>
             </span>
           </button>
           {(state.routines.length ? state.routines : ROUTINE_TEMPLATES).map((r) => {
@@ -200,10 +198,10 @@ export function TodayView() {
               <div key={r.id} className="card flex w-full shrink-0 snap-start snap-always flex-col p-4 md:w-auto">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate font-semibold">{r.name}</div>
-                    <div className="tnum truncate text-xs text-muted">
+                    <div className="truncate t1">{r.name}</div>
+                    <div className="tnum truncate t2">
                       {template ? 'Starter plan · ' : ''}
-                      {r.items.length} exercises · {sets} sets
+                      {r.items.length} {r.items.length === 1 ? 'exercise' : 'exercises'} · {sets} sets
                     </div>
                   </div>
                   {!template && (
@@ -308,10 +306,15 @@ export function TodayView() {
                       {k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{w.title}</span>
-                      <span className="tnum block truncate text-xs text-muted">
-                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)} · {w.entries.length}{' '}
-                        exercises
+                      <span className="block truncate t1">{w.title}</span>
+                      <span className="tnum block truncate t2">
+                        {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)}
+                        {w.entries.length > 0 && (
+                          <>
+                            {' · '}
+                            {w.entries.length} {w.entries.length === 1 ? 'exercise' : 'exercises'}
+                          </>
+                        )}
                       </span>
                     </span>
                     <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors group-hover:bg-lime group-hover:text-obsidian">
@@ -330,48 +333,42 @@ export function TodayView() {
         <div className="-mx-1 flex justify-between gap-1 overflow-x-auto no-scrollbar">
           {days.map((d) => {
             const k = dayKey(d);
-            const n = byDay.get(k)?.length ?? 0;
-            const on = picked === k;
+            const trained = byDay.has(k);
             const isToday = k === todayKey;
             return (
-              <button
+              <Link
                 key={k}
-                onClick={() => setPicked(k)}
-                className={cx('flex min-w-[42px] flex-1 flex-col items-center rounded-2xl py-2 transition-colors duration-300', on ? 'bg-white text-obsidian' : 'hover:bg-white/[0.04]')}
+                href={`/calendar#${k}`}
+                className={cx('flex min-w-[42px] flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 transition-colors duration-300', isToday ? 'bg-white text-obsidian' : 'hover:bg-white/[0.04]')}
               >
-                <span className={cx('text-[11px]', on ? 'text-obsidian/60' : 'text-muted')}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-                <span className={cx('num text-[20px] leading-tight', !on && isToday && 'text-lime')}>{d.getDate()}</span>
-                <span className="mt-0.5 flex h-1.5 gap-0.5">
-                  {Array.from({ length: Math.min(3, n) }, (_, i) => (
-                    <span key={i} className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-obsidian' : 'bg-lime')} />
-                  ))}
-                </span>
-              </button>
+                <span className={cx('text-[12px] leading-[15px]', isToday ? 'text-obsidian/60' : 'text-muted')}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                {/* a day you trained has a lime number, nothing else is written here */}
+                <span className={cx('num text-[20px] leading-tight', trained && !isToday && 'text-lime')}>{d.getDate()}</span>
+              </Link>
             );
           })}
         </div>
-        <div className="mt-1 px-1 text-xs text-muted">{pickedWs.length ? pickedWs.map((w) => w.title).join(', ') : picked === todayKey ? 'Nothing logged today' : 'Rest day'}</div>
         <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-4">
           <Link href="/analytics" className="rounded-xl px-1">
             <div className="num text-[26px] leading-none">
               <CountUp value={volThis} />
               <span className="ml-1 text-xs text-muted">kg</span>
             </div>
-            <div className="mt-1 text-[11px] text-muted">{volDelta === null ? 'Volume this week' : `Volume, ${volDelta >= 0 ? '+' : ''}${volDelta}%`}</div>
+            <div className="mt-1 text-[12px] text-muted">{volDelta === null ? 'Volume this week' : `Volume, ${volDelta >= 0 ? '+' : ''}${volDelta}%`}</div>
           </Link>
           <Link href="/calendar" className="rounded-xl px-1">
             <div className="num text-[26px] leading-none">
               <CountUp value={streak.current} />
-              <span className="ml-1 text-xs text-muted">wk</span>
+              <span className="ml-1 text-xs text-muted">{streak.current === 1 ? 'week' : 'weeks'}</span>
             </div>
-            <div className="mt-1 text-[11px] text-muted">Week streak</div>
+            <div className="mt-1 text-[12px] text-muted">Week streak</div>
           </Link>
           <Link href="/analytics#recovery" className="rounded-xl px-1">
             <div className="num text-[26px] leading-none">
               <CountUp value={freshPct} />
               <span className="ml-1 text-xs text-muted">%</span>
             </div>
-            <div className="mt-1 text-[11px] text-muted">Recovered</div>
+            <div className="mt-1 text-[12px] text-muted">Recovered</div>
           </Link>
         </div>
       </section>

@@ -56,7 +56,7 @@ export function Modal({
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-7 md:pt-5">
             <div className="min-w-0">
               {title && <h2 className="display text-[22px]">{title}</h2>}
-              {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+              {subtitle && <p className="mt-1 t2">{subtitle}</p>}
             </div>
             <button onClick={onClose} className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised text-zinc-400 hover:text-white" aria-label="Close dialog">
               <X size={18} />
@@ -264,9 +264,10 @@ export function Progress({ value, color = '#A3E635', className, height = 6 }: { 
 export function CardHead({ title, action, sub }: { title: ReactNode; action?: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0">
-        <h3 className="section-title">{title}</h3>
-        {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+      {/* a small icon stays next to the title, only a wide control moves to its own row */}
+      <div className="min-w-0 flex-1 basis-[190px]">
+        <h3 className="t1">{title}</h3>
+        {sub && <p className="t2">{sub}</p>}
       </div>
       {action}
     </div>
@@ -276,7 +277,7 @@ export function CardHead({ title, action, sub }: { title: ReactNode; action?: Re
 export function Stat({ label, value, unit, accent, small }: { label: string; value: ReactNode; unit?: string; accent?: string; small?: boolean }) {
   return (
     <div className="min-w-0">
-      <div className="truncate text-[11px] font-medium uppercase tracking-wide text-muted">{label}</div>
+      <div className="truncate text-[12px] text-muted">{label}</div>
       <div className={cx('tnum mt-0.5 truncate font-bold tracking-tight', small ? 'text-lg' : 'text-2xl')} style={{ color: accent }}>
         {value}
         {unit && <span className="ml-1 text-sm font-medium text-muted">{unit}</span>}
@@ -289,8 +290,8 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
   return (
     <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
       <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-raised text-muted">{icon}</div>
-      <div className="font-semibold">{title}</div>
-      {text && <p className="mt-1 max-w-xs text-sm text-muted">{text}</p>}
+      <div className="t1">{title}</div>
+      {text && <p className="mt-1 max-w-xs t2">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

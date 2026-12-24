@@ -31,7 +31,7 @@ html {
 }
 html,
 body {
-  color: #eef1e8;
+  color: #fff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -40,7 +40,6 @@ body {
 body {
   min-height: 100dvh;
   overscroll-behavior-y: none;
-  letter-spacing: -0.01em;
 }
 
 /* Forest Exhale ambience, deep teal light with a celadon glow and film grain */
@@ -111,24 +110,46 @@ p {
   .tnum {
     font-variant-numeric: tabular-nums;
   }
-  /* Clean geometric display type, light weights for an elegant feel */
-  .display {
-    font-family: 'Outfit Variable', 'Plus Jakarta Sans Variable', sans-serif;
+  /* The Apple look: SF Pro, a white medium title with a regular line at half white under it,
+     both 14 px. Every title and subtitle pair in TRAAX uses these two. */
+  .t1 {
+    font-size: 14px;
+    line-height: 17px;
     font-weight: 500;
-    letter-spacing: -0.025em;
+    letter-spacing: 0;
+    color: #fff;
+  }
+  .t2 {
+    font-size: 14px;
+    line-height: 17px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: rgb(255 255 255 / 0.51);
+  }
+  p.t2 {
+    line-height: 19px;
+  }
+  /* room for the tails of g, j and y in a line that is cut off */
+  .t1.truncate,
+  .t2.truncate {
+    padding-bottom: 2px;
+    margin-bottom: -2px;
+  }
+  /* Large titles and figures in the same family */
+  .display {
+    font-weight: 700;
+    letter-spacing: -0.022em;
     line-height: 1.08;
   }
   .display-i {
-    font-family: 'Outfit Variable', 'Plus Jakarta Sans Variable', sans-serif;
-    font-weight: 300;
-    letter-spacing: -0.04em;
+    font-weight: 600;
+    letter-spacing: -0.03em;
     line-height: 1;
   }
   .num {
-    font-family: 'Outfit Variable', 'Plus Jakarta Sans Variable', sans-serif;
-    font-weight: 300;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.022em;
   }
   .btn {
     @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-40;
@@ -174,13 +195,13 @@ p {
     border-color: rgba(220, 226, 200, 0.09);
   }
   .label {
-    @apply mb-1.5 block text-xs font-medium text-muted;
+    @apply mb-1.5 block text-[14px] leading-[17px] text-muted;
   }
   .section-title {
-    @apply text-[15px] font-semibold tracking-tight text-zinc-100;
+    @apply t1;
   }
   .eyebrow {
-    @apply text-[12.5px] font-medium text-muted;
+    @apply text-[14px] leading-[17px] text-muted;
   }
   .glass {
     background: rgba(14, 22, 20, 0.66);

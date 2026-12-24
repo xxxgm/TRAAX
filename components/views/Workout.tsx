@@ -74,8 +74,8 @@ function StartScreen() {
               <button key={id} className="card flex items-center gap-3 p-3 text-left transition-colors hover:border-cyan/50" onClick={() => update((d) => startWorkout(d, ex.name, [newEntry(d, id)]))}>
                 <ExTile e={ex} size={44} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{ex.name}</span>
-                  <span className="block text-xs capitalize text-muted">{ex.category}</span>
+                  <span className="block truncate t1">{ex.name}</span>
+                  <span className="block t2 capitalize">{ex.category}</span>
                 </span>
               </button>
             );
@@ -91,8 +91,8 @@ function StartScreen() {
               <li key={r.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">
                 <span className="h-8 w-1.5 rounded-full" style={{ background: r.accent === 'lime' ? '#A3E635' : '#5ED6B4' }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{r.name}</span>
-                  <span className="block text-xs text-muted">{r.items.length} exercises</span>
+                  <span className="block truncate t1">{r.name}</span>
+                  <span className="block t2">{r.items.length} {r.items.length === 1 ? 'exercise' : 'exercises'}</span>
                 </span>
                 <button className="btn-outline px-3 py-1.5 text-xs" onClick={() => update((d) => startWorkout(d, r.name, entriesFromRoutine(d, r), r.id))}>
                   <Play size={13} /> Start
@@ -107,8 +107,8 @@ function StartScreen() {
             {recent.map((w) => (
               <li key={w.id} className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-3 py-2.5">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{w.title}</span>
-                  <span className="tnum block text-xs text-muted">
+                  <span className="block truncate t1">{w.title}</span>
+                  <span className="tnum block t2">
                     {timeAgo(w.date)} ago · {fmtDuration(w.durationSec)}
                   </span>
                 </span>
@@ -237,7 +237,7 @@ function ActiveSession() {
   return (
     <div className="animate-fade-up">
       {/* Session header, close, rest timer and finish on top, then the name and the clock */}
-      <div className="sticky top-14 z-20 -mx-4 mb-1 flex items-center gap-2 bg-obsidian/70 px-4 py-2.5 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-8 lg:px-8">
+      <div className="sticky top-14 z-20 -mx-4 -mt-5 mb-2 flex items-center gap-2 bg-obsidian/70 px-4 py-2 backdrop-blur-xl md:-mx-6 md:px-6 lg:top-16 lg:-mx-10 lg:-mt-8 lg:px-10">
         <button className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-transform active:scale-90" onClick={() => setConfirm('discard')} aria-label="Discard workout">
           <X size={20} />
         </button>
@@ -480,19 +480,19 @@ function TogetherCard({
               <div className="flex items-center gap-3">
                 <Avatar name={partner.name} hue={partner.hue} size={40} online={!!live || partner.online} src={avatarUrl(partner.id, partner.av)} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{partner.name}</div>
-                  <div className="truncate text-xs text-muted">{!live ? 'Not training right now' : partnerRestLeft > 0 ? `Resting · ${fmtClock(partnerRestLeft)}` : live.activity}</div>
+                  <div className="truncate t1">{partner.name}</div>
+                  <div className="truncate t2">{!live ? 'Not training right now' : partnerRestLeft > 0 ? `Resting · ${fmtClock(partnerRestLeft)}` : live.activity}</div>
                 </div>
                 <div className="num text-2xl text-lime">{live ? `${Math.round(pProg * 100)}%` : '--'}</div>
               </div>
               <Progress className="mt-3" value={pProg * 100} />
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
                 <div className="rounded-xl bg-surface p-2">
-                  <div className="text-[10px] uppercase tracking-wide text-muted">You</div>
+                  <div className="text-[12px] text-muted">You</div>
                   <div className="tnum font-bold">{Math.round(progress * 100)}%</div>
                 </div>
                 <div className="rounded-xl bg-surface p-2">
-                  <div className="text-[10px] uppercase tracking-wide text-muted">Their rest</div>
+                  <div className="text-[12px] text-muted">Their rest</div>
                   <div className="tnum font-bold text-cyan">{partnerRestLeft > 0 ? fmtClock(partnerRestLeft) : '--'}</div>
                 </div>
               </div>

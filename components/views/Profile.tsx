@@ -85,7 +85,7 @@ export function ProfileView() {
             ).map(([v, l, pre]) => (
               <div key={l} className="rounded-2xl border border-white/10 bg-black/20 py-3 backdrop-blur">
                 <CountUp value={v} format={(n) => `${pre}${Math.round(n)}`} className="num block text-3xl" />
-                <div className="text-[11px] text-muted">{l}</div>
+                <div className="text-[12px] text-muted">{l}</div>
               </div>
             ))}
           </div>
@@ -165,19 +165,18 @@ function BodyTab() {
         <CardHead
           title="Body Progress"
           sub={`${labels[metric]} · last ${state.body.length} check-ins`}
-          action={
-            <Segmented
-              options={[
-                { value: 'weight', label: 'Weight' },
-                { value: 'chest', label: 'Chest' },
-                { value: 'waist', label: 'Waist' },
-                { value: 'arm', label: 'Arm' },
-              ]}
-              value={metric}
-              onChange={setMetric}
-              accent="cyan"
-            />
-          }
+        />
+        <Segmented
+          className="mb-4 w-full"
+          options={[
+            { value: 'weight', label: 'Weight' },
+            { value: 'chest', label: 'Chest' },
+            { value: 'waist', label: 'Waist' },
+            { value: 'arm', label: 'Arm' },
+          ]}
+          value={metric}
+          onChange={setMetric}
+          accent="cyan"
         />
         <LineChart series={[{ values: state.body.map((b) => b[metric]), color: '#5ED6B4', fill: true, label: metric }]} labels={state.body.map((b) => fmtDate(b.date))} yFormat={(v) => v.toFixed(1)} />
         <div className="tnum mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -185,7 +184,7 @@ function BodyTab() {
             const d = last && first ? last[k] - first[k] : 0;
             return (
               <div key={k} className="rounded-2xl border border-line bg-raised p-3">
-                <div className="text-[11px] uppercase tracking-wide text-muted">{labels[k]}</div>
+                <div className="text-[12px] text-muted">{labels[k]}</div>
                 <div className="text-xl font-bold">{last?.[k].toFixed(1)}</div>
                 <div className={cx('text-xs', (k === 'waist' || k === 'weight' ? d <= 0 : d >= 0) ? 'text-lime' : 'text-amber')}>
                   {d > 0 ? '+' : ''}
@@ -198,8 +197,8 @@ function BodyTab() {
         <div className="mt-5">
           <div className="eyebrow mb-2">Check-In History</div>
           <div className="overflow-hidden rounded-2xl border border-line">
-            <table className="tnum w-full text-sm">
-              <thead className="bg-raised text-[11px] uppercase tracking-wide text-muted">
+            <table className="tnum w-full whitespace-nowrap text-[13px]">
+              <thead className="bg-raised text-[12px] text-muted">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium">Date</th>
                   <th className="px-3 py-2 text-right font-medium">Weight</th>
@@ -214,8 +213,8 @@ function BodyTab() {
                   .slice(0, 6)
                   .map((b) => (
                     <tr key={b.date}>
-                      <td className="px-3 py-2 text-muted">{fmtDate(b.date, true)}</td>
-                      <td className="px-3 py-2 text-right font-semibold">{b.weight.toFixed(1)} kg</td>
+                      <td className="px-3 py-2 text-muted">{fmtDate(b.date, new Date(b.date).getFullYear() !== new Date().getFullYear())}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-white">{b.weight.toFixed(1)}</td>
                       <td className="px-3 py-2 text-right">{b.chest.toFixed(1)}</td>
                       <td className="px-3 py-2 text-right">{b.waist.toFixed(1)}</td>
                       <td className="px-3 py-2 text-right">{b.arm.toFixed(1)}</td>
@@ -344,7 +343,7 @@ function NutritionTab() {
               <Ring value={m.v} max={m.max} size={92} stroke={9} color={m.c}>
                 <div>
                   <div className="tnum text-lg font-bold">{m.v}g</div>
-                  <div className="tnum text-[10px] text-muted">/{m.max}g</div>
+                  <div className="tnum text-[12px] text-muted">/{m.max}g</div>
                 </div>
               </Ring>
               <div className="mt-1 text-sm font-semibold">{m.l}</div>
@@ -358,10 +357,10 @@ function NutritionTab() {
             { l: 'Sodium', v: Math.round(logs.reduce((x, f) => x + (f.sodium ?? 0), 0)), u: 'mg', max: 2300 },
           ].map((m) => (
             <div key={m.l} className="rounded-2xl border border-line bg-raised px-3 py-2.5">
-              <div className="text-[11px] text-muted">{m.l}</div>
+              <div className="text-[12px] text-muted">{m.l}</div>
               <div className="num text-[22px] leading-tight">
                 {fmtNum(m.v)}
-                <span className="ml-1 text-[11px] text-muted">{m.u}</span>
+                <span className="ml-1 text-[12px] text-muted">{m.u}</span>
               </div>
               <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/5">
                 <div className={cx('h-full rounded-full', m.l !== 'Fiber' && m.v > m.max ? 'bg-amber' : 'bg-celadon')} style={{ width: `${Math.min(100, (m.v / m.max) * 100)}%` }} />
@@ -375,7 +374,7 @@ function NutritionTab() {
             const items = logs.filter((l) => l.meal === meal);
             return (
               <div key={meal}>
-                <div className="tnum mb-1 flex justify-between text-xs font-semibold uppercase tracking-wide text-muted">
+                <div className="tnum mb-1 flex justify-between text-[13px] text-muted">
                   <span>{meal}</span>
                   <span>{items.reduce((a, b) => a + b.kcal, 0)} kcal</span>
                 </div>
@@ -387,7 +386,7 @@ function NutritionTab() {
                       <li key={it.id} className="flex items-center gap-3 rounded-xl bg-raised px-3 py-2">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm">{it.name}</span>
-                          <span className="tnum block text-[11px] text-muted">
+                          <span className="tnum block text-[12px] text-muted">
                             P {it.protein}g · C {it.carbs}g · F {it.fat}g
                           </span>
                         </span>
@@ -404,10 +403,10 @@ function NutritionTab() {
           })}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button className="btn-primary" onClick={() => setAdding(true)}>
+          <button className="btn-primary h-11 whitespace-nowrap px-3 py-0" onClick={() => setAdding(true)}>
             <Plus size={16} /> Add Food
           </button>
-          <Link href="/eats" className="btn-ghost">
+          <Link href="/eats" className="btn-ghost h-11 whitespace-nowrap px-3 py-0">
             Bali Eats menus
           </Link>
         </div>
@@ -419,7 +418,7 @@ function NutritionTab() {
             <Ring value={water} max={8} size={120} stroke={10} color="#5ED6B4">
               <div>
                 <div className="tnum text-2xl font-bold">{(water * 0.25).toFixed(2)}L</div>
-                <div className="text-[10px] text-muted">of 2.0 L</div>
+                <div className="text-[12px] text-muted">of 2.0 L</div>
               </div>
             </Ring>
             <div className="grid flex-1 grid-cols-4 gap-1.5">
@@ -437,7 +436,7 @@ function NutritionTab() {
         <section className="card p-5">
           <CardHead title="Macro Goals & History" sub="Calories, last 7 days" />
           <BarChart data={history} refLine={{ value: t.kcal, label: 'Target', color: '#5ED6B4' }} yFormat={(v) => fmtNum(v)} height={170} />
-          <div className="tnum mt-3 text-xs text-muted">Protein intake today {Math.round((sum('protein') / t.protein) * 100)}% of goal</div>
+          <div className="tnum mt-3 t2">Protein intake today {Math.round((sum('protein') / t.protein) * 100)}% of goal</div>
           <Progress className="mt-1" value={(sum('protein') / t.protein) * 100} />
         </section>
       </div>
@@ -496,13 +495,6 @@ function SettingsTab() {
   const [confirm, setConfirm] = useState(false);
   const [modal, setModal] = useState<null | 'profile' | 'password' | 'delete'>(null);
   const s = state.settings;
-  const size = useMemo(() => {
-    try {
-      return (JSON.stringify(state).length / 1024).toFixed(0);
-    } catch {
-      return '?';
-    }
-  }, [state]);
   const patchProfile = async (body: Partial<Pick<UserProfile, 'name' | 'goal' | 'level' | 'gym'>>) => {
     try {
       const r = await api<{ user: UserProfile }>('PATCH', '/api/profile', body);
@@ -590,7 +582,7 @@ function SettingsTab() {
         </div>
       </section>
       <section className="card p-5">
-        <CardHead title="Account" sub={sync === 'offline' ? 'Offline, changes will sync when you reconnect' : `Synced to the cloud · about ${size} KB`} />
+        <CardHead title="Account" sub={sync === 'offline' ? 'Offline, changes will sync when you reconnect' : undefined} />
         <div className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2.5 text-sm">
           <Mail size={16} className="text-muted" />
           <span className="min-w-0 flex-1 truncate">{state.user.email}</span>
@@ -612,9 +604,6 @@ function SettingsTab() {
             <UserX size={16} /> Delete account
           </button>
         </div>
-        <a href="/exercises/CREDITS.txt" target="_blank" rel="noopener noreferrer" className="mt-4 block text-center text-[11px] text-muted underline-offset-2 hover:underline">
-          Image credits and licenses
-        </a>
       </section>
       <Modal
         open={confirm}
@@ -698,7 +687,7 @@ function EditProfileModal({ open, onClose, onSave }: { open: boolean; onClose: (
           </label>
           <input id="pf-gym" className="input" value={gym} onChange={(e) => setGym(e.target.value)} maxLength={80} placeholder="Optional" />
         </div>
-        <p className="text-xs text-muted">Your username @{state.user.handle} cannot be changed.</p>
+        <p className="t2">Your username @{state.user.handle} cannot be changed.</p>
       </div>
     </Modal>
   );
@@ -757,7 +746,7 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
             New password
           </label>
           <input id="pw-new" type="password" autoComplete="new-password" className="input" value={next} onChange={(e) => setNext(e.target.value)} />
-          <p className="mt-1 text-xs text-muted">At least 8 characters with a letter and a number.</p>
+          <p className="mt-1 t2">At least 8 characters with a letter and a number.</p>
         </div>
         {err && <p className="rounded-xl bg-alert/10 px-3 py-2 text-sm text-alert">{err}</p>}
       </div>

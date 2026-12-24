@@ -195,7 +195,7 @@ export function ExerciseProgress({ ex, workouts }: { ex: Exercise; workouts: Wor
             )}
           </svg>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 t2">
           {series.map((s, i) => (
             <span key={s.m} className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />

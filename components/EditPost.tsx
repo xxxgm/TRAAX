@@ -75,7 +75,7 @@ function EditBody({ post, onClose }: { post: Post; onClose: () => void }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="grid h-full place-items-center p-2 text-center text-[11px] text-muted">No photo or video</div>
+            <div className="grid h-full place-items-center p-2 text-center text-[12px] text-muted">No photo or video</div>
           )}
           {(media.kind === 'video' || (media.kind === 'keep' && post.video)) && <Film size={14} className="absolute right-2 top-2 text-white drop-shadow" />}
         </div>
@@ -154,21 +154,21 @@ function EditBody({ post, onClose }: { post: Post; onClose: () => void }) {
       <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-raised/50">
         <div className="flex items-center gap-3 px-4 py-3">
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Post to global feed</span>
-            <span className="block text-xs text-muted">{global ? 'Everyone who follows you can see it' : 'Only your mutuals see it'}</span>
+            <span className="block t1">Post to global feed</span>
+            <span className="block t2">{global ? 'Everyone who follows you can see it' : 'Only your mutuals see it'}</span>
           </span>
           <Toggle checked={global} onChange={setGlobal} label="Post to global feed" />
         </div>
         <div className={cx('flex items-center gap-3 px-4 py-3', !global && 'opacity-50')}>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Photo and video for mutuals only</span>
-            <span className="block text-xs text-muted">Others still see the workout</span>
+            <span className="block t1">Photo and video for mutuals only</span>
+            <span className="block t2">Others still see the workout</span>
           </span>
           <Toggle checked={mediaMutuals} onChange={setMediaMutuals} label="Photo and video for mutuals only" disabled={!global} />
         </div>
       </div>
       {isWorkout && (
-        <p className="flex items-center gap-2 text-xs text-muted">
+        <p className="flex items-center gap-2 t2">
           <Lock size={13} /> Workout results stay as they were logged and cannot be edited.
         </p>
       )}

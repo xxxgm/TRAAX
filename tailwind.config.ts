@@ -17,12 +17,13 @@ const config: Config = {
         alert: '#EF4444',
         amber: '#F59E0B',
         paper: '#F8FAFC',
-        muted: '#8E9A93',
+        muted: 'rgb(255 255 255 / 0.51)',
         dim: '#5A6661',
       },
       fontFamily: {
-        sans: ["'Plus Jakarta Sans Variable'", '-apple-system', 'BlinkMacSystemFont', "'Segoe UI'", 'sans-serif'],
-        display: ["'Outfit Variable'", "'Plus Jakarta Sans Variable'", 'sans-serif'],
+        // the Apple system font (SF Pro) on iPhone, iPad and Mac, Inter is the closest one elsewhere
+        sans: ['-apple-system', 'BlinkMacSystemFont', "'Inter Variable'", "'Segoe UI'", 'sans-serif'],
+        display: ['-apple-system', 'BlinkMacSystemFont', "'Inter Variable'", "'Segoe UI'", 'sans-serif'],
       },
       borderRadius: { xl2: '1.25rem' },
       keyframes: {

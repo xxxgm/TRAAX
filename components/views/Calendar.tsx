@@ -62,18 +62,18 @@ export function CalendarView() {
       <section className="card p-4 md:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h1 className="display-i text-[36px] md:text-[44px]">
+            <h1 className="display-i text-[28px] md:text-[44px]">
               {MONTHS_LONG[month.getMonth()]} <span className="text-muted">{month.getFullYear()}</span>
             </h1>
-            <p className="tnum text-sm text-muted">
+            <p className="tnum mt-1 t2">
               {monthWorkouts.length} sessions · Last workout {lastAgo === null ? 'none yet' : lastAgo === 0 ? 'today' : `${lastAgo} day${lastAgo > 1 ? 's' : ''} ago`}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button className="btn-ghost h-10 w-10 px-0" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month">
               <ChevronLeft size={18} />
             </button>
-            <button className="btn-ghost h-10 px-3 text-xs" onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}>
+            <button className="btn-ghost h-10 whitespace-nowrap px-3 text-xs" onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}>
               Today
             </button>
             <button className="btn-ghost h-10 w-10 px-0" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month">
@@ -81,7 +81,7 @@ export function CalendarView() {
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-dim">
+        <div className="grid grid-cols-7 gap-1 text-center text-[12px] text-muted">
           {WEEKDAYS.map((d) => (
             <div key={d} className="py-2">
               {d}
@@ -141,7 +141,7 @@ export function CalendarView() {
             );
           })}
         </div>
-        <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
+        <div className="mt-4 flex flex-wrap gap-4 t2">
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-lime" /> Gym
           </span>
@@ -162,14 +162,14 @@ export function CalendarView() {
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-lime/30 bg-lime/[0.06] p-4">
               <div className="tnum text-4xl font-black text-lime">{ws.current}</div>
-              <div className="text-xs text-muted">Current streak (weeks)</div>
+              <div className="t2">Current streak (weeks)</div>
             </div>
             <div className="rounded-2xl border border-line bg-raised p-4">
               <div className="tnum text-4xl font-black">{ws.longest}</div>
-              <div className="text-xs text-muted">Longest streak (weeks)</div>
+              <div className="t2">Longest streak (weeks)</div>
             </div>
           </div>
-          <p className="tnum mt-3 text-xs text-muted">
+          <p className="tnum mt-3 t2">
             A streak week = 3+ sessions. This week {ws.thisWeekCount}/3 · Day streak {ds.current} (best {ds.longest})
           </p>
           <div className="mt-4 grid grid-cols-7 gap-1.5">
@@ -179,7 +179,7 @@ export function CalendarView() {
               const future = d.getTime() > today.getTime();
               return (
                 <div key={k} className="flex flex-col items-center gap-1">
-                  <span className="text-[10px] text-dim">{WEEKDAYS[i][0]}</span>
+                  <span className="text-[12px] text-muted">{WEEKDAYS[i].slice(0, 3)}</span>
                   <span
                     className={cx(
                       'tnum grid h-9 w-9 place-items-center rounded-full text-xs font-bold',
@@ -196,7 +196,7 @@ export function CalendarView() {
         </section>
         <section className="card p-5">
           <h2 className="section-title">Weekly Consistency</h2>
-          <p className="text-xs text-muted">Sessions per week, target 3</p>
+          <p className="t2">Sessions per week, target 3</p>
           <div className="mt-3">
             <BarChart data={weeks} height={170} refLine={{ value: 3, label: 'Target', color: '#F59E0B' }} />
           </div>
@@ -225,8 +225,8 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <Pill color={k === 'cardio' ? '#5ED6B4' : '#A3E635'}>{k === 'both' ? 'Gym + Cardio' : k === 'gym' ? 'Gym' : 'Cardio / Sports'}</Pill>
-                  <h3 className="mt-2 text-lg font-bold">{w.title}</h3>
-                  <div className="tnum text-xs text-muted">
+                  <h3 className="mt-2 t1">{w.title}</h3>
+                  <div className="tnum t2">
                     {fmtTime(w.date)} · {fmtDuration(w.durationSec)}
                     {w.avgHr ? ` · ${w.avgHr} bpm` : ''}
                   </div>
@@ -234,11 +234,11 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
                 <div className="grid grid-cols-2 gap-x-4 text-right">
                   <div>
                     <div className="tnum font-bold">{dist ? `${dist.toFixed(1)} km` : `${fmtNum(w.volume)} kg`}</div>
-                    <div className="text-[10px] uppercase text-muted">{dist ? 'Distance' : 'Volume'}</div>
+                    <div className="text-[12px] text-muted">{dist ? 'Distance' : 'Volume'}</div>
                   </div>
                   <div>
                     <div className="tnum font-bold">{fmtNum(w.calories)}</div>
-                    <div className="text-[10px] uppercase text-muted">kcal</div>
+                    <div className="text-[12px] text-muted">kcal</div>
                   </div>
                 </div>
               </div>
@@ -253,7 +253,7 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
               )}
               <div className="mt-3 overflow-hidden rounded-xl border border-line">
                 <table className="tnum w-full text-sm">
-                  <thead className="bg-raised text-[11px] uppercase tracking-wide text-muted">
+                  <thead className="bg-raised text-[12px] text-muted">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium">Exercise</th>
                       <th className="px-3 py-2 text-right font-medium">Sets</th>

@@ -211,14 +211,14 @@ export function ChatView() {
                   <Avatar name={p.name} hue={p.hue} size={48} src={p.src} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <NameWithCheck name={p.name} dev={p.dev} size={14} className="min-w-0 font-semibold" />
+                      <NameWithCheck name={p.name} dev={p.dev} size={14} className="min-w-0 t1" />
                       <StreakChip count={t.streak.count} atRisk={t.streak.atRisk} />
                       <SquadChip weeks={t.squad.weeks} />
                     </span>
-                    <span className={cx('mt-0.5 block truncate text-sm', t.unread ? 'font-semibold text-zinc-100' : 'text-muted')}>
+                    <span className={cx('mt-0.5 block truncate t2', t.unread ? 'font-semibold text-white' : '')}>
                       {t.last ? (
                         <>
-                          {t.last.mine && 'You · '}
+                          {t.last.mine && <span>You · </span>}
                           <span translate={t.last.kind === 'text' ? 'no' : undefined}>{previewText(t.last)}</span>
                         </>
                       ) : (
@@ -471,8 +471,8 @@ function ThreadScreen({ otherId, startDuel = false, onClose }: { otherId: string
           </button>
           <Avatar name={p.name} hue={p.hue} size={40} src={p.src} />
           <div className="min-w-0 flex-1">
-            <NameWithCheck name={p.name} dev={p.dev} className="max-w-full font-semibold" />
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+            <NameWithCheck name={p.name} dev={p.dev} className="max-w-full t1" />
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
               {thread ? (
                 <>
                   {thread.streak.count > 0 ? <StreakChip count={thread.streak.count} atRisk={thread.streak.atRisk} /> : <span>Chat daily to start a streak</span>}
@@ -641,7 +641,7 @@ function Bubble({
   if (m.kind === 'duel') {
     content = duel ? <DuelCard duel={duel} onChanged={onDuelChanged} /> : <div className="rounded-2xl bg-raised p-4 text-sm text-muted">Duel challenge</div>;
   } else if (m.meta.expired || (!src && m.kind !== 'text')) {
-    content = <div className="rounded-2xl bg-raised px-3 py-2 text-xs italic text-muted">{m.pending ? 'Sending' : 'This media has expired'}</div>;
+    content = <div className="rounded-2xl bg-raised px-3 py-2 t2 italic">{m.pending ? 'Sending' : 'This media has expired'}</div>;
   } else if (m.kind === 'photo') {
     content = (
       <button onClick={() => src && onOpenPhoto(src)} className="block overflow-hidden rounded-2xl border border-white/10">
@@ -900,7 +900,7 @@ function Composer({
         <div className="flex flex-1 items-center gap-2 rounded-full bg-raised px-4 py-3">
           <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-alert" />
           <span className="num text-base">{fmtDur(elapsed)}</span>
-          <span className="ml-auto text-xs text-muted">Recording, max 1 minute</span>
+          <span className="ml-auto t2">Recording, max 1 minute</span>
         </div>
         <button onClick={() => stopVoice(false)} className="grid h-11 w-11 place-items-center rounded-full bg-lime text-obsidian" aria-label="Send voice note">
           <Send size={18} />
@@ -1150,7 +1150,7 @@ function DuelCard({ duel, compact = false, onChanged }: { duel: Duel; compact?: 
           <span translate={mine ? undefined : 'no'}>{label}</span>
         </span>
         <span className="num text-base">
-          {v ?? 0} <span className="text-[11px] text-muted">{info.unit}</span>
+          {v ?? 0} <span className="text-[12px] text-muted">{info.unit}</span>
         </span>
       </div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/30">
@@ -1166,8 +1166,8 @@ function DuelCard({ duel, compact = false, onChanged }: { duel: Duel; compact?: 
           <Swords size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">{info.label}</div>
-          <div className="text-[11px] text-muted">
+          <div className="t1">{info.label}</div>
+          <div className="t2">
             {duel.days === 1 ? '1 day duel' : `${duel.days} day duel`}
             {duel.stake && (
               <>
@@ -1186,7 +1186,7 @@ function DuelCard({ duel, compact = false, onChanged }: { duel: Duel; compact?: 
         <div className="mt-3 grid gap-2">
           {row('You', meScore, true, duel.status === 'done' && duel.winner === me)}
           {row(other.name.split(' ')[0], themScore, false, duel.status === 'done' && duel.winner === otherId)}
-          <div className="text-[11px] text-muted">{duel.status === 'active' ? leftText : duel.winner === me ? 'You won this duel' : duel.winner ? `${other.name.split(' ')[0]} won this duel` : 'It ended in a draw'}</div>
+          <div className="text-[12px] text-muted">{duel.status === 'active' ? leftText : duel.winner === me ? 'You won this duel' : duel.winner ? `${other.name.split(' ')[0]} won this duel` : 'It ended in a draw'}</div>
         </div>
       )}
 
@@ -1194,7 +1194,7 @@ function DuelCard({ duel, compact = false, onChanged }: { duel: Duel; compact?: 
         <div className="mt-3 flex gap-2">
           {iAmChallenger ? (
             <>
-              <span className="flex-1 self-center text-xs text-muted">{`Waiting for ${other.name.split(' ')[0]} to accept`}</span>
+              <span className="flex-1 self-center t2">{`Waiting for ${other.name.split(' ')[0]} to accept`}</span>
               <button disabled={busy} onClick={() => void cancel()} className="btn-ghost px-3 py-1.5 text-xs">
                 Cancel
               </button>
@@ -1211,7 +1211,7 @@ function DuelCard({ duel, compact = false, onChanged }: { duel: Duel; compact?: 
           )}
         </div>
       )}
-      {duel.status === 'pending' && compact && <div className="mt-2 text-xs text-muted">{iAmChallenger ? `Waiting for ${other.name.split(' ')[0]}` : 'Open the chat to accept'}</div>}
+      {duel.status === 'pending' && compact && <div className="mt-2 t2">{iAmChallenger ? `Waiting for ${other.name.split(' ')[0]}` : 'Open the chat to accept'}</div>}
     </div>
   );
 }

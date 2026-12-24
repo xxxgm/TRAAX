@@ -20,7 +20,7 @@ export function describeEntries(log: WorkoutLog, custom = [] as Parameters<typeo
     let detail = '';
     if (e.sets.length) {
       const top = e.sets.reduce((a, s) => (s.weight * s.reps > a.weight * a.reps ? s : a), e.sets[0]);
-      detail = `${e.sets.length} sets · ${top.weight > 0 ? `${top.weight} kg × ` : ''}${top.reps} reps`;
+      detail = `${e.sets.length} ${e.sets.length === 1 ? 'set' : 'sets'} · ${top.weight > 0 ? `${top.weight} kg × ` : ''}${top.reps} reps`;
     } else if (e.cardio) detail = `${e.cardio.distanceKm.toFixed(1)} km · ${Math.round(e.cardio.durationSec / 60)} min`;
     else if (e.racket) detail = `${e.racket.sets.map((s) => s.join('-')).join(', ')}`;
     else if (e.golf) detail = `${e.golf.strokes.reduce((a, b) => a + b, 0)} strokes`;
@@ -105,8 +105,8 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
       <div className="grid gap-4 p-5">
         <div className="overflow-hidden rounded-2xl border border-line bg-raised">
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-            <div className="truncate font-semibold">{log.title}</div>
-            <span className="shrink-0 text-[11px] text-muted">Preview</span>
+            <div className="truncate t1">{log.title}</div>
+            <span className="shrink-0 text-[12px] text-muted">Preview</span>
           </div>
           {shot ? (
             <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" run={dist > 0 ? { distanceKm: dist, durationSec: log.durationSec, route: route.length > 1 ? route : undefined } : null} />
@@ -115,7 +115,7 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
           )}
           <WorkoutRecap data={recap} maxRows={shot ? 3 : 5} stats={route.length < 2 && !(shot && dist > 0)} className="border-t border-white/[0.05]" />
         </div>
-        <p className="-mt-2 text-xs text-muted">Your workout recap is always shared. A dual photo is the only picture you can add.</p>
+        <p className="-mt-2 t2">Your workout recap is always shared. A dual photo is the only picture you can add.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <button className="btn-ghost" onClick={() => setCamera(true)}>
             <Camera size={16} /> {shot ? 'Retake Dual Photo' : 'Add Dual Photo'}
@@ -153,8 +153,8 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
           <div className="flex items-center gap-3">
             {privacy === 'mutuals' ? <Users size={18} className="text-lime" /> : <Globe2 size={18} className="text-cyan" />}
             <div>
-              <div className="text-sm font-semibold">{privacy === 'mutuals' ? 'Mutuals Only' : 'Public'}</div>
-              <div className="text-xs text-muted">{privacy === 'mutuals' ? 'Only mutual friends can see this post' : 'Anyone on TRAAX can see this post'}</div>
+              <div className="t1">{privacy === 'mutuals' ? 'Mutuals Only' : 'Public'}</div>
+              <div className="t2">{privacy === 'mutuals' ? 'Only mutual friends can see this post' : 'Anyone on TRAAX can see this post'}</div>
             </div>
           </div>
           <Toggle checked={privacy === 'mutuals'} onChange={(v) => setPrivacy(v ? 'mutuals' : 'public')} label="Mutuals only" />

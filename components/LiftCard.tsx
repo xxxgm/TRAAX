@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Film, Globe2, Grid2x2, Instagram, Loader2, MapPin, MessageCircle, Share, Tag, Trash2, Eye, X } from 'lucide-react';
+import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Film, Globe2, Grid2x2, Images, Instagram, Loader2, MapPin, MessageCircle, Share, Tag, Trash2, Eye, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,17 +12,18 @@ import { readLang, translate, useLang } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
 import { cx, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
-import { composeDual, coverDraw, DualCamera, emojiOnly, loadImage, roundRect, routePoints, runPace, runTime, saveBlob, WORDMARK_SVG, type DualShot } from './DualCamera';
-import { Wordmark } from './Logo';
+import { coverDraw, DualCamera, emojiOnly, fitLine, loadImage, roundRect, routePoints, runPace, saveBlob, WORDMARK_SVG, type CameraMode, type DualShot } from './DualCamera';
 import { describeEntries } from './Share';
 import { Avatar, avatarUrl, Modal, Toggle, useToast } from './ui';
 
+/** Two templates. Posts made with the older ones ('photo', 'run', 'pr', 'list') show the closest of the two. */
 export type VariantId = 'photo' | 'stats' | 'hero' | 'run' | 'pr' | 'list';
-export const CARD_VARIANTS: VariantId[] = ['photo', 'stats', 'hero', 'run', 'pr', 'list'];
+type Face = 'stats' | 'hero';
+const FACES: Face[] = ['stats', 'hero'];
+const faceOf = (v: VariantId): Face => (v === 'hero' || v === 'run' ? 'hero' : 'stats');
 
 export interface CardData {
   title: string;
-  cardio: boolean;
   durationMin: number;
   durationSec: number;
   volume: number;
@@ -30,85 +31,152 @@ export interface CardData {
   exercises: { name: string; detail: string }[];
   distanceKm: number;
   route: [number, number][];
-  prs: string[];
 }
 
 const CATEGORIES = ['Push', 'Pull', 'Legs', 'Upper Body', 'Lower Body', 'Full Body', 'Cardio', 'Sports', 'Mobility'];
 
-function stats(d: CardData): { l: string; v: string }[] {
-  if (d.cardio && d.distanceKm > 0)
-    return [
-      { l: 'Distance', v: `${d.distanceKm.toFixed(2)} km` },
-      { l: 'Pace', v: runPace({ distanceKm: d.distanceKm, durationSec: d.durationSec }) },
-      { l: 'Time', v: runTime({ distanceKm: d.distanceKm, durationSec: d.durationSec }) },
-      { l: 'Exercises', v: String(d.exercises.length) },
-    ];
-  return [
-    { l: 'Time', v: `${d.durationMin} min` },
-    { l: 'Volume', v: `${fmtNum(d.volume)} KG` },
-    ...(d.sets > 0 ? [{ l: 'Sets', v: String(d.sets) }] : []),
-    { l: 'Exercises', v: String(d.exercises.length) },
-  ];
-}
-
-function hero(d: CardData): { v: string; l: string } {
-  if (d.distanceKm > 0) return { v: `${d.distanceKm.toFixed(2)} KM`, l: 'Total distance' };
-  if (d.volume > 0) return { v: `${fmtNum(d.volume)} KG`, l: 'Total volume' };
-  return { v: `${d.durationMin} MIN`, l: 'Total time' };
-}
-
-/** The line under the name on a photo, the duration and for a run also its distance. */
-function photoLine(d: CardData): string {
-  const time = `${d.durationMin} ${d.durationMin === 1 ? 'minute' : 'minutes'}`;
-  return d.distanceKm > 0 ? `${d.distanceKm.toFixed(2)} km · ${time}` : time;
+interface Fig {
+  v: string;
+  l: string;
 }
 
 /** A match or an empty session has no sets, weight or distance, only a name and a time. */
 const timeOnly = (d: CardData) => d.sets === 0 && d.volume === 0 && d.distanceKm === 0;
 
-// ---------------------------------------------------------------- the card itself
-/** The photo as it was taken, with the name and duration right above the wordmark. */
-function PhotoFace({ d, shot, video, className, live }: { d: CardData; shot: DualShot | null; video: VideoPick | null; className?: string; live: boolean }) {
-  return (
-    <div data-card="photo" className={cx('relative w-full overflow-hidden bg-[#07110e] text-white [container-type:inline-size]', video ? 'aspect-[9/16]' : 'aspect-[3/4]', className)}>
-      {video ? (
-        live ? (
-          <video src={video.url} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          video.posterUrl && <img src={video.posterUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        )
-      ) : (
-        shot && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shot.a} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            {shot.b && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={shot.b} alt="" className="absolute left-[3.15cqw] top-[3.15cqw] aspect-[3/4] w-[29.1cqw] rounded-[3.7cqw] border-[0.55cqw] border-black bg-black object-cover shadow-xl" />
-            )}
-          </>
-        )
-      )}
-      <div className="absolute inset-x-0 bottom-0 h-[57cqw] bg-gradient-to-t from-black/60 to-transparent" />
-      <div className="absolute inset-x-[7cqw] bottom-[10.9cqw] flex flex-col items-center text-center uppercase" style={{ textShadow: '0 .3cqw 1.7cqw rgba(0,0,0,.45)', fontFamily: "'Outfit Variable', 'Plus Jakarta Sans Variable', sans-serif" }}>
-        <div className={cx('max-w-full truncate font-semibold', emojiOnly(d.title) ? 'text-[6.85cqw] leading-[1.2]' : 'text-[4.26cqw] leading-[1.25]')} translate="no">
-          {d.title}
-        </div>
-        <div className="text-[3.43cqw] font-medium leading-[1.25]">{photoLine(d)}</div>
-        <Wordmark height={0} className="wm-solid mt-[4.65cqw] h-[6cqw] w-auto" />
-      </div>
-    </div>
-  );
+/** The figures left and right of the wordmark, always an even number so the wordmark stays in the middle. */
+function figures(d: CardData): Fig[] {
+  const time = { v: String(d.durationMin), l: 'min' };
+  if (d.distanceKm > 0) {
+    const km = { v: d.distanceKm.toFixed(2), l: 'km' };
+    if (d.volume > 0) return [km, time, { v: fmtNum(d.volume), l: 'kg' }, { v: String(d.sets), l: 'sets' }];
+    const speed = d.durationSec > 0 ? d.distanceKm / (d.durationSec / 3600) : 0;
+    return [km, { v: runPace(d).replace(' /km', ''), l: 'per km' }, time, { v: speed.toFixed(1), l: 'km/h' }];
+  }
+  const moves = { v: String(d.exercises.length), l: d.exercises.length === 1 ? 'exercise' : 'exercises' };
+  const sets = { v: String(d.sets), l: d.sets === 1 ? 'set' : 'sets' };
+  if (d.volume > 0) return [time, { v: fmtNum(d.volume), l: 'kg' }, sets, moves];
+  return [time, sets];
 }
 
-/** The card as shown on screen. Sizes follow the card width, so the small preview matches. */
+/** The one figure of the second template: distance outdoors, weight in the gym, time for a match. */
+function hero(d: CardData): Fig {
+  if (d.distanceKm > 0) return { v: d.distanceKm.toFixed(2), l: 'km' };
+  if (d.volume > 0) return { v: fmtNum(d.volume), l: 'kg' };
+  return { v: String(d.durationMin), l: 'min' };
+}
+
+// ---------------------------------------------------------------- the drawing
+/** A piece of the card in pixels of a 1080 wide picture. The screen and the saved image both draw this list. */
+interface Run {
+  t: string;
+  size: number;
+  weight: number;
+  alpha: number;
+}
+interface Words {
+  x: number;
+  y: number;
+  runs: Run[];
+}
+interface Art {
+  words: Words[];
+  route: [number, number][];
+  mark: { x: number; y: number; w: number; h: number };
+}
+
+const CARD_W = 1080;
+const MARK_W = 232;
+const MARK_H = MARK_W * (182 / 953);
+const LIME = '#A3E635';
+const bodyFont = () => (typeof document !== 'undefined' && getComputedStyle(document.body).fontFamily) || 'system-ui, sans-serif';
+
+let ruler: CanvasRenderingContext2D | null = null;
+/** Makes a line fit: a figure gets smaller, a name is cut with an ellipsis. */
+function fit(runs: Run[], max: number, cut = false): Run[] {
+  if (typeof document === 'undefined') return runs;
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return runs;
+  const family = bodyFont();
+  const width = (r: Run) => {
+    ruler!.font = `${r.weight} ${r.size}px ${family}`;
+    return ruler!.measureText(r.t).width;
+  };
+  const total = runs.reduce((n, r) => n + width(r), 0);
+  if (total <= max) return runs;
+  if (cut) {
+    ruler.font = `${runs[0].weight} ${runs[0].size}px ${family}`;
+    return [{ ...runs[0], t: fitLine(ruler, runs[0].t, max) }];
+  }
+  return runs.map((r) => ({ ...r, size: (r.size * max) / total }));
+}
+
+/**
+ * Lays out a card. Everything is small and centred on the wordmark. Over a photo or video it
+ * sits at the bottom, away from faces, on a plain card it takes the middle.
+ */
+function cardArt(face: Face, d: CardData, H: number, media: boolean, tr: (s: string) => string): Art {
+  const cx0 = CARD_W / 2;
+  const words: Words[] = [];
+  const say = (x: number, y: number, runs: Run[], max: number, cut = false) => words.push({ x, y, runs: fit(runs, max, cut) });
+  const big = emojiOnly(d.title);
+  // a tall card is shown under the buttons of a story, so it keeps more room at the bottom
+  const low = H - (H > 1500 ? 170 : 92) - MARK_H;
+  let route: [number, number][] = [];
+  let markY = low;
+
+  if (face === 'stats') {
+    if (!media) markY = H / 2 - MARK_H / 2;
+    const mid = markY + MARK_H / 2;
+    if (timeOnly(d)) {
+      say(cx0, markY - 52, [{ t: `${d.durationMin} ${tr(d.durationMin === 1 ? 'minute' : 'minutes')}`, size: 35, weight: 400, alpha: 0.86 }], 760);
+      say(cx0, markY - 103, [{ t: d.title, size: big ? 72 : 40, weight: 600, alpha: 1 }], 860, true);
+    } else {
+      const f = figures(d);
+      const at = f.length === 4 ? [134, 298, 782, 946] : [298, 782];
+      f.forEach((it, i) => {
+        say(at[i], mid + 1, [{ t: it.v, size: 42, weight: 600, alpha: 1 }], 150);
+        say(at[i], mid + 38, [{ t: tr(it.l), size: 28, weight: 400, alpha: 0.78 }], 158);
+      });
+      say(cx0, markY - 56, [{ t: d.title, size: big ? 72 : 38, weight: 600, alpha: 1 }], 860, true);
+    }
+  } else {
+    // nothing but the figure, and the track when there is one
+    const h = hero(d);
+    const tall = d.route.length > 1;
+    const size = media ? 76 : 98;
+    const figY = media ? markY - 62 : H / 2 + (tall ? 270 : size * 0.36);
+    say(
+      cx0,
+      figY,
+      [
+        { t: h.v, size, weight: 600, alpha: 1 },
+        { t: ` ${tr(h.l)}`, size: size * 0.5, weight: 500, alpha: 0.92 },
+      ],
+      860,
+    );
+    if (tall) {
+      const w = media ? 300 : 620;
+      const hh = media ? 170 : 500;
+      const top = figY - size * 0.74 - (media ? 44 : 76) - hh;
+      route = routePoints(d.route, w, hh).map(([x, y]) => [x + cx0 - w / 2, y + top]);
+    }
+  }
+  return { words, route, mark: { x: cx0 - MARK_W / 2, y: markY, w: MARK_W, h: MARK_H } };
+}
+
+const MARK_SRC = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(WORDMARK_SVG)}`;
+const routeWidth = (media: boolean) => (media ? 9 : 13);
+
+/** The card as shown on screen. */
 export function CardFace({ variant, d, shot, video, className, live = true }: { variant: VariantId; d: CardData; shot: DualShot | null; video: VideoPick | null; className?: string; live?: boolean }) {
-  if (variant === 'photo' && (shot || video)) return <PhotoFace d={d} shot={shot} video={video} className={className} live={live} />;
-  const pts = d.route.length > 1 ? routePoints(d.route, 100, 56) : [];
-  const shade = { textShadow: '0 2px 16px rgba(0,0,0,.45)' };
+  const { lang } = useLang();
+  const face = faceOf(variant);
+  const media = !!shot || !!video;
+  const H = shot && !video ? 1440 : 1920;
+  const art = cardArt(face, d, H, media, (s) => translate(s, lang));
+  const label = art.words.map((w) => w.runs.map((r) => r.t).join('')).join(', ');
   return (
-    <div data-card={variant} className={cx('relative w-full overflow-hidden bg-[#07110e] text-white [container-type:inline-size]', shot && !video ? 'aspect-[3/4]' : 'aspect-[9/16]', className)}>
+    <div data-card={face} translate="no" className={cx('relative w-full overflow-hidden bg-[#060a09] text-white [container-type:inline-size]', H === 1440 ? 'aspect-[3/4]' : 'aspect-[9/16]', className)}>
       {video ? (
         live ? (
           <video src={video.url} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />
@@ -126,265 +194,120 @@ export function CardFace({ variant, d, shot, video, className, live = true }: { 
           )}
         </>
       ) : (
-        <div className="absolute inset-0" style={{ background: 'radial-gradient(90% 55% at 85% 8%, rgba(163,230,53,.38), transparent 60%), radial-gradient(80% 50% at 0% 70%, rgba(94,214,180,.22), transparent 65%), linear-gradient(170deg, #11241d 0%, #081310 55%, #050b09 100%)' }}>
-          <svg viewBox="11 21 102 107" className="absolute -right-[12cqw] top-[22cqw] w-[95cqw] opacity-[0.07]" aria-hidden>
-            <polygon points="21,21 80,21 74,37 71,37 71,128 54,128 54,37 11,37" fill="#fff" />
-            <polygon points="86,21 113,21 103,37 77,37" fill="#A3E635" />
-          </svg>
-        </div>
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(76cqw 76cqw at 50% 50%, rgba(163,230,53,.13), rgba(163,230,53,0))' }} />
       )}
-      <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
-      {/* a dark corner so the label reads on a bright sky */}
-      {(shot || video) && <div className="absolute right-0 top-0 h-[34cqw] w-[70cqw]" style={{ background: 'radial-gradient(100% 100% at 100% 0%, rgba(0,0,0,.62), transparent)' }} />}
-      <div className="absolute right-[5cqw] top-[5cqw] text-[2.9cqw] font-semibold uppercase tracking-[0.32em] text-white/90">TRAAX Card</div>
-
-      <div className="absolute inset-x-[7cqw] bottom-[9cqw]" style={shade}>
-        {variant === 'run' && pts.length > 1 && (
-          <svg viewBox="-4 -4 108 64" className="mb-[5cqw] w-[62cqw] overflow-visible" aria-hidden>
-            <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="#A3E635" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx={pts[0][0]} cy={pts[0][1]} r="2.6" fill="#fff" />
-            <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2.6" fill="#A3E635" stroke="#fff" strokeWidth="1" />
-          </svg>
+      {media && <div className="absolute inset-x-0 bottom-0 h-[56cqw] bg-gradient-to-t from-black/65 to-transparent" />}
+      <svg viewBox={`0 0 ${CARD_W} ${H}`} className="absolute inset-0 h-full w-full" style={media ? { filter: 'drop-shadow(0 .2cqw 1.1cqw rgba(0,0,0,.45))' } : undefined} role="img" aria-label={label}>
+        {art.route.length > 1 && (
+          <>
+            <polyline points={art.route.map((p) => p.join(',')).join(' ')} fill="none" stroke={LIME} strokeWidth={routeWidth(media)} strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx={art.route[0][0]} cy={art.route[0][1]} r={routeWidth(media)} fill="#fff" />
+          </>
         )}
-        <div className="truncate text-[8.4cqw] font-bold leading-[1.1] tracking-tight" translate="no">
-          {d.title}
-        </div>
-        {variant === 'stats' && (
-          <div className="mt-[4cqw] grid grid-cols-2 gap-x-[6cqw] gap-y-[4cqw]">
-            {stats(d).map((s) => (
-              <div key={s.l}>
-                <div className="text-[3.7cqw] font-medium text-white/85">{s.l}</div>
-                <div className="tnum mt-[0.6cqw] text-[7.6cqw] font-bold leading-none">{s.v}</div>
-              </div>
+        {art.words.map((w, i) => (
+          <text key={i} x={w.x} y={w.y} textAnchor="middle" fill="#fff" xmlSpace="preserve">
+            {w.runs.map((r, j) => (
+              <tspan key={j} fontSize={r.size} fontWeight={r.weight} fillOpacity={r.alpha}>
+                {r.t}
+              </tspan>
             ))}
-          </div>
-        )}
-        {variant === 'hero' && (
-          <div className="mt-[4cqw]">
-            <div className="tnum text-[16cqw] font-bold leading-[0.95] tracking-tight">{hero(d).v}</div>
-            <div className="mt-[1.6cqw] text-[3.9cqw] font-medium text-white/85">{hero(d).l}</div>
-          </div>
-        )}
-        {variant === 'run' && (
-          <div className="mt-[3cqw] grid grid-cols-3 gap-[3cqw]">
-            {stats(d)
-              .slice(0, 3)
-              .map((s) => (
-                <div key={s.l}>
-                  <div className="text-[3.4cqw] font-medium text-white/85">{s.l}</div>
-                  <div className="tnum mt-[0.6cqw] text-[6cqw] font-bold leading-none">{s.v}</div>
-                </div>
-              ))}
-          </div>
-        )}
-        {variant === 'pr' && (
-          <div className="mt-[4cqw]">
-            <span className="inline-flex items-center gap-[1.5cqw] rounded-full bg-amber px-[3cqw] py-[1.2cqw] text-[3.4cqw] font-bold uppercase tracking-wide text-black">New PR</span>
-            <div className="mt-[3cqw] text-[6.4cqw] font-bold leading-tight" translate="no">
-              {d.prs[0]}
-            </div>
-            {d.prs.length > 1 && <div className="mt-[1.5cqw] text-[3.6cqw] text-white/80">{`+${d.prs.length - 1} more`}</div>}
-          </div>
-        )}
-        {variant === 'list' && (
-          <div className="mt-[4cqw] grid gap-[2.4cqw]">
-            {d.exercises.slice(0, 5).map((e, i) => (
-              <div key={i} className="flex items-baseline justify-between gap-[3cqw]">
-                <span className="truncate text-[4.4cqw] font-semibold" translate="no">
-                  {e.name}
-                </span>
-                <span className="tnum shrink-0 text-[3.5cqw] text-white/80">{e.detail}</span>
-              </div>
-            ))}
-            {d.exercises.length > 5 && <div className="text-[3.5cqw] text-white/75">{`+${d.exercises.length - 5} more`}</div>}
-          </div>
-        )}
-      </div>
-      <Wordmark height={0} className="absolute bottom-[4cqw] right-[7cqw] h-[3.2cqw] w-auto opacity-90" />
+          </text>
+        ))}
+        <image href={MARK_SRC} x={art.mark.x} y={art.mark.y} width={art.mark.w} height={art.mark.h} />
+      </svg>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- the card as an image
 export async function composeCard(variant: VariantId, d: CardData, shot: DualShot | null, poster: Blob | null): Promise<Blob> {
-  if (variant === 'photo') {
-    const src = poster ? URL.createObjectURL(poster) : shot?.a;
-    if (!src) return composeCard('stats', d, shot, poster);
-    try {
-      return await composeDual(src, poster ? null : shot?.b, null, { title: d.title, line: translate(photoLine(d), readLang()) }, !!poster);
-    } finally {
-      if (poster) URL.revokeObjectURL(src);
-    }
-  }
+  const media = !!shot || !!poster;
   // a photo keeps its own 3:4 shape so nothing is cut off, a video poster and the plain card are 9:16
-  const W = 1080;
+  const W = CARD_W;
   const H = shot && !poster ? 1440 : 1920;
-  const u = W / 100; // one cqw
+  const u = W / 100;
   const lang = readLang();
-  const tr = (s: string) => translate(s, lang);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d')!;
-  const family = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+  ctx.imageSmoothingQuality = 'high';
+  const family = bodyFont();
+  await document.fonts?.ready;
+  const art = cardArt(faceOf(variant), d, H, media, (s) => translate(s, lang));
   const bgSrc = poster ? URL.createObjectURL(poster) : shot?.a;
-  const [bg, inset, mark] = await Promise.all([bgSrc ? loadImage(bgSrc) : Promise.resolve(null), shot?.b && !poster ? loadImage(shot.b) : Promise.resolve(null), loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(WORDMARK_SVG)}`)]);
-  if (bg) coverDraw(ctx, bg, 0, 0, W, H);
-  else {
-    const g = ctx.createLinearGradient(0, 0, W * 0.3, H);
-    g.addColorStop(0, '#11241d');
-    g.addColorStop(0.55, '#081310');
-    g.addColorStop(1, '#050b09');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    const r1 = ctx.createRadialGradient(W * 0.85, H * 0.08, 0, W * 0.85, H * 0.08, W * 0.9);
-    r1.addColorStop(0, 'rgba(163,230,53,.38)');
-    r1.addColorStop(1, 'rgba(163,230,53,0)');
-    ctx.fillStyle = r1;
-    ctx.fillRect(0, 0, W, H);
-    const r2 = ctx.createRadialGradient(0, H * 0.7, 0, 0, H * 0.7, W * 0.8);
-    r2.addColorStop(0, 'rgba(94,214,180,.22)');
-    r2.addColorStop(1, 'rgba(94,214,180,0)');
-    ctx.fillStyle = r2;
-    ctx.fillRect(0, 0, W, H);
-  }
-  if (inset) {
-    const iw = 28 * u;
-    const ih = iw * (4 / 3);
-    const x = 3.7 * u;
-    const y = 3.7 * u;
-    ctx.save();
-    roundRect(ctx, x - 0.55 * u, y - 0.55 * u, iw + 1.1 * u, ih + 1.1 * u, 3.7 * u);
-    ctx.fillStyle = '#000';
-    ctx.fill();
-    roundRect(ctx, x, y, iw, ih, 3.15 * u);
-    ctx.clip();
-    coverDraw(ctx, inset, x, y, iw, ih);
-    ctx.restore();
-  }
-  const sh = ctx.createLinearGradient(0, H * 0.3, 0, H);
-  sh.addColorStop(0, 'rgba(0,0,0,0)');
-  sh.addColorStop(0.5, 'rgba(0,0,0,.35)');
-  sh.addColorStop(1, 'rgba(0,0,0,.8)');
-  ctx.fillStyle = sh;
-  ctx.fillRect(0, H * 0.3, W, H * 0.7);
-
-  if (bg) {
-    // a dark corner so the label reads on a bright sky
-    ctx.save();
-    ctx.translate(W, 0);
-    ctx.scale(70, 34);
-    const r = ctx.createRadialGradient(0, 0, 0, 0, 0, u);
-    r.addColorStop(0, 'rgba(0,0,0,.62)');
-    r.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = r;
-    ctx.fillRect(-u, 0, u, u);
-    ctx.restore();
-  }
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
-  ctx.font = `600 ${2.9 * u}px ${family}`;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  // letter spacing by hand, canvas has no tracking in older Safari
-  const label = 'TRAAX CARD'.split('').join(String.fromCharCode(8202));
-  ctx.fillText(label, W - 5 * u, 5 * u);
-
-  // the text block is laid out from the bottom up
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.shadowColor = 'rgba(0,0,0,.45)';
-  ctx.shadowBlur = 24;
-  const x0 = 7 * u;
-  let y = H - 9 * u;
-  const text = (t: string, size: number, weight: number, color = '#fff', x = x0, align: CanvasTextAlign = 'left', max = 0) => {
-    ctx.font = `${weight} ${size * u}px ${family}`;
-    // a long value gets smaller instead of running into its neighbour or off the card
-    const w = max ? ctx.measureText(t).width : 0;
-    if (w > max) ctx.font = `${weight} ${(size * u * max) / w}px ${family}`;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    ctx.fillText(t, x, y);
-  };
-  const colW = 43 * u;
-  if (variant === 'stats') {
-    const s = stats(d);
-    // a session without sets has three figures, so the last row can hold one
-    for (let row = Math.ceil(s.length / 2) - 1; row >= 0; row--) {
-      const pair = s.slice(row * 2, row * 2 + 2);
-      pair.forEach((it, i) => text(tr(it.v), 7.6, 700, '#fff', x0 + i * colW));
-      y -= 8.6 * u;
-      pair.forEach((it, i) => text(tr(it.l), 3.7, 500, 'rgba(255,255,255,.85)', x0 + i * colW));
-      y -= 6 * u;
+  try {
+    const [bg, inset, mark] = await Promise.all([bgSrc ? loadImage(bgSrc) : Promise.resolve(null), shot?.b && !poster ? loadImage(shot.b) : Promise.resolve(null), loadImage(MARK_SRC)]);
+    if (bg) coverDraw(ctx, bg, 0, 0, W, H);
+    else {
+      ctx.fillStyle = '#060a09';
+      ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, 76 * u);
+      glow.addColorStop(0, 'rgba(163,230,53,.13)');
+      glow.addColorStop(1, 'rgba(163,230,53,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
     }
-    y -= 1 * u;
-  } else if (variant === 'hero') {
-    const h = hero(d);
-    text(tr(h.l), 3.9, 500, 'rgba(255,255,255,.85)');
-    y -= 6 * u;
-    text(tr(h.v), 16, 700);
-    y -= 19 * u;
-  } else if (variant === 'run') {
-    const s = stats(d).slice(0, 3);
-    y -= 3 * u; // the third figure sits above the wordmark
-    s.forEach((it, i) => text(tr(it.v), 6, 700, '#fff', x0 + i * 29 * u, 'left', 26 * u));
-    y -= 7 * u;
-    s.forEach((it, i) => text(tr(it.l), 3.4, 500, 'rgba(255,255,255,.85)', x0 + i * 29 * u));
-    y -= 6 * u;
-  } else if (variant === 'pr') {
-    y -= 3 * u; // clear of the wordmark
-    if (d.prs.length > 1) {
-      text(tr(`+${d.prs.length - 1} more`), 3.6, 400, 'rgba(255,255,255,.8)');
-      y -= 6 * u;
+    if (inset) {
+      const iw = 28 * u;
+      const ih = iw * (4 / 3);
+      const x = 3.7 * u;
+      const y = 3.7 * u;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.4)';
+      ctx.shadowBlur = 24;
+      roundRect(ctx, x - 0.55 * u, y - 0.55 * u, iw + 1.1 * u, ih + 1.1 * u, 3.7 * u);
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, x, y, iw, ih, 3.15 * u);
+      ctx.clip();
+      coverDraw(ctx, inset, x, y, iw, ih);
+      ctx.restore();
     }
-    text(d.prs[0] ?? '', 6.4, 700, '#fff', x0, 'left', W - 2 * x0);
-    y -= 9 * u;
-    ctx.shadowBlur = 0;
-    ctx.font = `700 ${3.4 * u}px ${family}`;
-    const pw = ctx.measureText('NEW PR').width + 6 * u;
-    roundRect(ctx, x0, y - 4.6 * u, pw, 6.4 * u, 3.2 * u);
-    ctx.fillStyle = '#F59E0B';
-    ctx.fill();
-    text('NEW PR', 3.4, 700, '#000', x0 + 3 * u);
-    ctx.shadowBlur = 24;
-    y -= 9 * u;
-  } else if (variant === 'list') {
-    const rows = d.exercises.slice(0, 5);
-    if (d.exercises.length > 5) {
-      text(tr(`+${d.exercises.length - 5} more`), 3.5, 400, 'rgba(255,255,255,.75)');
-      y -= 6.6 * u;
+    if (media) {
+      const sh = ctx.createLinearGradient(0, H - 56 * u, 0, H);
+      sh.addColorStop(0, 'rgba(0,0,0,0)');
+      sh.addColorStop(1, 'rgba(0,0,0,.65)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(0, H - 56 * u, W, 56 * u);
+      ctx.shadowColor = 'rgba(0,0,0,.45)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 2;
     }
-    for (let i = rows.length - 1; i >= 0; i--) {
-      text(rows[i].detail, 3.5, 400, 'rgba(255,255,255,.8)', W - 7 * u, 'right');
-      text(rows[i].name.length > 26 ? `${rows[i].name.slice(0, 25)}…` : rows[i].name, 4.4, 600);
-      y -= 6.8 * u;
+    if (art.route.length > 1) {
+      const w = routeWidth(media);
+      ctx.strokeStyle = LIME;
+      ctx.lineWidth = w;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      art.route.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(art.route[0][0], art.route[0][1], w, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
     }
-    y -= 1 * u;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    for (const w of art.words) {
+      const font = (r: Run) => `${r.weight} ${r.size}px ${family}`;
+      const widths = w.runs.map((r) => ((ctx.font = font(r)), ctx.measureText(r.t).width));
+      let x = w.x - widths.reduce((n, v) => n + v, 0) / 2;
+      w.runs.forEach((r, i) => {
+        ctx.font = font(r);
+        ctx.fillStyle = `rgba(255,255,255,${r.alpha})`;
+        ctx.fillText(r.t, x, w.y);
+        x += widths[i];
+      });
+    }
+    ctx.drawImage(mark, art.mark.x, art.mark.y, art.mark.w, art.mark.h);
+  } finally {
+    if (bgSrc && poster) URL.revokeObjectURL(bgSrc);
   }
-  text(d.title.length > 24 ? `${d.title.slice(0, 23)}…` : d.title, 8.4, 700);
-  y -= 12 * u;
-  if (variant === 'run' && d.route.length > 1) {
-    const bw = 62 * u;
-    const bh = 34 * u;
-    const pts = routePoints(d.route, bw, bh);
-    ctx.save();
-    ctx.translate(x0, y - bh);
-    ctx.strokeStyle = '#A3E635';
-    ctx.lineWidth = 1.5 * u;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.shadowBlur = 0;
-  const mw = 22 * u;
-  const mh = mw * (182 / 953);
-  ctx.globalAlpha = 0.9;
-  ctx.drawImage(mark, W - 7 * u - mw, H - 4 * u - mh, mw, mh);
-  ctx.globalAlpha = 1;
-  if (bgSrc && poster) URL.revokeObjectURL(bgSrc);
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the card'))), 'image/jpeg', 0.9));
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the card'))), 'image/jpeg', 0.92));
 }
 
 // ---------------------------------------------------------------- the flow
@@ -422,17 +345,9 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
   const [shot, setShot] = useState<DualShot | null>(null);
   const [video, setVideo] = useState<VideoPick | null>(null);
   const { lang } = useLang();
-  // with a photo or video the first card is the picture itself, the other cards are a swipe away
-  const media = !!shot || !!video;
   const photo = !!shot && !video;
-  const variants: VariantId[] = media ? ['photo'] : [];
-  if (!media || !timeOnly(d)) variants.push('stats');
-  if (route.length > 1) variants.push('run');
-  variants.push('hero');
-  if (log.prs.length) variants.push('pr');
-  if (exercises.length > 1) variants.push('list');
-  const variant = variants[Math.min(vi, variants.length - 1)];
-  const [camera, setCamera] = useState(false);
+  const variant = FACES[vi % FACES.length];
+  const [camera, setCamera] = useState<CameraMode | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [caption, setCaption] = useState('');
@@ -478,7 +393,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const go = (dir: number) => setVi((i) => (i + dir + variants.length) % variants.length);
+  const go = (dir: number) => setVi((i) => (i + dir + FACES.length) % FACES.length);
   const fileName = `TRAAX-${log.title.replace(/[^\w]+/g, '-').slice(0, 30)}.jpg`;
 
   const shareTo = async (where: 'instagram' | 'share') => {
@@ -514,7 +429,6 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
       const v = await readVideo(f);
       setVideo(v);
       setShot(null);
-      setVi(0);
     } catch (e) {
       toast(errorText(e), 'red');
     } finally {
@@ -528,7 +442,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     try {
       const r = await api<{ id: string }>('POST', '/api/posts', {
         ...fields,
-        caption: caption.trim() || `${log.title} done`,
+        caption: caption.trim() || `${log.title} ${lang === 'id' ? 'selesai' : 'done'}`,
         privacy: global ? 'public' : 'mutuals',
         location: location.trim(),
         scene: (kind === 'gym' ? 'gym' : log.entries.some((e) => e.racket) ? 'padel' : log.entries.some((e) => e.court) ? 'court' : 'run') as Post['scene'],
@@ -580,18 +494,14 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
                 <X size={20} />
               </button>
             )}
-            {variants.length > 1 && (
-              <>
-                <button onClick={() => go(-1)} className="absolute left-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur md:grid" aria-label="Previous card">
-                  <ChevronLeft size={20} />
-                </button>
-                <button onClick={() => go(1)} className="absolute right-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur md:grid" aria-label="Next card">
-                  <ChevronRight size={20} />
-                </button>
-              </>
-            )}
+            <button onClick={() => go(-1)} className="absolute left-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur md:grid" aria-label="Previous card">
+              <ChevronLeft size={20} />
+            </button>
+            <button onClick={() => go(1)} className="absolute right-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur md:grid" aria-label="Next card">
+              <ChevronRight size={20} />
+            </button>
             <div className="absolute bottom-[1.6%] left-1/2 flex -translate-x-1/2 gap-1.5">
-              {variants.map((v, i) => (
+              {FACES.map((v, i) => (
                 <button key={v} onClick={() => setVi(i)} className={cx('h-1.5 rounded-full transition-all', i === vi ? 'w-5 bg-white' : 'w-1.5 bg-white/45')} aria-label={`Card ${i + 1}`} />
               ))}
             </div>
@@ -599,18 +509,20 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
         </div>
         <div className="mx-auto w-full max-w-[460px] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
           <div className="mb-3 flex justify-center gap-2">
-            <button onClick={() => setCamera(true)} className={cx('flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold', shot ? 'bg-lime text-obsidian' : 'bg-white/[0.08] text-zinc-200')}>
-              <Camera size={14} /> {shot ? 'Retake Dual Photo' : 'Dual Photo'}
+            <button onClick={() => setCamera('single')} className={cx('flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-medium min-[390px]:px-3.5', shot && !shot.b ? 'bg-lime text-obsidian' : 'bg-white/[0.08] text-white')}>
+              <Camera size={15} /> Photo
             </button>
-            <button onClick={() => fileRef.current?.click()} disabled={busy === 'video'} className={cx('flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold', video ? 'bg-lime text-obsidian' : 'bg-white/[0.08] text-zinc-200')}>
-              {busy === 'video' ? <Loader2 size={14} className="animate-spin" /> : <Film size={14} />} {video ? 'Change Video' : 'Video'}
+            <button onClick={() => setCamera('dual')} className={cx('flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-medium min-[390px]:px-3.5', shot?.b ? 'bg-lime text-obsidian' : 'bg-white/[0.08] text-white')}>
+              <Images size={15} /> Dual Photo
+            </button>
+            <button onClick={() => fileRef.current?.click()} disabled={busy === 'video'} className={cx('flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-medium min-[390px]:px-3.5', video ? 'bg-lime text-obsidian' : 'bg-white/[0.08] text-white')}>
+              {busy === 'video' ? <Loader2 size={14} className="animate-spin" /> : <Film size={14} />} Video
             </button>
             {(shot || video) && (
               <button
                 onClick={() => {
                   setShot(null);
                   setVideo(null);
-                  setVi(0);
                 }}
                 className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.08] text-zinc-300"
                 aria-label="Remove photo or video"
@@ -693,8 +605,8 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
             <div className="flex items-center gap-3 py-4">
               <Globe2 size={20} className="text-zinc-300" />
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">Post to global feed</span>
-                <span className="block text-xs text-muted">{global ? 'Everyone who follows you can see it' : 'Only your mutuals see it'}</span>
+                <span className="block t1">Post to global feed</span>
+                <span className="block t2">{global ? 'Everyone who follows you can see it' : 'Only your mutuals see it'}</span>
               </span>
               <Toggle checked={global} onChange={setGlobal} label="Post to global feed" />
             </div>
@@ -722,13 +634,13 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     <div className="fixed inset-0 z-[80] bg-[#050807]/95 text-white backdrop-blur-xl animate-fade-in" role="dialog" aria-modal="true" aria-label="Workout card">
       {body}
       <DualCamera
-        open={camera}
-        onClose={() => setCamera(false)}
+        open={camera !== null}
+        mode={camera ?? 'dual'}
+        onClose={() => setCamera(null)}
         onDone={(s) => {
           setShot(s);
           setVideo(null);
-          setVi(0);
-          setCamera(false);
+          setCamera(null);
         }}
       />
       <Modal open={chatOpen} onClose={() => setChatOpen(false)} title="Send to a Mutual" size="sm">
@@ -775,14 +687,13 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
 }
 
 // ---------------------------------------------------------------- the card in the feed
-type CardFields = Pick<Post, 'title' | 'durationMin' | 'volume' | 'exercises' | 'distanceKm' | 'route' | 'durationSec' | 'pr'> & { card?: { sets?: number; prs?: string[] } };
+type CardFields = Pick<Post, 'title' | 'durationMin' | 'volume' | 'exercises' | 'distanceKm' | 'route' | 'durationSec'> & { card?: { sets?: number; prs?: string[] } };
 
 /** What the card shows, for the preview before posting and for the post in the feed alike. */
 export function cardDataOf(p: CardFields): CardData {
   const dist = p.distanceKm ?? 0;
   return {
     title: p.title,
-    cardio: dist > 0,
     durationMin: p.durationMin,
     durationSec: p.durationSec ?? p.durationMin * 60,
     volume: p.volume,
@@ -790,19 +701,13 @@ export function cardDataOf(p: CardFields): CardData {
     exercises: p.exercises,
     distanceKm: dist,
     route: p.route && p.route.length > 1 ? p.route : [],
-    prs: p.card?.prs ?? (p.pr ? [p.pr] : []),
   };
 }
 
 /** The same card the author saw before posting, rebuilt from the post. */
 export function postCardData(p: Post): { variant: VariantId; d: CardData } {
   const d = cardDataOf(p);
-  const { route, prs } = d;
-  let variant: VariantId = p.card?.v && CARD_VARIANTS.includes(p.card.v) ? p.card.v : route.length > 1 ? 'run' : 'stats';
-  const media = !!p.video || !!p.media?.includes('a');
-  // a choice that needs data the post no longer has falls back to the stats card
-  if ((variant === 'photo' && !media) || (variant === 'run' && route.length < 2) || (variant === 'pr' && !prs.length) || (variant === 'list' && p.exercises.length < 2)) variant = 'stats';
-  return { variant, d };
+  return { variant: faceOf(p.card?.v ?? (d.route.length > 1 ? 'hero' : 'stats')), d };
 }
 
 export function PostCard({ post, onOpen }: { post: Post; onOpen?: () => void }) {
@@ -841,7 +746,7 @@ export function PostCard({ post, onOpen }: { post: Post; onOpen?: () => void }) 
       <button type="button" onClick={onOpen} className="block w-full overflow-hidden rounded-[22px] text-left" aria-label="Open post">
         <CardFace variant={variant} d={d} shot={shot} video={vid} live={!!vid && inView} />
       </button>
-      <button type="button" onClick={() => void save()} className={cx('absolute grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md', shot ? 'right-6 sm:right-3' : 'left-6 sm:left-3', shot && variant !== 'photo' ? 'top-11' : 'top-3')} aria-label="Save card">
+      <button type="button" onClick={() => void save()} className={cx('absolute grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md', 'right-6 top-3 sm:right-3')} aria-label="Save card">
         {saving ? <Loader2 size={16} className="animate-spin" /> : <Share size={16} />}
       </button>
     </div>

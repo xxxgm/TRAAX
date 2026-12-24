@@ -157,8 +157,6 @@ export const DEMO_IDS: ReadonlySet<string> = new Set([
   'z-press',
 ]);
 
-export const DEMO_CREDIT = { text: 'Illustration by Everkinetic, CC BY-SA 4.0', url: 'https://github.com/everkinetic/data' };
-
 export function exerciseDemo(id: string): [string, string] | null {
   return DEMO_IDS.has(id) ? [`/exercises/${id}-0.webp`, `/exercises/${id}-1.webp`] : null;
 }

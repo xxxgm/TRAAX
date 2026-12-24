@@ -116,10 +116,10 @@ export function EatsView() {
 
           {/* mobile action bar */}
           <div className="mt-3 grid grid-cols-2 gap-2 xl:hidden">
-            <button className="btn-primary" onClick={() => setSpin(true)}>
+            <button className="btn-primary h-11 whitespace-nowrap px-3 py-0 text-[13px]" onClick={() => setSpin(true)}>
               <Shuffle size={16} /> What Should I Eat?
             </button>
-            <button className="btn-cyan" onClick={() => setPollOpen(true)}>
+            <button className="btn-cyan h-11 whitespace-nowrap px-3 py-0 text-[13px]" onClick={() => setPollOpen(true)}>
               <Vote size={16} /> Squad Poll
             </button>
           </div>
@@ -132,8 +132,8 @@ export function EatsView() {
                   <span className="absolute left-2 top-2 rounded-full bg-obsidian/80 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">{r.area}</span>
                 </button>
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="display text-[22px] leading-tight">{r.name}</h3>
-                  <p className="flex items-center gap-1 truncate text-xs text-muted">
+                  <h3 className="t1">{r.name}</h3>
+                  <p className="flex items-center gap-1 truncate t2">
                     <MapPin size={11} /> {r.locality}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -189,7 +189,7 @@ function MenuCard({ m, onLog }: { m: MenuItem; onLog: () => void }) {
         <div className="min-w-0 font-semibold">{m.name}</div>
         <div className="shrink-0 text-right">
           <span className="num text-[22px] leading-none">{m.kcal}</span>
-          <span className="ml-1 text-[11px] text-muted">kcal</span>
+          <span className="ml-1 text-[12px] text-muted">kcal</span>
         </div>
       </div>
       <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-white/5">
@@ -378,10 +378,10 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         {result ? (
           <div className="mt-5 rounded-2xl border border-lime/40 bg-lime/[0.06] p-4 animate-scale-in">
-            <div className="text-xs text-muted">
+            <div className="t1">{result.r.name}</div>
+            <div className="t2">
               {result.r.locality} · {result.r.area}
             </div>
-            <div className="text-lg font-bold">{result.r.name}</div>
             <div className="mt-2 text-sm">
               Order the <span className="font-semibold text-lime">{result.m.name}</span>
             </div>
@@ -394,7 +394,7 @@ function Roulette({ open, onClose }: { open: boolean; onClose: () => void }) {
               ].map(([l, v]) => (
                 <div key={l} className="rounded-xl bg-surface py-2">
                   <div className="font-bold">{v}</div>
-                  <div className="text-[10px] text-muted">{l}</div>
+                  <div className="text-[12px] text-muted">{l}</div>
                 </div>
               ))}
             </div>
@@ -462,7 +462,7 @@ function PollCard({ compact = false }: { compact?: boolean }) {
   if (creating) {
     return (
       <div className={cx(compact && 'card p-5')}>
-        <div className="mb-2 text-sm font-semibold">Pick 2 to 6 places</div>
+        <div className="mb-2 t1">Pick 2 to 6 places</div>
         <ul className="grid max-h-72 gap-1 overflow-y-auto">
           {RESTAURANTS.map((r) => (
             <li key={r.id}>
@@ -471,7 +471,7 @@ function PollCard({ compact = false }: { compact?: boolean }) {
                 className={cx('flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition-colors', picks.includes(r.id) ? 'border-lime/60 bg-lime/10' : 'border-line hover:border-zinc-600')}
               >
                 <span>
-                  {r.name} <span className="text-xs text-muted">· {r.area}</span>
+                  {r.name} <span className="t2">· {r.area}</span>
                 </span>
                 {picks.includes(r.id) && <Check size={14} className="text-lime" />}
               </button>
@@ -514,8 +514,8 @@ function PollCard({ compact = false }: { compact?: boolean }) {
               <li key={o.id} className={cx('rounded-2xl border p-3 transition-colors', mine ? 'border-lime/50 bg-lime/[0.05]' : 'border-line bg-raised')}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{r?.name ?? o.restaurantId}</div>
-                    <div className="text-xs text-muted">{r?.area}</div>
+                    <div className="truncate t1">{r?.name ?? o.restaurantId}</div>
+                    <div className="t2">{r?.area}</div>
                   </div>
                   <span className="num text-xl">{pct}%</span>
                 </div>

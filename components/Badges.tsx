@@ -190,8 +190,8 @@ export function BadgesSheet({ open, onClose, badges, dev, focus }: { open: boole
               <DevCheck size={40} />
             </span>
             <div className="min-w-0">
-              <div className="font-semibold">TRAAX Developer</div>
-              <div className="text-xs text-muted">Verified creator of TRAAX</div>
+              <div className="t1">TRAAX Developer</div>
+              <div className="t2">Verified creator of TRAAX</div>
             </div>
           </div>
         )}
@@ -203,10 +203,10 @@ export function BadgesSheet({ open, onClose, badges, dev, focus }: { open: boole
               <Medal b={b} size={48} delay={i * 0.3} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{b.name}</span>
+                  <span className="t1">{b.name}</span>
                   <span className={cx('text-[11px] font-semibold', done ? 'text-lime' : 'text-muted')}>{done ? 'Earned' : `${fmtNum(Math.min(b.value, b.goal), b.unit === 'km' ? 1 : 0)} / ${fmtNum(b.goal, b.unit === 'km' ? 1 : 0)} ${b.unit}`}</span>
                 </div>
-                <div className="mt-0.5 text-xs text-muted">{b.how}</div>
+                <div className="mt-0.5 t2">{b.how}</div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
                   <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${b.tone[1]}, ${b.tone[0]})` }} />
                 </div>

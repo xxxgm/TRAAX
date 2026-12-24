@@ -63,8 +63,8 @@ export function ExercisePicker({
               >
                 <ExTile e={e} size={36} className="rounded-lg" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{e.name}</span>
-                  <span className="block truncate text-xs capitalize text-muted">
+                  <span className="block truncate t1">{e.name}</span>
+                  <span className="block truncate t2 capitalize">
                     {e.category} · {e.group} · {e.equipment}
                   </span>
                 </span>

@@ -33,12 +33,12 @@ export function EntryShell({ ex, label, children, onInfo, menu, accent }: { ex: 
           <span className="min-w-0">
             <div className="flex items-center gap-2">
               {label && <span className="tnum rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-black text-obsidian">{label}</span>}
-              <h3 className="truncate text-[16px] font-semibold hover:underline" style={{ color: accent === '#5ED6B4' ? '#9ee8d0' : undefined }}>
+              <h3 className="truncate text-[16px] t1 hover:underline" style={{ color: accent === '#5ED6B4' ? '#9ee8d0' : undefined }}>
                 {ex.name}
               </h3>
               <Info size={14} className="shrink-0 text-dim" />
             </div>
-            <div className="mt-0.5 text-xs capitalize text-muted">
+            <div className="mt-0.5 t2 capitalize">
               {ex.category} · {ex.equipment}
             </div>
           </span>
@@ -105,7 +105,7 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
 
   return (
     <div>
-      <div className="grid grid-cols-[42px_minmax(0,1fr)_minmax(0,1fr)_46px_30px] items-center gap-1 px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
+      <div className="grid grid-cols-[42px_minmax(0,1fr)_minmax(0,1fr)_46px_30px] items-center gap-1 px-1 pb-1.5 text-[12px] text-muted">
         <span className="text-center">Set</span>
         <span className="text-center">{bodyweight ? '+kg' : 'kg'}</span>
         <span className="text-center">Reps</span>
@@ -187,7 +187,7 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
         )}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <span className="text-xs font-medium text-muted">RPE</span>
+        <span className="t2 font-medium">RPE</span>
         <div className="flex flex-1 gap-1">
           {[6, 7, 8, 9, 10].map((r) => (
             <button
@@ -205,7 +205,7 @@ export function StrengthBody({ entry, ex, upd, onPlate }: { entry: WorkoutEntry;
         </div>
       </div>
       {entry.sets.some((s) => s.done && s.weight > 0) && (
-        <div className="tnum mt-2 text-right text-[11px] text-muted">
+        <div className="tnum mt-2 text-right text-[12px] text-muted">
           Best set e1RM {Math.round(Math.max(...entry.sets.filter((s) => s.done && s.tag !== 'W').map((s) => epley(s.weight, s.reps)), 0))} kg
         </div>
       )}
@@ -394,14 +394,14 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
                 {pace ? fmtPace(pace) : '--'}
                 <span className="ml-1 text-xs text-muted">/km</span>
               </div>
-              <div className="mt-1 text-[11px] text-muted">Average Pace</div>
+              <div className="mt-1 text-[12px] text-muted">Average Pace</div>
             </div>
             {c.tracking ? (
               <span className="flex items-center gap-1.5 rounded-full bg-lime/15 px-2.5 py-1 text-xs font-semibold text-lime">
                 <span className="h-2 w-2 animate-pulse2 rounded-full bg-lime" /> Live
               </span>
             ) : (
-              <span className="text-xs text-muted">{segments.some((s) => s.length) ? 'Paused' : 'Ready'}</span>
+              <span className="t2">{segments.some((s) => s.length) ? 'Paused' : 'Ready'}</span>
             )}
           </div>
         </div>
@@ -414,13 +414,13 @@ export function CardioBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exerci
               {s.v}
               {s.u && <span className="ml-1 text-xs text-muted">{s.u}</span>}
             </div>
-            <div className="mt-1 text-[11px] text-muted">{s.l}</div>
+            <div className="mt-1 text-[12px] text-muted">{s.l}</div>
           </div>
         ))}
       </div>
-      {!gps && <p className="mt-2 text-xs text-muted">Indoor machines are timed live. Add distance from the machine display with Edit.</p>}
+      {!gps && <p className="mt-2 t2">Indoor machines are timed live. Add distance from the machine display with Edit.</p>}
       {gps && !c.tracking && dur === 0 && (
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-2 t2">
           Phones stop GPS for websites when the screen locks. Use Screen Lock Mode instead of the side button, it keeps the screen dark and the route recording.
         </p>
       )}
@@ -479,16 +479,16 @@ function PocketMode({ dist, dur, pace, onExit }: { dist: number; dur: number; pa
       <div className="grid w-full max-w-sm gap-7 text-center">
         <div>
           <div className="num text-[84px] leading-none text-zinc-200">{dist.toFixed(2)}</div>
-          <div className="mt-2 text-xs uppercase tracking-[0.2em] text-zinc-500">Kilometres</div>
+          <div className="mt-2 text-[13px] text-muted">Kilometres</div>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <div className="num text-[40px] leading-none text-zinc-300">{fmtClock(dur)}</div>
-            <div className="mt-1.5 text-[11px] uppercase tracking-[0.18em] text-zinc-600">Time</div>
+            <div className="mt-1.5 text-[12px] text-muted">Time</div>
           </div>
           <div>
             <div className="num text-[40px] leading-none text-zinc-300">{pace ? fmtPace(pace) : '--'}</div>
-            <div className="mt-1.5 text-[11px] uppercase tracking-[0.18em] text-zinc-600">Pace /km</div>
+            <div className="mt-1.5 text-[12px] text-muted">Pace /km</div>
           </div>
         </div>
       </div>
@@ -606,10 +606,10 @@ export function RacketBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
     <div className="grid gap-3 md:grid-cols-[1fr_200px]">
       <div>
         <div className="rounded-2xl border border-line bg-raised p-3">
-          <div className="text-center text-xs text-muted">Set {r.sets.length}</div>
+          <div className="text-center t2">Set {r.sets.length}</div>
           <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
             <button onClick={() => point(0)} className="rounded-xl bg-lime/15 py-3 text-center transition-transform active:scale-95">
-              <div className="text-[11px] font-semibold uppercase text-lime">You</div>
+              <div className="text-[12px] font-medium text-lime">You</div>
               <div className="tnum text-3xl font-bold">{label(0)}</div>
             </button>
             <div className="tnum text-center text-4xl font-black">
@@ -618,16 +618,16 @@ export function RacketBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
               {cur[1]}
             </div>
             <button onClick={() => point(1)} className="rounded-xl bg-cyan/15 py-3 text-center transition-transform active:scale-95">
-              <div className="text-[11px] font-semibold uppercase text-cyan">Opponent</div>
+              <div className="text-[12px] font-medium text-cyan">Opponent</div>
               <div className="tnum text-3xl font-bold">{label(1)}</div>
             </button>
           </div>
-          <div className="tnum mt-2 text-center text-xs text-muted">{finished.length > 1 ? `Sets ${finished.map((s) => s.join('-')).join(', ')}` : 'Tap a side to score the point'}</div>
+          <div className="tnum mt-2 text-center t2">{finished.length > 1 ? `Sets ${finished.map((s) => s.join('-')).join(', ')}` : 'Tap a side to score the point'}</div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Counter label="Rallies" value={r.rallies} onAdd={() => upd((e) => (e.racket!.rallies += 1))} />
           <Counter label="Smashes" value={r.smashes} onAdd={() => upd((e) => (e.racket!.smashes += 1))} />
-          <label className="rounded-xl border border-line bg-raised px-2 py-1.5 text-[10px] uppercase tracking-wide text-muted">
+          <label className="rounded-xl border border-line bg-raised px-2 py-1.5 text-[12px] text-muted">
             Minutes
             <NumberStepper value={entry.durationMin ?? 60} max={300} onChange={(v) => upd((e) => (e.durationMin = Math.round(v)))} />
           </label>
@@ -637,7 +637,7 @@ export function RacketBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
         </button>
       </div>
       <div>
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Court heatmap · tap to log</div>
+        <div className="mb-1 text-[12px] text-muted">Court heatmap · tap to log</div>
         <svg
           viewBox="0 0 100 160"
           className="w-full cursor-crosshair rounded-xl"
@@ -675,7 +675,7 @@ export function RacketBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
 function Counter({ label, value, onAdd }: { label: string; value: number; onAdd: () => void }) {
   return (
     <button onClick={onAdd} className="rounded-xl border border-line bg-raised px-3 py-2 text-left transition-colors hover:border-zinc-600 active:scale-[.98]">
-      <div className="text-[10px] uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-[12px] text-muted">{label}</div>
       <div className="tnum flex items-center justify-between text-lg font-bold">
         {value} <Plus size={14} className="text-lime" />
       </div>
@@ -746,24 +746,24 @@ export function GolfBody({ entry, upd }: { entry: WorkoutEntry; upd: Upd }) {
     <div>
       <div className="mb-3 grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-line bg-raised px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wide text-muted">Holes</div>
+          <div className="text-[12px] text-muted">Holes</div>
           <div className="tnum text-lg font-bold">{played}/18</div>
         </div>
         <div className="rounded-xl border border-line bg-raised px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wide text-muted">Strokes</div>
+          <div className="text-[12px] text-muted">Strokes</div>
           <div className="tnum text-lg font-bold">{total}</div>
         </div>
         <div className="rounded-xl border border-line bg-raised px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wide text-muted">To par</div>
+          <div className="text-[12px] text-muted">To par</div>
           <div className={cx('tnum text-lg font-bold', toPar < 0 ? 'text-lime' : toPar > 0 ? 'text-amber' : '')}>{played ? (toPar > 0 ? `+${toPar}` : toPar === 0 ? 'E' : toPar) : '-'}</div>
         </div>
       </div>
       <div className="grid gap-2 rounded-2xl border border-line bg-raised p-3">
         {half(0)}
         {half(9)}
-        <p className="text-[11px] text-muted">Tap a hole to add a stroke. Right-click or tap past 9 to reset.</p>
+        <p className="text-[12px] text-muted">Tap a hole to add a stroke. Right-click or tap past 9 to reset.</p>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] uppercase tracking-wide text-muted">
+      <div className="mt-3 grid grid-cols-2 gap-2 text-[12px] text-muted">
         <label className="rounded-xl border border-line bg-raised px-2 py-1.5">
           Fairways hit
           <NumberStepper value={g.fairways} max={14} onChange={(v) => upd((e) => (e.golf!.fairways = Math.round(v)))} />
@@ -800,7 +800,7 @@ export function CourtBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exercis
       <div>
         <div className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">
           <div>
-            <div className="text-[10px] uppercase tracking-wide text-muted">Total time</div>
+            <div className="text-[12px] text-muted">Total time</div>
             <div className="tnum text-3xl font-bold">{fmtClock(dur)}</div>
           </div>
           <button className={runningSince ? 'btn-ghost' : 'btn-cyan'} onClick={toggle}>
@@ -835,7 +835,7 @@ export function CourtBody({ entry, ex, upd }: { entry: WorkoutEntry; ex: Exercis
         >
           <div>
             <div className="tnum text-xl font-bold">{Math.round(intensity * 100)}%</div>
-            <div className="text-[10px] text-muted">Intensity</div>
+            <div className="text-[12px] text-muted">Intensity</div>
           </div>
         </Donut>
       </div>
@@ -983,8 +983,8 @@ export function SwapModal({ entry, onClose, onSwap }: { entry: WorkoutEntry | nu
                 <Repeat size={16} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{e.name}</span>
-                <span className="block truncate text-xs text-muted">
+                <span className="block truncate t1">{e.name}</span>
+                <span className="block truncate t2">
                   {e.equipment} · {e.primary.map((m) => MUSCLE_LABEL[m]).join(', ')}
                 </span>
               </span>

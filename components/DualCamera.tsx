@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, Check, Download, ImagePlus, Loader2, RefreshCcw, RotateCcw, X, Zap } from 'lucide-react';
+import { Camera, Check, Download, ImagePlus, Loader2, RefreshCcw, RotateCcw, SwitchCamera, X, Zap, ZapOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/lib/utils';
@@ -125,52 +125,109 @@ function fileToJpeg(file: File, inset: boolean): Promise<string> {
   });
 }
 
-type Step = 'back' | 'front' | 'review' | 'upload';
+export type CameraMode = 'single' | 'dual';
+type Facing = 'environment' | 'user';
+type Step = 'back' | 'front' | 'single' | 'review' | 'upload';
+type TorchCaps = { torch?: boolean | boolean[] };
 
-/** BeReal style capture, back camera first, then the front camera after a short countdown. */
-export function DualCamera({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (shot: DualShot) => void }) {
+const FLASH_KEY = 'traax-camera-flash';
+const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+
+/** The light next to the back camera. Browsers without it ignore the request. */
+async function setTorch(track: MediaStreamTrack | undefined, on: boolean) {
+  try {
+    await track?.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+  } catch {
+    /* no light on this camera */
+  }
+}
+
+/**
+ * The TRAAX camera. Dual takes the back camera first and then a selfie after a short countdown.
+ * Single takes one photo with the front or the back camera. The flash uses the light on the back
+ * of the phone, and for a selfie the screen turns white, because the front camera has no light.
+ */
+export function DualCamera({ open, mode: startMode = 'dual', onClose, onDone }: { open: boolean; mode?: CameraMode; onClose: () => void; onDone: (shot: DualShot) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  const run = useRef(0);
+  const timer = useRef<number | null>(null);
+  const [mode, setMode] = useState<CameraMode>(startMode);
+  const [facing, setFacing] = useState<Facing>('environment');
   const [step, setStep] = useState<Step>('back');
   const [shot, setShot] = useState<DualShot>({ a: '', b: null });
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [swap, setSwap] = useState(false);
+  const [blinkOn, setBlinkOn] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [screenLight, setScreenLight] = useState(false);
+  const [torch, setTorchSupport] = useState(false);
+  const flashRef = useRef(flash);
+  flashRef.current = flash;
 
   const stop = useCallback(() => {
+    run.current++;
+    if (timer.current !== null) window.clearInterval(timer.current);
+    timer.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
   }, []);
 
   const start = useCallback(
-    async (facing: 'environment' | 'user') => {
+    async (side: Facing) => {
       stop();
+      const mine = run.current;
       setError('');
+      setTorchSupport(false);
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         setStep('upload');
         return false;
       }
       setStarting(true);
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+        const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: side }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+        // the camera was closed or switched again while the phone was still opening it
+        if (mine !== run.current) {
+          s.getTracks().forEach((t) => t.stop());
+          return false;
+        }
         stream.current = s;
+        const caps = s.getVideoTracks()[0]?.getCapabilities?.() as TorchCaps | undefined;
+        setTorchSupport(Array.isArray(caps?.torch) ? caps.torch.includes(true) : !!caps?.torch);
         if (video.current) {
           video.current.srcObject = s;
           await video.current.play().catch(() => undefined);
         }
         return true;
       } catch (e) {
+        if (mine !== run.current) return false;
         const name = (e as DOMException)?.name;
-        setError(name === 'NotAllowedError' ? 'Camera access is blocked. Allow the camera for this site, or upload two photos instead.' : 'No camera found on this device. Upload two photos instead.');
+        setError(name === 'NotAllowedError' ? 'Camera access is blocked. Allow the camera for this site, or upload a photo instead.' : 'No camera found on this device. Upload a photo instead.');
         setStep('upload');
         return false;
       } finally {
-        setStarting(false);
+        if (mine === run.current) setStarting(false);
       }
     },
     [stop],
+  );
+
+  const begin = useCallback(
+    (m: CameraMode, side: Facing) => {
+      setMode(m);
+      setFacing(side);
+      setShot({ a: '', b: null });
+      setSwap(false);
+      setCount(null);
+      setBusy(false);
+      setScreenLight(false);
+      setStep(m === 'single' ? 'single' : 'back');
+      void start(side);
+    },
+    [start],
   );
 
   useEffect(() => {
@@ -178,45 +235,95 @@ export function DualCamera({ open, onClose, onDone }: { open: boolean; onClose: 
       stop();
       return;
     }
-    setShot({ a: '', b: null });
-    setSwap(false);
-    setStep('back');
-    void start('environment');
+    try {
+      setFlash(localStorage.getItem(FLASH_KEY) === '1');
+    } catch {
+      /* private mode */
+    }
+    begin(startMode, 'environment');
     return stop;
-  }, [open, start, stop]);
+  }, [open, startMode, begin, stop]);
+
+  const toggleFlash = () => {
+    const next = !flash;
+    setFlash(next);
+    try {
+      localStorage.setItem(FLASH_KEY, next ? '1' : '0');
+    } catch {
+      /* private mode */
+    }
+  };
 
   const blink = () => {
-    setFlash(true);
-    window.setTimeout(() => setFlash(false), 180);
+    setBlinkOn(true);
+    window.setTimeout(() => setBlinkOn(false), 180);
+  };
+
+  /** One picture from the live camera, with the light on when the flash is on. */
+  const grab = async (side: Facing, inset: boolean): Promise<string | null> => {
+    const v = video.current;
+    const mine = run.current;
+    if (!v || !v.videoWidth) return null;
+    const track = stream.current?.getVideoTracks()[0];
+    const lit = flashRef.current;
+    // the light needs a moment, the camera sets its exposure again once it is on
+    if (lit && side === 'environment') {
+      await setTorch(track, true);
+      await wait(450);
+    } else if (lit) {
+      setScreenLight(true);
+      await wait(480);
+    }
+    if (mine !== run.current || !v.videoWidth) {
+      setScreenLight(false);
+      return null;
+    }
+    const data = frame(v, inset, side === 'user');
+    if (lit && side === 'environment') void setTorch(track, false);
+    setScreenLight(false);
+    if (!lit) blink();
+    return data;
+  };
+
+  const captureSingle = async () => {
+    if (busy) return;
+    setBusy(true);
+    const a = await grab(facing, false);
+    setBusy(false);
+    if (!a) return;
+    stop();
+    setShot({ a, b: null });
+    setStep('review');
   };
 
   const captureBack = async () => {
-    const v = video.current;
-    if (!v || !v.videoWidth) return;
-    blink();
-    const a = frame(v, false, false);
+    if (busy) return;
+    setBusy(true);
+    const a = await grab('environment', false);
+    if (!a) {
+      setBusy(false);
+      return;
+    }
     setShot({ a, b: null });
     setStep('front');
     const ok = await start('user');
+    setBusy(false);
     if (!ok) return;
     let n = 3;
     setCount(n);
-    const t = window.setInterval(() => {
+    timer.current = window.setInterval(() => {
       n -= 1;
       if (n > 0) setCount(n);
-      else {
-        window.clearInterval(t);
-        setCount(null);
-        captureFront(a);
-      }
+      else void captureFront(a);
     }, 800);
   };
 
-  const captureFront = (a: string) => {
-    const v = video.current;
-    if (!v || !v.videoWidth) return;
-    blink();
-    const b = frame(v, true, true);
+  const captureFront = async (a: string) => {
+    if (timer.current !== null) window.clearInterval(timer.current);
+    timer.current = null;
+    setCount(null);
+    const b = await grab('user', true);
+    if (!b) return;
     stop();
     setShot({ a, b });
     setStep('review');
@@ -224,24 +331,52 @@ export function DualCamera({ open, onClose, onDone }: { open: boolean; onClose: 
 
   if (!open || typeof document === 'undefined') return null;
 
-  const live = step === 'back' || step === 'front';
+  const live = step === 'back' || step === 'front' || step === 'single';
   const main = swap ? shot.b : shot.a;
   const inset = swap ? shot.a : shot.b;
+  const mirrored = step === 'front' || (step === 'single' && facing === 'user');
+  // the light of the phone sits next to the back camera only
+  const noLight = flash && !torch && !starting && (step === 'back' || (step === 'single' && facing === 'environment'));
+  const round = 'grid h-12 w-12 place-items-center rounded-full transition-colors';
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Dual camera">
-      <div className="flex items-center justify-between px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+    <div className="fixed inset-0 z-[90] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Camera">
+      <div className="grid grid-cols-[88px_minmax(0,1fr)_88px] items-center px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
         <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white" aria-label="Close camera">
           <X size={20} />
         </button>
-        <span className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Monogram size={16} /> Dual Cam
+        {step === 'back' || step === 'single' || (step === 'upload' && !shot.a) ? (
+          <div className="mx-auto flex rounded-full bg-white/10 p-1" role="tablist" aria-label="Photo type">
+            {(['single', 'dual'] as const).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                disabled={busy}
+                onClick={() => mode !== m && begin(m, 'environment')}
+                className={cx('rounded-full px-4 py-1.5 text-[14px] font-medium leading-[17px] transition-colors', mode === m ? 'bg-white text-black' : 'text-white/70')}
+              >
+                {m === 'single' ? 'Single' : 'Dual'}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="flex items-center justify-center gap-2 text-white t1">
+            <Monogram size={16} /> {mode === 'single' ? 'Single Photo' : 'Dual Photo'}
+          </span>
+        )}
+        <span className="flex justify-end">
+          {live && (
+            <button onClick={toggleFlash} disabled={busy} aria-pressed={flash} aria-label={flash ? 'Turn the flash off' : 'Turn the flash on'} className={cx('flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium leading-[17px] transition-colors', flash ? 'bg-lime text-black' : 'bg-white/10 text-white')}>
+              {flash ? <Zap size={17} fill="currentColor" /> : <ZapOff size={17} />}
+              <span>{flash ? 'On' : 'Off'}</span>
+            </button>
+          )}
         </span>
-        <span className="w-10 text-right text-xs text-white/60">{step === 'back' ? '1 of 2' : step === 'front' ? '2 of 2' : ''}</span>
       </div>
 
       <div className="relative mx-auto aspect-[3/4] w-full max-w-[min(100vw,calc((100dvh-190px)*0.75))] overflow-hidden rounded-[28px] bg-[#0b1311]">
-        {live && <video ref={video} playsInline muted autoPlay className={cx('absolute inset-0 h-full w-full object-cover', step === 'front' && '-scale-x-100')} />}
+        {live && <video ref={video} playsInline muted autoPlay className={cx('absolute inset-0 h-full w-full object-cover', mirrored && '-scale-x-100')} />}
         {step === 'front' && shot.a && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={shot.a} alt="Back camera photo" className="absolute left-3 top-3 z-[2] aspect-[3/4] w-[30%] rounded-2xl border-2 border-black object-cover" />
@@ -258,89 +393,107 @@ export function DualCamera({ open, onClose, onDone }: { open: boolean; onClose: 
             )}
           </>
         )}
-        {step === 'upload' && <UploadPair error={error} onDone={(s) => { setShot(s); setStep('review'); }} />}
+        {step === 'upload' && (
+          <UploadPair
+            key={mode}
+            error={error}
+            single={mode === 'single'}
+            onDone={(s) => {
+              setShot(s);
+              setStep('review');
+            }}
+          />
+        )}
         {starting && <Loader2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" />}
         {count !== null && <div className="absolute inset-0 z-[3] grid place-items-center"><span key={count} className="num animate-scale-in text-[120px] text-white drop-shadow-lg">{count}</span></div>}
         {step === 'front' && count !== null && <div className="absolute inset-x-0 bottom-4 z-[3] text-center text-sm font-semibold text-white drop-shadow">Front camera, smile</div>}
-        <div className={cx('pointer-events-none absolute inset-0 z-[4] bg-white transition-opacity duration-150', flash ? 'opacity-80' : 'opacity-0')} />
+        {step === 'back' && !noLight && <div className="absolute inset-x-0 bottom-4 z-[3] text-center text-sm font-medium text-white drop-shadow">Back camera first, then your selfie</div>}
+        {noLight && <div className="absolute inset-x-4 bottom-4 z-[3] rounded-2xl bg-black/60 px-4 py-2.5 text-center text-sm font-medium text-white backdrop-blur">This browser cannot turn on the light of the back camera</div>}
+        <div className={cx('pointer-events-none absolute inset-0 z-[4] bg-white transition-opacity duration-150', blinkOn ? 'opacity-80' : 'opacity-0')} />
       </div>
 
-      <div className="flex flex-1 items-center justify-center gap-6 px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-4">
-        {step === 'back' && (
-          <>
-            <button onClick={() => setStep('upload')} className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white" aria-label="Upload photos instead">
+      <div className="flex flex-1 items-center justify-center px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-4">
+        {(step === 'back' || step === 'single') && (
+          <div className="grid w-full max-w-[320px] grid-cols-[48px_minmax(0,1fr)_48px] items-center">
+            <button
+              onClick={() => {
+                stop();
+                setStep('upload');
+              }}
+              disabled={busy}
+              className={cx(round, 'bg-white/10 text-white')}
+              aria-label="Upload photos instead"
+            >
               <ImagePlus size={20} />
             </button>
-            <button onClick={() => void captureBack()} disabled={starting} className="grid h-[78px] w-[78px] place-items-center rounded-full border-[5px] border-white transition-transform active:scale-90 disabled:opacity-40" aria-label="Take photo">
+            <button onClick={() => void (step === 'single' ? captureSingle() : captureBack())} disabled={starting || busy} className="mx-auto grid h-[78px] w-[78px] place-items-center rounded-full border-[5px] border-white transition-transform active:scale-90 disabled:opacity-40" aria-label="Take photo">
               <span className="h-[58px] w-[58px] rounded-full bg-white" />
             </button>
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-lime">
-              <Zap size={20} />
-            </span>
-          </>
+            {step === 'single' ? (
+              <button onClick={() => begin('single', facing === 'user' ? 'environment' : 'user')} disabled={starting || busy} className={cx(round, 'bg-white/10 text-white')} aria-label={facing === 'user' ? 'Use the back camera' : 'Use the front camera'}>
+                <SwitchCamera size={21} />
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
         )}
         {step === 'front' && (
-          <button onClick={() => { setCount(null); captureFront(shot.a); }} className="rounded-full bg-white/10 px-5 py-3 text-sm font-semibold text-white">
+          <button onClick={() => void captureFront(shot.a)} disabled={starting || count === null} className="rounded-full bg-white/10 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">
             Capture now
           </button>
         )}
         {step === 'review' && (
           <div className="grid w-full max-w-sm grid-cols-2 gap-2">
-            <button
-              className="btn-ghost h-12"
-              onClick={() => {
-                setSwap(false);
-                setStep('back');
-                void start('environment');
-              }}
-            >
+            <button className="btn-ghost h-12" onClick={() => begin(mode, mode === 'single' ? facing : 'environment')}>
               <RotateCcw size={16} /> Retake
             </button>
             <button className="btn-primary h-12" onClick={() => onDone(swap && shot.b ? { a: shot.b, b: shot.a } : shot)}>
-              <Camera size={16} /> Use photos
+              <Camera size={16} /> {shot.b ? 'Use photos' : 'Use photo'}
             </button>
           </div>
         )}
         {step === 'upload' && (
-          <button
-            className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 text-sm font-semibold text-white"
-            onClick={() => {
-              setStep('back');
-              void start('environment');
-            }}
-          >
+          <button className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 text-sm font-semibold text-white" onClick={() => begin(mode, facing)}>
             <RefreshCcw size={16} /> Try the camera again
           </button>
         )}
       </div>
+      {/* the screen itself is the flash for a selfie */}
+      {screenLight && <div className="absolute inset-0 z-[5] bg-white" data-screen-light aria-hidden />}
     </div>,
     document.body,
   );
 }
 
-function UploadPair({ error, onDone }: { error: string; onDone: (s: DualShot) => void }) {
+function UploadPair({ error, single, onDone }: { error: string; single: boolean; onDone: (s: DualShot) => void }) {
   const [a, setA] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState('');
   const pick = async (f: File | undefined, inset: boolean) => {
     if (!f) return;
     setBusy(true);
+    setBad('');
     try {
       const data = await fileToJpeg(f, inset);
-      if (!inset) setA(data);
+      if (single) onDone({ a: data, b: null });
+      else if (!inset) setA(data);
       else onDone({ a: a!, b: data });
+    } catch {
+      setBad('Could not read that image');
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-      {error && <p className="text-sm text-amber">{error}</p>}
-      <p className="text-sm text-white/70">{a ? 'Now pick the selfie that goes in the corner.' : 'Pick the main photo of your session first.'}</p>
+      {(bad || error) && <p className="text-sm text-amber">{bad || error}</p>}
+      <p className="text-sm text-white/70">{single ? 'Pick a photo from your gallery.' : a ? 'Now pick the selfie that goes in the corner.' : 'Pick the main photo of your session first.'}</p>
       <label className="btn-primary cursor-pointer">
-        {busy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />} {a ? 'Choose Selfie' : 'Choose Main Photo'}
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />} {single ? 'Choose Photo' : a ? 'Choose Selfie' : 'Choose Main Photo'}
         <input type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0], !!a)} />
       </label>
-      {a && (
+      {a && !single && (
         <button className="text-xs text-white/60 underline underline-offset-4" onClick={() => onDone({ a, b: null })}>
           Skip the selfie
         </button>
@@ -386,26 +539,22 @@ export function emojiOnly(s: string): boolean {
 }
 
 /** Cuts a line so it fits the width, with an ellipsis. */
-function fitLine(ctx: CanvasRenderingContext2D, s: string, max: number): string {
+export function fitLine(ctx: CanvasRenderingContext2D, s: string, max: number): string {
   if (ctx.measureText(s).width <= max) return s;
   const ch = Array.from(s);
   while (ch.length > 1 && ctx.measureText(`${ch.join('').trimEnd()}…`).width > max) ch.pop();
   return `${ch.join('').trimEnd()}…`;
 }
 
-/**
- * Flattens a dual photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark.
- * A label puts the workout name and its duration right above the wordmark. A tall picture
- * is 9:16, for the poster of a video.
- */
-export async function composeDual(srcA: string, srcB?: string | null, run?: RunStats | null, label?: { title: string; line: string } | null, tall = false): Promise<Blob> {
+/** Flattens a photo into one 3:4 JPEG with the selfie inset and the TRAAX wordmark. */
+export async function composeDual(srcA: string, srcB?: string | null, run?: RunStats | null): Promise<Blob> {
   const [main, inset, mark] = await Promise.all([
     loadImage(srcA),
     srcB ? loadImage(srcB) : Promise.resolve(null),
     loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(WORDMARK_SVG)}`),
   ]);
   const W = MAIN_W;
-  const H = tall ? 1920 : MAIN_H;
+  const H = MAIN_H;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -431,10 +580,10 @@ export async function composeDual(srcA: string, srcB?: string | null, run?: RunS
     ctx.restore();
   }
   // gentle shade so the mark reads on bright photos
-  const sh = label ? 620 : 300;
+  const sh = 300;
   const g = ctx.createLinearGradient(0, H - sh, 0, H);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, label ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.38)');
+  g.addColorStop(1, 'rgba(0,0,0,.38)');
   ctx.fillStyle = g;
   ctx.fillRect(0, H - sh, W, sh);
   if (run) drawRun(ctx, run, W, H);
@@ -447,16 +596,6 @@ export async function composeDual(srcA: string, srcB?: string | null, run?: RunS
   ctx.shadowColor = 'rgba(0,0,0,.45)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 3;
-  if (label) {
-    const family = `'Outfit Variable', ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = `600 ${emojiOnly(label.title) ? 74 : 46}px ${family}`;
-    ctx.fillText(fitLine(ctx, label.title.toUpperCase(), W * 0.86), W / 2, my - 109);
-    ctx.font = `500 37px ${family}`;
-    ctx.fillText(label.line.toUpperCase(), W / 2, my - 60);
-  }
   ctx.drawImage(mark, mx, my, mw, mh);
   ctx.restore();
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the photo'))), 'image/jpeg', 0.92));

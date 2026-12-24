@@ -119,6 +119,9 @@ export interface LineSeries {
   dashed?: boolean;
 }
 
+/** Space for the figures on the left, wide enough for the longest one. */
+const axisWidth = (labels: string[]) => Math.max(34, Math.max(...labels.map((l) => l.length)) * 6.8 + 12);
+
 export function LineChart({
   series,
   labels,
@@ -140,7 +143,6 @@ export function LineChart({
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth();
   const H = height;
-  const padL = 40;
   const padR = 14;
   const padT = 14;
   const padB = 26;
@@ -160,9 +162,10 @@ export function LineChart({
   hi += span * 0.08;
   if (minZero) lo = 0;
   const n = Math.max(...series.map((s) => s.values.length));
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo));
+  const padL = axisWidth(ticks.map(yFormat));
   const x = (i: number) => padL + (n <= 1 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (n - 1));
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo));
   const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(3, Math.floor(W / 72))));
   return (
     <div className="relative" ref={box}>
@@ -185,7 +188,7 @@ export function LineChart({
         ))}
         {labels.map((l, i) =>
           (labels.length - 1 - i) % labelEvery === 0 ? (
-            <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="#6b6b73">
+            <text key={i} x={i === labels.length - 1 && labels.length > 1 ? W : x(i)} y={H - 6} textAnchor={i === labels.length - 1 && labels.length > 1 ? 'end' : 'middle'} fontSize="11" fill="#6b6b73">
               {l}
             </text>
           ) : null,
@@ -250,6 +253,7 @@ export function BarChart({
   yFormat = (v: number) => String(Math.round(v)),
   refLine,
   showValues = false,
+  allLabels = false,
 }: {
   data: BarDatum[];
   height?: number;
@@ -257,11 +261,12 @@ export function BarChart({
   yFormat?: (v: number) => string;
   refLine?: { value: number; label: string; color: string };
   showValues?: boolean;
+  /** names every bar, for a few bars with short names */
+  allLabels?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth();
   const H = height;
-  const padL = 40;
   const padB = 24;
   const padT = 16;
   const totals = data.map((d) => (d.stack ? d.stack.reduce((a, s) => a + s.value, 0) : d.value));
@@ -271,12 +276,13 @@ export function BarChart({
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 5, 10].find((m) => m * mag >= raw) ?? 10) * Math.max(1, mag);
   const max = Math.ceil((top * 1.05) / step) * step;
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
+  const padL = axisWidth(ticks.map(yFormat));
   const bw = (W - padL - 8) / Math.max(1, data.length);
   const y = (v: number) => padT + (1 - v / max) * (H - padT - padB);
-  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   // show only as many x labels as fit, always keeping the latest one
   const longest = Math.max(1, ...data.map((d) => d.label.length));
-  const every = Math.max(1, Math.ceil((longest * 6.4 + 10) / Math.max(1, bw)));
+  const every = allLabels ? 1 : Math.max(1, Math.ceil((longest * 6.4 + 10) / Math.max(1, bw)));
   const showLabel = (i: number) => (data.length - 1 - i) % every === 0;
   return (
     <div className="relative" ref={box}>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, Copy, Film, Globe2, Hand, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Camera, Copy, Film, Images, Globe2, Hand, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Swords, Trash2, Trophy, UserCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { buildHeat } from '@/lib/stats';
 import { useStore } from '@/lib/store';
 import type { Friend, Post, Routine } from '@/lib/types';
 import { addDays, cx, fmtNum, isWorkoutPost, startOfWeek, timeAgo, uid } from '@/lib/utils';
-import { DualCamera, DualPhoto, type DualShot } from '../DualCamera';
+import { DualCamera, DualPhoto, emojiOnly, type CameraMode, type DualShot } from '../DualCamera';
 import { LiveMutuals } from '../LiveTracking';
 import { WorkoutRecap } from '../WorkoutRecap';
 import { EditPostModal } from '../EditPost';
@@ -83,7 +83,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [detail, setDetail] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [posting, setPosting] = useState(false);
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState<CameraMode | null>(null);
   const [shot, setShot] = useState<DualShot | null>(null);
   const [clip, setClip] = useState<VideoPick | null>(null);
   const [clipProgress, setClipProgress] = useState<number | null>(null);
@@ -200,22 +200,27 @@ function FeedList({ onFind }: { onFind: () => void }) {
         <div className="card p-3">
           <div className="flex items-center gap-3">
             <Avatar name={state.user.name} me size={36} src={avatarUrl(state.user.id, state.user.avatarV)} />
-            <input className="input border-transparent bg-transparent px-1" placeholder={shot ? 'Add a caption' : 'How is your training going?'} value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
-            <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => setCamera(true)} aria-label="Open dual camera" title="Dual Cam">
-              <Camera size={17} />
-            </button>
-            <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-lime hover:bg-lime/10" onClick={() => clipRef.current?.click()} aria-label="Add a video" title="Video">
-              <Film size={17} />
-            </button>
-            <input ref={clipRef} type="file" accept="video/*" className="hidden" onChange={(e) => void pickClip(e.target.files?.[0])} />
-            <button className="btn-primary px-3 py-2" disabled={(!status.trim() && !shot && !clip) || posting} onClick={() => void postStatus()} aria-label="Post">
+            <input className="input min-w-0 flex-1 border-transparent bg-transparent px-0 placeholder:text-[15px]" placeholder={shot || clip ? 'Add a caption' : 'How is your training going?'} value={status} onChange={(e) => setStatus(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void postStatus()} maxLength={500} />
+            <button className="btn-primary h-10 w-10 shrink-0 px-0 py-0" disabled={(!status.trim() && !shot && !clip) || posting} onClick={() => void postStatus()} aria-label="Post">
               {posting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </button>
           </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button className="btn-ghost h-10 whitespace-nowrap gap-1.5 px-1.5 py-0 text-[13px] font-medium min-[390px]:gap-2 min-[390px]:text-sm" onClick={() => setCamera('single')} disabled={posting}>
+              <Camera size={17} className="shrink-0 text-lime" /> Photo
+            </button>
+            <button className="btn-ghost h-10 whitespace-nowrap gap-1.5 px-1.5 py-0 text-[13px] font-medium min-[390px]:gap-2 min-[390px]:text-sm" onClick={() => setCamera('dual')} disabled={posting}>
+              <Images size={17} className="shrink-0 text-lime" /> Dual Photo
+            </button>
+            <button className="btn-ghost h-10 whitespace-nowrap gap-1.5 px-1.5 py-0 text-[13px] font-medium min-[390px]:gap-2 min-[390px]:text-sm" onClick={() => clipRef.current?.click()} disabled={posting}>
+              <Film size={17} className="shrink-0 text-lime" /> Video
+            </button>
+          </div>
+          <input ref={clipRef} type="file" accept="video/*" className="hidden" onChange={(e) => void pickClip(e.target.files?.[0])} />
           {clip && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">
               <video src={clip.url} muted playsInline autoPlay loop className="h-20 w-16 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0 flex-1 text-xs text-muted">{clipProgress !== null ? `Uploading video ${clipProgress}%` : `Video ready, ${Math.round(clip.dur)} s. Add a caption or post it as it is.`}</div>
+              <div className="min-w-0 flex-1 t2">{clipProgress !== null ? `Uploading video ${clipProgress}%` : `Video ready, ${Math.round(clip.dur)} s. Add a caption or post it as it is.`}</div>
               <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/5" onClick={() => setClip(null)} aria-label="Remove video" disabled={posting}>
                 <X size={15} />
               </button>
@@ -231,7 +236,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                   <img src={shot.b} alt="Selfie" className="absolute left-1 top-1 h-7 w-[22px] rounded-md border border-black object-cover" />
                 )}
               </div>
-              <div className="min-w-0 flex-1 text-xs text-muted">Dual photo ready. Add a caption or post it as it is.</div>
+              <div className="min-w-0 flex-1 t2">{shot.b ? 'Dual photo ready. Add a caption or post it as it is.' : 'Photo ready. Add a caption or post it as it is.'}</div>
               <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/5" onClick={() => setShot(null)} aria-label="Remove photo">
                 <X size={15} />
               </button>
@@ -239,11 +244,13 @@ function FeedList({ onFind }: { onFind: () => void }) {
           )}
         </div>
         <DualCamera
-          open={camera}
-          onClose={() => setCamera(false)}
+          open={camera !== null}
+          mode={camera ?? 'single'}
+          onClose={() => setCamera(null)}
           onDone={(s) => {
             setShot(s);
-            setCamera(false);
+            setClip(null);
+            setCamera(null);
           }}
         />
         {posts.length === 0 && (
@@ -271,10 +278,10 @@ function FeedList({ onFind }: { onFind: () => void }) {
                   </button>
                   <div className="min-w-0 flex-1">
                     <button onClick={() => void openProfile(p.author)} className="block max-w-full text-left">
-                      <NameWithCheck name={a.me ? 'You' : a.name} dev={a.dev} className="max-w-full font-semibold" />
+                      <NameWithCheck name={a.me ? 'You' : a.name} dev={a.dev} className="max-w-full t1" />
                     </button>
-                    <div className="flex items-center gap-1.5 truncate text-xs text-muted">
-                      {timeAgo(p.at)}
+                    <div className="flex items-center gap-1.5 truncate t2">
+                      <span>{timeAgo(p.at)}</span>
                       {p.editedAt && <span className="text-dim">(edited)</span>}
                       {p.location && (
                         <>
@@ -324,8 +331,8 @@ function FeedList({ onFind }: { onFind: () => void }) {
                   )}
                 </header>
                 <div className="px-4 pb-3">
-                  {!isStatus && p.title && <h3 className="display text-2xl">{p.title}</h3>}
-                  <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
+                  {!isStatus && p.title && <h3 className={cx('text-white', emojiOnly(p.title) ? 'text-2xl leading-[30px]' : 'text-[17px] font-semibold leading-[22px]')}>{p.title}</h3>}
+                  <p className="mt-0.5 t2" translate="no">{p.caption}</p>
                   {(p.category || (p.tags && p.tags.length > 0)) && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                       {p.category && <span className="rounded-full bg-white/[0.07] px-2.5 py-1 font-semibold text-zinc-300">{p.category}</span>}
@@ -363,7 +370,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
                 )}
                 {isStatus && (p.media?.includes('a') || p.video) && (
                   <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-2">
-                    <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                    <span className="flex items-center gap-1.5 text-[12px] text-muted">
                       <Monogram size={11} /> {p.media?.includes('a') || p.video ? 'Shot on TRAAX' : 'Tracked on TRAAX'}
                     </span>
                   </div>
@@ -399,7 +406,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
               {mutuals.map((f) => (
                 <button key={f.id} onClick={() => setProfile(f)} className="flex w-14 flex-col items-center gap-1 text-center">
                   <Avatar name={f.name} hue={f.hue} size={44} online={f.online} src={avatarUrl(f.id, f.av)} />
-                  <span className="w-full truncate text-[11px] text-muted">{f.name.split(' ')[0]}</span>
+                  <span className="w-full truncate text-[12px] text-muted">{f.name.split(' ')[0]}</span>
                 </button>
               ))}
             </div>
@@ -467,7 +474,7 @@ function PostDetail({ postId, onClose, onCopy }: { postId: string | null; onClos
     >
       {p && (
         <div className="p-5">
-          <p className="text-sm text-zinc-300" translate="no">{p.caption}</p>
+          <p className="mt-0.5 t2" translate="no">{p.caption}</p>
           {p.exercises.length > 0 && (
             <>
               <div className="eyebrow mb-2 mt-4">Full Exercise Breakdown</div>
@@ -596,15 +603,15 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
     const loading = busy === f.id;
     if (f.status === 'mutual')
       return (
-        <div className="flex gap-1.5">
-          <Link href={`/chat#${f.id}`} className="btn-ghost px-2.5 py-2" aria-label={`Message ${f.name}`} title="Message">
-            <MessageCircle size={14} />
-          </Link>
-          <button className="btn-primary px-3 py-2 text-xs" disabled={loading} onClick={() => void invite(f)}>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <button className="btn-primary h-10 flex-1 whitespace-nowrap px-4 py-0" disabled={loading} onClick={() => void invite(f)}>
             Invite Workout
           </button>
-          <button className="btn-ghost px-2.5 py-2" disabled={loading} onClick={() => void follow(f, false)} aria-label={`Unfollow ${f.name}`} title="Unfollow">
-            <UserMinus size={14} />
+          <Link href={`/chat#${f.id}`} className="btn-ghost h-10 w-12 shrink-0 px-0 py-0" aria-label={`Message ${f.name}`} title="Message">
+            <MessageCircle size={17} />
+          </Link>
+          <button className="btn-ghost h-10 w-12 shrink-0 px-0 py-0" disabled={loading} onClick={() => void follow(f, false)} aria-label={`Unfollow ${f.name}`} title="Unfollow">
+            <UserMinus size={17} />
           </button>
         </div>
       );
@@ -625,7 +632,7 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
     <div className="mx-auto grid max-w-3xl gap-4">
       <div className="relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-dim" />
-        <input className="input pl-9" placeholder="Search people by name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input pl-9" placeholder="Search name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
         {searching && <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted" />}
       </div>
       {q.trim().length < 2 && (
@@ -660,16 +667,16 @@ function MutualsPanel({ initialQuery }: { initialQuery: string }) {
           </li>
         )}
         {list.map((f, i) => (
-          <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className={cx('card flex items-center gap-3 p-3', gone === f.id ? 'pointer-events-none animate-post-out' : 'animate-fade-up')}>
-            <button onClick={() => setProfile(f)} className="flex min-w-0 flex-1 items-center gap-3 text-left transition-transform active:scale-[.98]" aria-label={`Open ${f.name}`}>
+          <li key={f.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }} className={cx('card flex items-center gap-3 p-3', f.status === 'mutual' && 'flex-wrap sm:flex-nowrap', gone === f.id ? 'pointer-events-none animate-post-out' : 'animate-fade-up')}>
+            <button onClick={() => setProfile(f)} className={cx('flex min-w-0 flex-1 items-center gap-3 text-left transition-transform active:scale-[.98]', f.status === 'mutual' && 'basis-full sm:basis-0')} aria-label={`Open ${f.name}`}>
               <Avatar name={f.name} hue={f.hue} size={44} online={f.status === 'mutual' ? f.online : undefined} src={avatarUrl(f.id, f.av)} />
-              <span className="min-w-0">
-                <NameWithCheck name={f.name} dev={f.dev} className="flex font-semibold" />
-                <span className="block truncate text-xs text-muted">
+              <span className="min-w-0 flex-1">
+                <NameWithCheck name={f.name} dev={f.dev} className="flex t1" />
+                <span className="block truncate t2">
                   @{f.handle}
                   {f.gym ? ` · ${f.gym}` : ''}
                 </span>
-                {f.status === 'mutual' && <span className="tnum block text-xs text-lime">{f.activity}</span>}
+                {f.status === 'mutual' && <span className={cx('tnum block truncate t2', f.online && 'text-lime')}>{f.activity}</span>}
               </span>
             </button>
             {action(f)}
@@ -724,8 +731,8 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
                   [fmtNum(friend.xp), 'XP'],
                 ].map(([v, l]) => (
                   <div key={l}>
-                    <div className="num text-3xl">{v}</div>
-                    <div className="text-[11px] text-muted">{l}</div>
+                    <div className="num text-[20px] leading-[26px]">{v}</div>
+                    <div className="text-[12px] text-muted">{l}</div>
                   </div>
                 ))}
               </div>
@@ -772,8 +779,8 @@ function FriendProfile({ friend, onClose }: { friend: Friend | null; onClose: ()
                   {routines.map((r, i) => (
                     <div key={`${r.id}-${i}`} className="flex items-center justify-between rounded-2xl border border-line bg-raised p-3">
                       <div>
-                        <div className="text-sm font-semibold">{r.name}</div>
-                        <div className="text-xs text-muted">{r.items.length} exercises</div>
+                        <div className="t1">{r.name}</div>
+                        <div className="t2">{r.items.length} {r.items.length === 1 ? 'exercise' : 'exercises'}</div>
                       </div>
                       <button
                         className="btn-outline px-3 py-1.5 text-xs"

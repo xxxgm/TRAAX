@@ -73,7 +73,7 @@ export function GuidedRoutine({ items, title, accent = '#A3E635' }: { items: Gui
           <div className="min-w-0">
             <div className="eyebrow">{title}</div>
             <div className="mt-1 truncate text-lg font-semibold">{allDone ? 'Routine complete' : cur?.name}</div>
-            {!allDone && cur?.sub && <div className="text-xs text-muted">{cur.sub}</div>}
+            {!allDone && cur?.sub && <div className="t2">{cur.sub}</div>}
           </div>
           <div className="tnum text-3xl font-bold" style={{ color: accent }}>
             {fmtClock(left)}
@@ -109,10 +109,10 @@ export function GuidedRoutine({ items, title, accent = '#A3E635' }: { items: Gui
             >
               <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border', done[i] ? 'border-lime bg-lime text-obsidian' : 'border-zinc-600')}>{done[i] && <Check size={14} />}</span>
               <span className="min-w-0 flex-1">
-                <span className={cx('block truncate text-sm font-medium', done[i] && 'text-muted line-through')}>{it.name}</span>
-                {it.sub && <span className="block text-xs text-muted">{it.sub}</span>}
+                <span className={cx('block truncate t1', done[i] && 'text-muted line-through')}>{it.name}</span>
+                {it.sub && <span className="block t2">{it.sub}</span>}
               </span>
-              <span className="tnum text-xs text-muted">{it.seconds}s</span>
+              <span className="tnum t2">{it.seconds}s</span>
             </button>
           </li>
         ))}

@@ -176,7 +176,7 @@ export function LiveMap({
   return (
     <div className={cx('traax-map relative isolate overflow-hidden bg-[#08110f]', className)}>
       <div ref={el} className="absolute inset-0" />
-      {failed && <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs text-muted">The map needs WebGL, which this browser has turned off. Tracking still works.</div>}
+      {failed && <div className="absolute inset-0 grid place-items-center p-6 text-center t2">The map needs WebGL, which this browser has turned off. Tracking still works.</div>}
       {last && (
         <a
           href={live || pts.length < 2 ? mapsSearchUrl(last.join(',')) : mapsRouteUrl(pts, mode)}
@@ -235,7 +235,7 @@ export function RouteCard({
             ].map((x) => (
               <div key={x.l}>
                 <div className="num text-[26px] leading-none text-white">{x.v}</div>
-                <div className="mt-1 text-[10.5px] uppercase tracking-[0.14em] text-white/55">{x.l}</div>
+                <div className="mt-1 text-[12px] text-white/55">{x.l}</div>
               </div>
             ))}
           </div>
@@ -481,7 +481,7 @@ export function LiveTrackCard({ friend, initial }: { friend: Friend; initial: Li
                 {x.v}
                 {x.u && <span className="ml-1 text-xs text-muted">{x.u}</span>}
               </div>
-              <div className="mt-1 text-[11px] text-muted">{x.l}</div>
+              <div className="mt-1 text-[12px] text-muted">{x.l}</div>
             </div>
           ))}
         </div>

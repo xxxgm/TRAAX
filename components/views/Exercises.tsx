@@ -1,7 +1,7 @@
 'use client';
 
 import { LayoutGrid, List, PersonStanding, Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ALL_MUSCLES, EXERCISES, makeCustomExercise, MUSCLE_GROUPS, MUSCLE_LABEL } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { Category, Exercise, Muscle, MuscleGroup, TrackMode } from '@/lib/types';
@@ -19,7 +19,6 @@ const CATS: { id: 'All' | Category; label: string }[] = [
   { id: 'cardio', label: 'Cardio' },
   { id: 'sports', label: 'Sports' },
 ];
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export function ExercisesView() {
   const { state } = useStore();
@@ -30,7 +29,6 @@ export function ExercisesView() {
   const [muscle, setMuscle] = useState<Muscle | null>('quads');
   const [open, setOpen] = useState<Exercise | null>(null);
   const [builder, setBuilder] = useState(false);
-  const refs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const t = useT();
   // Sorted and grouped by the name as shown, so A to Z also works in Indonesian.
@@ -59,13 +57,6 @@ export function ExercisesView() {
     }
     return m;
   }, [filtered, t]);
-
-  const jump = (L: string) => {
-    const el = refs.current[L];
-    if (!el) return;
-    const y = el.getBoundingClientRect().top + window.scrollY - (window.innerWidth >= 1024 ? 176 : 166);
-    window.scrollTo({ top: y, behavior: 'smooth' });
-  };
 
   const muscleList = muscle
     ? all.filter((e) => e.primary.includes(muscle) || e.secondary.includes(muscle)).sort((a, b) => Number(b.primary.includes(muscle)) - Number(a.primary.includes(muscle)))
@@ -139,8 +130,8 @@ export function ExercisesView() {
                       <ExerciseIcon e={e} size={36} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{e.name}</span>
-                      <span className="block text-xs text-muted">{muscle && e.primary.includes(muscle) ? 'Primary target' : 'Secondary'}</span>
+                      <span className="block truncate t1">{e.name}</span>
+                      <span className="block t2">{muscle && e.primary.includes(muscle) ? 'Primary target' : 'Secondary'}</span>
                     </span>
                     <span className={cx('h-2.5 w-2.5 rounded-full', muscle && e.primary.includes(muscle) ? 'bg-alert' : 'bg-amber')} />
                   </button>
@@ -150,10 +141,10 @@ export function ExercisesView() {
           </div>
         </div>
       ) : (
-        <div className="relative mt-2 pr-7 md:pr-9">
+        <div className="relative mt-2">
           {filtered.length === 0 && <p className="py-16 text-center text-muted">No exercises match your filters.</p>}
           {[...byLetter.entries()].map(([L, list]) => (
-            <div key={L} ref={(el) => void (refs.current[L] = el)}>
+            <div key={L}>
               <div className="px-5 pb-2 pt-4 text-lg font-semibold text-zinc-400">{L}</div>
               {view === 'grid' ? (
                 <div className="grid grid-cols-2 gap-3 pb-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
@@ -164,8 +155,8 @@ export function ExercisesView() {
                         {e.custom && <span className="absolute right-3 top-3 rounded bg-amber px-1.5 text-[10px] font-bold text-obsidian">CUSTOM</span>}
                       </div>
                       <div className="px-4 pb-4 pt-3">
-                        <div className="truncate text-[15px] font-semibold">{e.name}</div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                        <div className="truncate text-[15px] t1">{e.name}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 t2">
                           <span className={cx('h-1.5 w-1.5 rounded-full', e.category === 'gym' ? 'bg-lime' : 'bg-cyan')} />
                           <span className="truncate capitalize">
                             {e.category} · {e.group}
@@ -185,8 +176,8 @@ export function ExercisesView() {
                         </span>
                         <span className={cx('flex min-w-0 flex-1 items-center gap-3 py-3 pr-4', i > 0 && 'border-t border-line')}>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[16px] font-medium">{e.name}</span>
-                            <span className="block truncate text-xs text-muted">
+                            <span className="block truncate text-[16px] t1">{e.name}</span>
+                            <span className="block truncate t2">
                               {e.primary.map((m) => MUSCLE_LABEL[m]).join(', ')} · {e.equipment}
                             </span>
                           </span>
@@ -199,20 +190,6 @@ export function ExercisesView() {
               )}
             </div>
           ))}
-          {/* Quick-jump A to Z */}
-          <nav
-            className="fixed bottom-[calc(96px+var(--nb))] right-1 z-30 flex flex-col items-center rounded-full border border-line bg-surface/90 px-0.5 py-1.5 backdrop-blur md:bottom-auto md:right-3 md:top-1/2 md:-translate-y-1/2"
-            aria-label="Jump to letter"
-          >
-            {LETTERS.map((L) => {
-              const has = byLetter.has(L);
-              return (
-                <button key={L} disabled={!has} onClick={() => jump(L)} className={cx('h-[15px] w-5 text-[10px] font-bold leading-none md:h-5', has ? 'text-lime hover:text-white' : 'text-zinc-700')}>
-                  {L}
-                </button>
-              );
-            })}
-          </nav>
         </div>
       )}
 

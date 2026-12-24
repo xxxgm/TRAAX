@@ -72,7 +72,7 @@ export function CircularTimer({ size = 220, remaining, duration, label = 'Rest T
           <div className="tnum font-bold tracking-tight" style={{ fontSize: size * 0.22 }}>
             {clock(remaining)}
           </div>
-          <div className="text-xs text-muted">{label}</div>
+          <div className="t2">{label}</div>
         </div>
       </div>
     </div>
@@ -206,7 +206,7 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
         </button>
         <div className="text-center">
           <div className={cx('num text-[56px] leading-none tracking-tight', active && 'text-lime')}>{clock(shown)}</div>
-          <div className="mt-1 flex items-center justify-center gap-1 text-xs text-muted">
+          <div className="mt-1 flex items-center justify-center gap-1 t2">
             {armed && <BellRing size={12} className="text-lime" />}
             <span>{paused ? 'Paused' : armed ? 'Rings outside TRAAX too' : running ? 'Resting' : 'Rest length'}</span>
           </div>
@@ -230,15 +230,15 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
       <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[22px] border border-white/[0.07] bg-raised/50">
         <label className="flex items-center gap-3 px-4 py-3.5">
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Auto Rest Timer</span>
-            <span className="block text-xs text-muted">Show after a completed set</span>
+            <span className="block t1">Auto Rest Timer</span>
+            <span className="block t2">Show after a completed set</span>
           </span>
           <Toggle checked={s.autoStart} onChange={(v) => update((d) => (d.settings.autoStart = v))} label="Auto Rest Timer" />
         </label>
         <label className="flex items-center gap-3 px-4 py-3.5">
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Timer Sounds</span>
-            <span className="block text-xs text-muted">Three countdown beeps, then a finish tone. Your music keeps playing</span>
+            <span className="block t1">Timer Sounds</span>
+            <span className="block t2">Three countdown beeps, then a finish tone. Your music keeps playing</span>
           </span>
           <Toggle checked={s.sound} onChange={(v) => update((d) => (d.settings.sound = v))} label="Timer Sounds" />
         </label>
@@ -252,8 +252,8 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
         <div className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-raised/50">
           {support === 'needs-install' ? (
             <div className="p-4">
-              <p className="font-semibold">Hear the timer over your music</p>
-              <p className="mt-0.5 text-xs text-muted">Safari goes quiet when you switch apps or lock your phone. From the Home Screen TRAAX rings and your music keeps playing.</p>
+              <p className="t1">Hear the timer over your music</p>
+              <p className="mt-0.5 t2">Safari goes quiet when you switch apps or lock your phone. From the Home Screen TRAAX rings and your music keeps playing.</p>
               <ol className="mt-3.5 grid gap-2.5 text-sm text-zinc-300">
                 {['Open Share in Safari, then tap Add to Home Screen', 'Open TRAAX from the new icon and sign in', 'Start a rest there and allow notifications'].map((t, i) => (
                   <li key={t} className="flex items-center gap-3">
@@ -267,8 +267,8 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
             <>
               <label className="flex items-center gap-3 px-4 py-3.5">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Push Notifications</span>
-                  <span className="block text-xs text-muted">{support === 'denied' ? 'Blocked on this device. Allow TRAAX under Notifications in your phone settings' : 'Rings with another app open or the screen locked. Your music keeps playing'}</span>
+                  <span className="block t1">Push Notifications</span>
+                  <span className="block t2">{support === 'denied' ? 'Blocked on this device. Allow TRAAX under Notifications in your phone settings' : 'Rings with another app open or the screen locked. Your music keeps playing'}</span>
                 </span>
                 <Toggle checked={pushOn} onChange={(v) => void setPush(v)} label="Push Notifications" disabled={busy} />
               </label>
@@ -283,7 +283,7 @@ export function RestControls({ onStarted }: { onStarted?: () => void }) {
                   >
                     Send a test
                   </button>
-                  <p className="mt-2 text-center text-xs text-muted">Silent mode and Focus on your phone mute it</p>
+                  <p className="mt-2 text-center t2">Silent mode and Focus on your phone mute it</p>
                 </div>
               )}
             </>

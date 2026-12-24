@@ -111,7 +111,7 @@ export function ChallengesView() {
           <div className="relative">
             <div className="flex items-center justify-between gap-3">
               <span className="eyebrow text-lime">Monthly Community Challenge</span>
-              <div className="flex items-center gap-2 text-xs text-muted">
+              <div className="flex items-center gap-2 t2">
                 {state.challengeJoined ? 'Joined' : 'Join'}
                 <Toggle checked={state.challengeJoined} onChange={(v) => update((d) => void (d.challengeJoined = v))} label="Join challenge" />
               </div>
@@ -165,8 +165,8 @@ export function ChallengesView() {
                 { l: 'Needed per Week', v: daysLeft > 0 ? Math.max(0, Math.ceil(((target - monthWs.length) / daysLeft) * 7)) : 0, c: 'text-cyan' },
               ].map((x) => (
                 <div key={x.l} className="rounded-xl border border-line bg-obsidian/40 py-2.5">
-                  <div className={cx('num text-2xl', x.c)}>{x.v}</div>
-                  <div className="text-[11px] text-muted">{x.l}</div>
+                  <div className={cx('num text-[17px] leading-[22px]', x.c)}>{x.v}</div>
+                  <div className="text-[12px] text-muted">{x.l}</div>
                 </div>
               ))}
             </div>
@@ -223,7 +223,7 @@ export function ChallengesView() {
                   <b.icon size={24} />
                 </span>
                 <div className={cx('mt-2 text-sm font-semibold', !b.got && 'text-zinc-400')}>{b.name}</div>
-                <div className="text-[11px] text-muted">{b.desc}</div>
+                <div className="text-[12px] text-muted">{b.desc}</div>
                 {!b.got && <Progress className="mt-2" value={Math.min(1, b.prog) * 100} color={b.color} height={4} />}
               </div>
             ))}
@@ -234,20 +234,20 @@ export function ChallengesView() {
           <div className="rounded-2xl bg-gradient-to-br from-zinc-800/80 to-surface p-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <CountUp value={monthWs.length} className="num block text-5xl" />
-                <div className="text-xs text-muted">Sessions</div>
+                <CountUp value={monthWs.length} className="num block text-[32px] leading-[38px]" />
+                <div className="t2">Sessions</div>
               </div>
               <div>
-                <CountUp value={monthVol / 1000} format={(n) => `${n.toFixed(1)}t`} className="num block text-5xl text-lime" />
-                <div className="text-xs text-muted">Volume lifted</div>
+                <CountUp value={monthVol / 1000} format={(n) => `${n.toFixed(1)}t`} className="num block text-[32px] leading-[38px] text-lime" />
+                <div className="t2">Volume lifted</div>
               </div>
               <div>
-                <CountUp value={monthKm} format={(n) => n.toFixed(1)} className="num block text-5xl text-cyan" />
-                <div className="text-xs text-muted">km covered</div>
+                <CountUp value={monthKm} format={(n) => n.toFixed(1)} className="num block text-[32px] leading-[38px] text-cyan" />
+                <div className="t2">km covered</div>
               </div>
               <div>
-                <CountUp value={monthKcal} className="num block text-5xl text-amber" />
-                <div className="text-xs text-muted">kcal burned</div>
+                <CountUp value={monthKcal} className="num block text-[32px] leading-[38px] text-amber" />
+                <div className="t2">kcal burned</div>
               </div>
             </div>
             <div className="mt-4 grid gap-2 border-t border-line pt-3 text-sm">
@@ -295,8 +295,8 @@ export function ChallengesView() {
                       {c.kind === 'run' ? <Footprints size={20} /> : c.kind === 'padel' ? <Target size={20} /> : <Dumbbell size={20} />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{c.name}</div>
-                      <div className="tnum truncate text-xs text-muted">
+                      <div className="truncate t1">{c.name}</div>
+                      <div className="tnum truncate t2">
                         {c.members === 1 ? '1 member' : `${c.members} members`}
                         {c.place ? ` · ${c.place}` : ''}
                       </div>
@@ -341,17 +341,17 @@ export function ChallengesView() {
                         <button onClick={() => setEventId(e.id)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-left transition-colors hover:border-zinc-600">
                           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface text-center leading-tight">
                             <span>
-                              <span className="block text-[10px] uppercase text-muted">{new Date(e.when).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                              <span className="block text-[12px] text-muted">{new Date(e.when).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
                               <span className="num block text-2xl">{new Date(e.when).getDate()}</span>
                             </span>
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">{e.title}</span>
-                            <span className="block truncate text-xs text-muted">
+                            <span className="block truncate t1">{e.title}</span>
+                            <span className="block truncate t2">
                               {club?.name ?? 'Club'} · {new Date(e.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </span>
-                          {e.registered ? <span className="rounded-full bg-lime/15 px-2 py-1 text-[11px] font-semibold text-lime">Going</span> : <span className="tnum text-xs text-muted">{Math.max(0, e.slots - e.taken)} left</span>}
+                          {e.registered ? <span className="rounded-full bg-lime/15 px-2 py-1 text-[11px] font-semibold text-lime">Going</span> : <span className="tnum t2">{Math.max(0, e.slots - e.taken)} left</span>}
                         </button>
                       </li>
                     );
@@ -396,7 +396,7 @@ export function ChallengesView() {
             </div>
             {ev.details && <p className="text-zinc-300">{ev.details}</p>}
             <div>
-              <div className="tnum mb-1 flex justify-between text-xs text-muted">
+              <div className="tnum mb-1 flex justify-between t2">
                 <span>Spots taken</span>
                 <span>
                   {ev.taken} of {ev.slots}
