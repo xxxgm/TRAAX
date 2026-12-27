@@ -11,7 +11,7 @@ import { readVideo, uploadPostVideo, type VideoPick } from '@/lib/postVideo';
 import { readLang, translate, useLang } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
-import { cx, fmtNum, workoutDistance, workoutKind } from '@/lib/utils';
+import { cx, fmtNum, workoutDistance, workoutRunSec, workoutKind } from '@/lib/utils';
 import { coverDraw, DualCamera, emojiOnly, fitLine, loadImage, roundRect, routePoints, runPace, saveBlob, WORDMARK_SVG, type CameraMode, type DualShot } from './DualCamera';
 import { describeEntries } from './Share';
 import { Avatar, avatarUrl, Modal, Toggle, useToast } from './ui';
@@ -50,6 +50,8 @@ function figures(d: CardData): Fig[] {
     const km = { v: d.distanceKm.toFixed(2), l: 'km' };
     if (d.volume > 0) return [km, time, { v: fmtNum(d.volume), l: 'kg' }, { v: String(d.sets), l: 'sets' }];
     const speed = d.durationSec > 0 ? d.distanceKm / (d.durationSec / 3600) : 0;
+    // the minutes belong to the run, so distance, pace and time agree
+    if (d.durationSec > 0) time.v = String(Math.max(1, Math.round(d.durationSec / 60)));
     return [km, { v: runPace(d).replace(' /km', ''), l: 'per km' }, time, { v: speed.toFixed(1), l: 'km/h' }];
   }
   const moves = { v: String(d.exercises.length), l: d.exercises.length === 1 ? 'exercise' : 'exercises' };
@@ -331,7 +333,7 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
     title: log.title.trim().slice(0, 120),
     kind: (kind === 'gym' || kind === 'both' ? 'gym' : sportish ? 'sports' : 'cardio') as Post['kind'],
     durationMin: Math.round(log.durationSec / 60),
-    durationSec: log.durationSec,
+    durationSec: workoutRunSec(log),
     volume: log.volume,
     distanceKm: dist || undefined,
     exercises,

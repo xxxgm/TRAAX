@@ -174,6 +174,12 @@ export function isWorkoutPost(p: Pick<Post, 'exercises' | 'card' | 'durationMin'
   return p.exercises.length > 0 || !!p.card || p.durationMin > 0;
 }
 
+/** Seconds actually spent covering the distance, pauses and the rest of the session left out. Pace is counted from this. */
+export function workoutRunSec(w: WorkoutLog): number {
+  const sec = w.entries.reduce((a, e) => a + (e.cardio && e.cardio.distanceKm > 0 ? e.cardio.durationSec : 0), 0);
+  return sec > 0 ? sec : w.durationSec;
+}
+
 export function workoutDistance(w: WorkoutLog): number {
   return w.entries.reduce((a, e) => a + (e.cardio?.distanceKm ?? 0), 0);
 }

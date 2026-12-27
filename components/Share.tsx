@@ -6,7 +6,7 @@ import { findExercise } from '@/lib/exercises';
 import { api, errorText } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { Post, WorkoutLog } from '@/lib/types';
-import { courtDetail, workoutDistance, workoutKind } from '@/lib/utils';
+import { courtDetail, workoutDistance, workoutRunSec, workoutKind } from '@/lib/utils';
 import { downsample } from '@/lib/gps';
 import { DualCamera, DualPhoto, type DualShot } from './DualCamera';
 import { RouteCard } from './LiveTracking';
@@ -73,7 +73,7 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
         scene,
         pr: log.prs[0],
         route: route.length > 1 ? route : undefined,
-        durationSec: log.durationSec,
+        durationSec: workoutRunSec(log),
         media: shot ? { a: shot.a, b: shot.b } : undefined,
       });
       setShot(null);
@@ -109,9 +109,9 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
             <span className="shrink-0 text-[12px] text-muted">Preview</span>
           </div>
           {shot ? (
-            <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" run={dist > 0 ? { distanceKm: dist, durationSec: log.durationSec, route: route.length > 1 ? route : undefined } : null} />
+            <DualPhoto srcA={shot.a} srcB={shot.b} saveName="TRAAX-photo" run={dist > 0 ? { distanceKm: dist, durationSec: workoutRunSec(log), route: route.length > 1 ? route : undefined } : null} />
           ) : (
-            route.length > 1 && <RouteCard segments={segs} distanceKm={dist} durationSec={log.durationSec} title={log.title} mapClassName="h-52" />
+            route.length > 1 && <RouteCard segments={segs} distanceKm={dist} durationSec={workoutRunSec(log)} title={log.title} mapClassName="h-52" />
           )}
           <WorkoutRecap data={recap} maxRows={shot ? 3 : 5} stats={route.length < 2 && !(shot && dist > 0)} className="border-t border-white/[0.05]" />
         </div>

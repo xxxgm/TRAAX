@@ -248,7 +248,7 @@ function SetNumber({
       onBlur={() => {
         if (text !== null) {
           const n = parseFloat(text.replace(',', '.'));
-          onChange(Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n / (step < 1 ? 0.25 : 1)) * (step < 1 ? 0.25 : 1))) : 0);
+          onChange(Number.isFinite(n) ? Math.min(max, Math.max(0, step === 1 ? Math.round(n) : Math.round(n * 100) / 100)) : 0);
         }
         setText(null);
       }}
