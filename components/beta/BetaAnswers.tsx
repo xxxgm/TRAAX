@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cx as cn } from "@/lib/utils";
+import { INVITE_SUBJECT, inviteText } from "@/lib/betaInvite";
 import { Wordmark } from "../Logo";
 
 export type Answer = {
@@ -14,17 +15,19 @@ export type Answer = {
   status: "new" | "accepted" | "declined";
   at: string;
   code: string | null;
+  sentAt: string | null;
   joinedAt: string | null;
   handle: string | null;
 };
 export type InviteLink = { code: string; label: string; at: string; joinedAt: string | null; handle: string | null };
-export type BetaData = { open: boolean; answers: Answer[]; links: InviteLink[] };
+export type BetaData = { open: boolean; mail: boolean; answers: Answer[]; links: InviteLink[] };
 
 /** Where the answers come from. The app talks to the server, the preview keeps them in memory. */
 export type BetaApi = {
   load: () => Promise<BetaData>;
   accept: (id: string) => Promise<unknown>;
   decline: (id: string) => Promise<unknown>;
+  send: (id: string, again: boolean) => Promise<unknown>;
   reset: (id: string) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
   addLink: (label: string) => Promise<unknown>;
@@ -32,22 +35,7 @@ export type BetaApi = {
   setOpen: (open: boolean) => Promise<unknown>;
 };
 
-const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
-function message(name: string, link: string) {
-  return `Hi ${first(name)},
-
-You're in. Thank you for wanting to test TRAAX.
-
-Open this link on your phone and make your account:
-${link}
-
-The link works once and it is only for you. If something feels off while you train, just reply to this email and tell us.
-
-See you inside,
-TRAAX`;
-}
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -81,18 +69,48 @@ function CopyButton({ text, children }: { text: string; children: string }) {
   );
 }
 
-function Invite({ name, email, code, origin }: { name: string; email?: string; code: string; origin: string }) {
+type Mail = { to: string; sentAt: string | null; ready: boolean; send: (again: boolean) => Promise<void> };
+
+function Invite({ name, mail, code, origin }: { name: string; mail?: Mail; code: string; origin: string }) {
   const link = `${origin}/?invite=${code}`;
-  const text = message(name, link);
+  const text = inviteText(name, link);
+  const [busy, setBusy] = React.useState(false);
+  const [failed, setFailed] = React.useState("");
+  const [ask, setAsk] = React.useState(false);
+  const send = async (again: boolean) => {
+    if (!mail || busy) return;
+    setBusy(true);
+    setFailed("");
+    try {
+      await mail.send(again);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : "The email was not sent. Try again.");
+    }
+    setBusy(false);
+    setAsk(false);
+  };
   return (
     <div className="mt-4 rounded-[16px] bg-[#f5f5f7] p-4">
       <p className="select-all break-all text-[15px] font-semibold">{link.replace(/^https?:\/\//, "")}</p>
+      <div aria-live="polite">
+        {mail?.sentAt ? <p className="mt-3 rounded-[12px] bg-[#A3E635] px-3.5 py-2.5 text-[15px] font-bold [overflow-wrap:anywhere]">Sent to {mail.to}, {day(mail.sentAt)}</p> : null}
+        {failed ? <p className="mt-3 rounded-[12px] border border-black bg-white px-3.5 py-2.5 text-[15px] font-bold">{failed}</p> : null}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {email ? (
-          <a className="solid" href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your TRAAX beta invite")}&body=${encodeURIComponent(text)}`}>
+        {!mail ? null : !mail.ready ? (
+          <a className="solid" href={`mailto:${encodeURIComponent(mail.to)}?subject=${encodeURIComponent(INVITE_SUBJECT)}&body=${encodeURIComponent(text)}`}>
             Write the email
           </a>
-        ) : null}
+        ) : !mail.sentAt ? (
+          <button type="button" className="solid" disabled={busy} onClick={() => void send(false)}>{busy ? "Sending" : failed ? "Try again" : "Send email"}</button>
+        ) : ask ? (
+          <>
+            <button type="button" className="solid" disabled={busy} onClick={() => void send(true)}>{busy ? "Sending" : "Yes, send again"}</button>
+            <button type="button" className="quiet" disabled={busy} onClick={() => setAsk(false)}>Cancel</button>
+          </>
+        ) : (
+          <button type="button" className="quiet" onClick={() => setAsk(true)}>Send again</button>
+        )}
         <CopyButton text={text}>Copy message</CopyButton>
         <CopyButton text={link}>Copy link</CopyButton>
       </div>
@@ -127,12 +145,14 @@ export function BetaAnswers({ api, origin, download = true }: { api: BetaApi; or
   const run = async (key: string, fn: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(key);
+    let failed: typeof error = null;
     try {
       await fn();
     } catch (e) {
-      setError({ status: (e as { status?: number }).status ?? 0, text: e instanceof Error ? e.message : "That didn't work. Try again." });
+      failed = { status: (e as { status?: number }).status ?? 0, text: e instanceof Error ? e.message : "That didn't work. Try again." };
     }
     await load();
+    if (failed) setError(failed);
     setBusy("");
     setAsk("");
   };
@@ -207,7 +227,14 @@ export function BetaAnswers({ api, origin, download = true }: { api: BetaApi; or
             <p className="mt-3 max-w-[62ch] whitespace-pre-wrap text-[17px] font-medium leading-snug [overflow-wrap:anywhere]">{a.reason}</p>
             <p className="mt-3 text-[15px] font-bold [overflow-wrap:anywhere]">{a.used ? `Has used ${a.app}` : "First app of this kind"}</p>
 
-            {a.status === "accepted" && a.code && !a.joinedAt ? <Invite name={a.name} email={a.email} code={a.code} origin={origin} /> : null}
+            {a.status === "accepted" && a.code && !a.joinedAt ? (
+              <Invite
+                name={a.name}
+                code={a.code}
+                origin={origin}
+                mail={{ to: a.email, sentAt: a.sentAt, ready: data.mail, send: (again) => api.send(a.id, again).then(load) }}
+              />
+            ) : null}
             {a.joinedAt ? <p className="mt-4 rounded-[14px] bg-[#A3E635] px-4 py-3 text-[15px] font-bold">Joined{a.handle ? ` as @${a.handle}` : ""}, {day(a.joinedAt)}</p> : null}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">

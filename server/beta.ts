@@ -2,6 +2,8 @@ import { createHash, randomInt } from 'node:crypto';
 import { requireUser, validateEmail, type SessionUser } from './auth';
 import { one, q, type Queryable } from './db';
 import { HttpError, json, readJson, str } from './http';
+import { mailReady, sendMail } from './mail';
+import { INVITE_SUBJECT, inviteHtml, inviteText } from '../lib/betaInvite';
 
 type RouteFn = (method: string, path: string, handler: (req: Request, params: string[]) => Promise<Response>) => void;
 type Notify = (userId: string, kind: 'system', text: string, from: string | null) => Promise<void>;
@@ -94,6 +96,7 @@ interface AnswerRow {
   created_at: string;
   code: string | null;
   used_at: string | null;
+  sent_at: string | null;
   handle: string | null;
 }
 
@@ -135,7 +138,7 @@ export function registerBeta(route: RouteFn, { notify }: { notify: Notify }) {
   route('GET', '/api/beta/answers', async (req) => {
     await requireOwner(req);
     const rows = await q<AnswerRow>(
-      `SELECT a.id, a.name, a.email, a.reason, a.used, a.app, a.status, a.created_at, i.code, i.used_at, u.handle
+      `SELECT a.id, a.name, a.email, a.reason, a.used, a.app, a.status, a.created_at, i.code, i.used_at, i.sent_at, u.handle
          FROM beta_applications a LEFT JOIN beta_invites i ON i.application_id = a.id LEFT JOIN users u ON u.id = i.used_by
         ORDER BY a.created_at DESC LIMIT 1000`,
     );
@@ -145,7 +148,8 @@ export function registerBeta(route: RouteFn, { notify }: { notify: Notify }) {
     );
     return json({
       open: !(await inviteOnly()),
-      answers: rows.map((r) => ({ id: r.id, name: r.name, email: r.email, reason: r.reason, used: r.used, app: r.app, status: r.status, at: r.created_at, code: r.code, joinedAt: r.used_at, handle: r.handle })),
+      mail: mailReady(),
+      answers: rows.map((r) => ({ id: r.id, name: r.name, email: r.email, reason: r.reason, used: r.used, app: r.app, status: r.status, at: r.created_at, code: r.code, sentAt: r.sent_at, joinedAt: r.used_at, handle: r.handle })),
       links: links.map((l) => ({ code: l.code, label: l.label, at: l.created_at, joinedAt: l.used_at, handle: l.handle })),
     });
   });
@@ -155,6 +159,36 @@ export function registerBeta(route: RouteFn, { notify }: { notify: Notify }) {
     const a = await one<{ name: string }>(`UPDATE beta_applications SET status = 'accepted' WHERE id = $1 RETURNING name`, [id]);
     if (!a) throw new HttpError(404, 'That answer no longer exists.');
     return json({ code: await createInvite(id!, a.name) });
+  });
+
+  route('POST', '/api/beta/answers/:id/send', async (req, [id]) => {
+    await requireOwner(req);
+    const again = (await readJson(req)).again === true;
+    if (!mailReady()) throw new HttpError(503, 'Email is not set up yet. Copy the message and send it yourself.');
+    // one statement takes the turn, so a double tap or a second tab cannot send the same invite twice
+    const row = await one<{ code: string; name: string; email: string }>(
+      `UPDATE beta_invites i SET sending_at = NOW() FROM beta_applications a
+        WHERE a.id = $1 AND i.application_id = a.id AND a.status = 'accepted' AND i.used_at IS NULL
+          AND (i.sending_at IS NULL OR i.sending_at < NOW() - INTERVAL '90 seconds') AND (i.sent_at IS NULL OR $2)
+        RETURNING i.code, a.name, a.email`,
+      [id, again],
+    );
+    if (!row) {
+      const now = await one<{ used_at: string | null; sending_at: string | null; sent_at: string | null }>(`SELECT used_at, sending_at, sent_at FROM beta_invites WHERE application_id = $1`, [id]);
+      if (!now) throw new HttpError(404, 'Accept this answer first.');
+      throw new HttpError(409, now.used_at ? 'This person already joined TRAAX.' : now.sending_at ? 'This email is already on its way.' : 'This invite was already sent.');
+    }
+    const at = new URL(req.url);
+    const site = /^(localhost|127\.0\.0\.1)$/.test(at.hostname) ? at.origin : 'https://traax.vercel.app';
+    const link = `${site}/?invite=${row.code}`;
+    try {
+      await sendMail({ to: row.email, subject: INVITE_SUBJECT, text: inviteText(row.name, link), html: inviteHtml(row.name, link) });
+    } catch (e) {
+      await q(`UPDATE beta_invites SET sending_at = NULL WHERE code = $1`, [row.code]);
+      throw e;
+    }
+    await q(`UPDATE beta_invites SET sent_at = NOW(), sending_at = NULL WHERE code = $1`, [row.code]);
+    return json({ ok: true });
   });
 
   // "Not now" and "Undo" both take back an invite that nobody has used yet

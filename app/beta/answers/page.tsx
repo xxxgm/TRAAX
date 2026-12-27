@@ -8,6 +8,7 @@ const server: BetaApi = {
   load: () => api<BetaData>('GET', '/api/beta/answers'),
   accept: (id) => api('POST', `/api/beta/answers/${id}/accept`),
   decline: (id) => api('POST', `/api/beta/answers/${id}/decline`),
+  send: (id, again) => api('POST', `/api/beta/answers/${id}/send`, { again }),
   reset: (id) => api('POST', `/api/beta/answers/${id}/reset`),
   remove: (id) => api('DELETE', `/api/beta/answers/${id}`),
   addLink: (label) => api('POST', '/api/beta/links', { label }),
