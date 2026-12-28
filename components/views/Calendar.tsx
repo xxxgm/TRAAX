@@ -1,16 +1,16 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Flame, Repeat2, Share, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Repeat2, Share, Trash2, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { entriesFromLog, startWorkout } from '@/lib/actions';
+import { deleteWorkout, entriesFromLog, startWorkout } from '@/lib/actions';
 import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import { trainingTotals } from '@/lib/totals';
 import type { WorkoutLog } from '@/lib/types';
 import { addDays, courtDetail, cx, dayKey, daysBetween, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, workoutDistance, workoutKind } from '@/lib/utils';
 import { BarChart } from '../charts';
-import { Modal, Pill, useToast } from '../ui';
+import { Modal, Pill, useConfirm, useToast } from '../ui';
 
 export function CalendarView() {
   const { state } = useStore();
@@ -205,12 +205,43 @@ export function CalendarView() {
   );
 }
 
+/** Asks first, then removes a workout from the history. */
+export function useDeleteWorkout() {
+  const { update } = useStore();
+  const toast = useToast();
+  const [confirm, node] = useConfirm();
+  const remove = async (w: WorkoutLog) => {
+    const day = new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    const yes = await confirm({
+      title: 'Delete this workout?',
+      body: (
+        <>
+          <span className="block font-semibold text-white">
+            <span translate="no">{w.title}</span>, <span>{day}</span>, {fmtDuration(w.durationSec)}
+          </span>
+          <span className="mt-1 block">It leaves your history, stats and records, and its XP is taken back. Posts in your feed stay. This cannot be undone.</span>
+        </>
+      ),
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      danger: true,
+    });
+    if (!yes) return;
+    update((d) => deleteWorkout(d, w.id));
+    toast('Workout deleted', 'lime');
+  };
+  return { remove, node };
+}
+
 export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list: WorkoutLog[]; onClose: () => void }) {
   const { state, update } = useStore();
   const router = useRouter();
   const toast = useToast();
+  const del = useDeleteWorkout();
   const date = dayKeyStr ? new Date(`${dayKeyStr}T12:00:00`) : null;
   return (
+    <>
+    {del.node}
     <Modal open={!!dayKeyStr} onClose={onClose} title={date?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} subtitle={list.length ? `${list.length} session${list.length > 1 ? 's' : ''}` : 'Rest day'} size="md">
       <div className="grid gap-4 p-5">
         {list.length === 0 && <p className="py-8 text-center text-sm text-muted">No workout logged on this day. Recovery matters too.</p>}
@@ -309,11 +340,15 @@ export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | nul
               >
                 <Repeat2 size={16} /> Repeat This Workout
               </button>
+              <button className="btn-ghost mt-2 w-full !text-red-400" onClick={() => void del.remove(w)}>
+                <Trash2 size={16} /> Delete Workout
+              </button>
             </div>
           );
         })}
       </div>
     </Modal>
+    </>
   );
 }
 

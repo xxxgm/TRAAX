@@ -150,6 +150,17 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
   d.active = null;
   d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: null };
   d.lastSummaryId = log.id;
-  d.xp += 50 + prs.length * 25 + Math.round(durationSec / 600) * 5;
+  d.xp += workoutXp(log);
   return log;
+}
+
+/** XP a finished workout is worth. Deleting it takes the same amount back. */
+export const workoutXp = (w: WorkoutLog) => 50 + w.prs.length * 25 + Math.round(w.durationSec / 600) * 5;
+
+export function deleteWorkout(d: AppState, id: string) {
+  const w = d.workouts.find((x) => x.id === id);
+  if (!w) return;
+  d.workouts = d.workouts.filter((x) => x.id !== id);
+  d.xp = Math.max(0, d.xp - workoutXp(w));
+  if (d.lastSummaryId === id) d.lastSummaryId = null;
 }
