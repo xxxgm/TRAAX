@@ -41,6 +41,7 @@ export function ExercisesView() {
         (group === 'All' || e.group === group) &&
         (!t ||
           e.name.toLowerCase().includes(t) ||
+          !!e.sport?.toLowerCase().includes(t) ||
           translate(e.name, 'id').toLowerCase().includes(t) ||
           e.equipment.toLowerCase().includes(t) ||
           e.primary.some((m) => MUSCLE_LABEL[m].toLowerCase().includes(t))),

@@ -477,7 +477,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
   const [people, setPeople] = useState<PersonHit[]>([]);
   const all = useMemo(() => [...EXERCISES, ...state.customExercises], [state.customExercises]);
   const term = q.trim().toLowerCase();
-  const exs = term ? all.filter((e) => e.name.toLowerCase().includes(term)).slice(0, 8) : [];
+  const exs = term ? all.filter((e) => e.name.toLowerCase().includes(term) || !!e.sport?.toLowerCase().includes(term)).slice(0, 8) : [];
   const places = term ? RESTAURANTS.filter((r) => r.name.toLowerCase().includes(term) || r.area.toLowerCase().includes(term)).slice(0, 5) : [];
 
   useEffect(() => {

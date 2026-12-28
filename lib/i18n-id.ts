@@ -2077,5 +2077,17 @@ export const ID: Record<string, string> = {
   "Keep TRAAX open while the video is being made": "Biarkan TRAAX terbuka selama video dibuat",
   "The video could not be made. Try again.": "Videonya gagal dibuat. Coba lagi.",
   "This browser cannot make the video. Try the newest Safari or Chrome.": "Browser ini tidak bisa membuat videonya. Coba Safari atau Chrome terbaru.",
-  "Video saved": "Video tersimpan"
+  "Video saved": "Video tersimpan",
+  "Driving Range": "Driving Range",
+  "Track the ball on your video": "Lacak bola di videomu",
+  "Trace your range shot": "Lacak pukulanmu di range",
+  "Track the Ball": "Lacak Bolanya",
+  "Mark it by hand": "Tandai sendiri",
+  "Line not right? Mark it by hand": "Garisnya kurang pas? Tandai sendiri",
+  "Following the ball": "Mengikuti bolanya",
+  "Keep TRAAX open, this takes a few seconds": "Biarkan TRAAX terbuka, ini butuh beberapa detik",
+  "The ball could not be followed. Check the moment of the hit, or mark it by hand.": "Bolanya tidak bisa diikuti. Cek lagi momen pukulannya, atau tandai sendiri.",
+  "Keep TRAAX open while the ball is being followed": "Biarkan TRAAX terbuka selama bolanya diikuti",
+  "The line follows the real ball": "Garisnya mengikuti bola yang asli",
+  "Estimated": "Perkiraan"
 };

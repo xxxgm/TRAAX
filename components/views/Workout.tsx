@@ -37,7 +37,7 @@ import { LogPast } from '../LogPast';
 import { SplitText } from '../motion';
 import { ExTile } from '../ExercisePhoto';
 
-const QUICK = ['outdoor-run', 'cycling', 'padel', 'golf-18-holes', 'basketball', 'futsal', 'swimming', 'boxing'];
+const QUICK = ['outdoor-run', 'cycling', 'padel', 'golf-18-holes', 'golf-driving-range', 'basketball', 'futsal', 'swimming', 'boxing', 'skiing'];
 
 export function WorkoutView() {
   const { state } = useStore();
@@ -86,7 +86,7 @@ function StartScreen() {
               <button key={id} className="card flex items-center gap-3 p-3 text-left transition-colors hover:border-cyan/50" onClick={() => update((d) => startWorkout(d, ex.name, [newEntry(d, id)]))}>
                 <ExTile e={ex} size={44} />
                 <span className="min-w-0">
-                  <span className="block truncate t1">{ex.name}</span>
+                  <span className="block leading-tight [overflow-wrap:anywhere] t1">{ex.name}</span>
                   <span className="block t2 capitalize">{ex.category}</span>
                 </span>
               </button>
@@ -239,7 +239,7 @@ function ActiveSession() {
         {isStrength && <StrengthBody entry={e} ex={ex} upd={upd} onPlate={(w) => setPlate({ open: true, w, k: Date.now() })} />}
         {e.cardio && <CardioBody entry={e} ex={ex} upd={upd} />}
         {e.racket && <RacketBody entry={e} upd={upd} />}
-        {ex.sport === 'Golf' && <ShotTracerButton />}
+        {ex.sport === 'Golf' && <ShotTracerButton kind={e.golf ? 'Golf' : 'Driving Range'} />}
         {e.golf && <GolfBody entry={e} upd={upd} />}
         {e.court && <CourtBody entry={e} ex={ex} upd={upd} />}
         {!isStrength && !e.cardio && !e.racket && !e.golf && !e.court && <DurationBody entry={e} upd={upd} />}

@@ -1,13 +1,15 @@
 'use client';
 
-import { ArrowLeft, Camera, Check, ChevronLeft, ChevronRight, Download, Film, Loader2, Pause, Play, Send, X } from 'lucide-react';
+import { ArrowLeft, Camera, Crosshair, Check, ChevronLeft, ChevronRight, Download, Film, Loader2, Pause, Play, Send, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, errorText } from '@/lib/api';
 import { pickMime } from '@/lib/chat';
 import { uploadPostVideo, type VideoPick } from '@/lib/postVideo';
-import { clipRange, drawMark, drawTrace, renderTrace, type Pt, type Trace } from '@/lib/shotTracer';
+import type { TrackPt } from '@/lib/ballTrack';
+import { roundCarry } from '@/lib/carry';
+import { clipRange, drawMark, drawShade, drawTrace, followBall, labelAt, renderTrace, type Label, type Pt, type Trace } from '@/lib/shotTracer';
 import { useStore } from '@/lib/store';
 import { cx } from '@/lib/utils';
 import { loadImage, saveBlob, WORDMARK_SVG } from './DualCamera';
@@ -15,12 +17,18 @@ import { useToast } from './ui';
 
 const COLORS = ['#A3E635', '#FF3B30', '#2F6BFF', '#FFD60A', '#FFFFFF'];
 const FRAME = 1 / 30;
-type Step = 'pick' | 'hit' | 'path' | 'look' | 'render' | 'done';
+type Step = 'pick' | 'hit' | 'follow' | 'path' | 'look' | 'render' | 'done';
+export type GolfKind = 'Golf' | 'Driving Range';
 type Spot = 'hit' | 'top' | 'land';
 const LABEL: Record<Spot, string> = { hit: 'Ball', top: 'Highest', land: 'Landing' };
 
-/** Draws the ball flight over a golf video. `onUse` hands the result back instead of posting it. */
-export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null; onClose: () => void; onUse?: (v: VideoPick) => void }) {
+const bodyFont = () => getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+
+/**
+ * Draws the ball flight over a golf video. `onUse` hands the result back instead of posting it.
+ * `kind` is the word on the video. Without it the person chooses between the two.
+ */
+export function ShotTracer({ file: given, kind: fixed, onClose, onUse }: { file?: File | null; kind?: GolfKind; onClose: () => void; onUse?: (v: VideoPick) => void }) {
   const { refreshSocial } = useStore();
   const toast = useToast();
   const router = useRouter();
@@ -35,6 +43,10 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
   const [at, setAt] = useState(0);
   const [air, setAir] = useState(5);
   const [curve, setCurve] = useState(0);
+  const [track, setTrack] = useState<TrackPt[] | null>(null);
+  const [kind, setKind] = useState<GolfKind>(fixed ?? 'Golf');
+  // metres, and whether it is our estimate or what the person typed
+  const [far, setFar] = useState<{ m: number; est: boolean } | null>(null);
   const [color, setColor] = useState(COLORS[0]);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -49,9 +61,10 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
   const stop = useRef<AbortController | null>(null);
   const want = useRef<number | null>(null);
 
-  const trace: Trace | null = hit && top && land ? { hit, top, land, at, air, curve, color } : null;
-  const live = useRef({ trace, step, dur });
-  live.current = { trace, step, dur };
+  const trace: Trace | null = hit && track ? { hit, top: hit, land: hit, at, air, curve, color, track } : hit && top && land ? { hit, top, land, at, air, curve, color } : null;
+  const label: Label = { title: kind, sub: far ? `${far.est ? 'Est. ' : ''}${far.m} m` : '' };
+  const live = useRef({ trace, step, dur, label });
+  live.current = { trace, step, dur, label };
 
   const open = useCallback((f: File | null | undefined) => {
     if (!f) return;
@@ -63,6 +76,8 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     setTop(null);
     setLand(null);
     setCurve(0);
+    setTrack(null);
+    setFar(null);
     setTime(0);
     setDur(0);
     setStep('hit');
@@ -97,8 +112,9 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     const s = live.current;
     if (s.step === 'path' && s.trace) drawTrace(ctx, w, h, s.trace, null);
     if (s.step === 'look' && s.trace) {
+      drawShade(ctx, w, h);
       drawTrace(ctx, w, h, s.trace, v.currentTime);
-      if (mark.current) drawMark(ctx, w, h, mark.current);
+      if (mark.current) drawMark(ctx, w, h, mark.current, s.label, v.paused ? 1 : labelAt(s.trace, s.dur, v.currentTime), bodyFont());
     }
   }, []);
 
@@ -178,17 +194,47 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     setHeld(null);
   };
 
-  const toPath = () => {
+  const follow = async () => {
+    if (!src || !hit) return;
     video.current?.pause();
     setPlaying(false);
     setAt(time);
+    setProgress(0);
+    setStep('follow');
+    const ac = new AbortController();
+    stop.current = ac;
+    try {
+      const r = await followBall(src, hit, time, setProgress, ac.signal);
+      if (r) {
+        setHit(r.hit);
+        setTrack(r.track);
+        setFar({ m: roundCarry(r.carry), est: true });
+        play({ hit: r.hit, top: r.hit, land: r.hit, at: time, air, curve: 0, color, track: r.track });
+        return;
+      }
+      toast('The ball could not be followed. Check the moment of the hit, or mark it by hand.', 'red');
+    } catch (e) {
+      const m = (e as Error).message;
+      if (m === 'hidden') toast('Keep TRAAX open while the ball is being followed', 'red');
+      else if (m !== 'cancelled') toast('The ball could not be followed. Check the moment of the hit, or mark it by hand.', 'red');
+    }
+    setStep('hit');
+    seek(time);
+  };
+  const toPath = (when = time) => {
+    video.current?.pause();
+    setTrack(null);
+    setFar((f) => (f?.est ? null : f));
+    setPlaying(false);
+    setAt(when);
+    seek(when);
     setStep('path');
   };
-  const toLook = () => {
+  const play = (tr: Trace | null) => {
     const v = video.current;
-    if (!v || !trace) return;
+    if (!v || !tr) return;
     v.muted = true;
-    v.currentTime = clipRange(trace, dur).from;
+    v.currentTime = clipRange(tr, dur).from;
     void v.play().catch(() => undefined);
     setPlaying(true);
     setStep('look');
@@ -205,7 +251,8 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     v?.pause();
     setPlaying(false);
     if (step === 'look') {
-      setStep('path');
+      if (track) setTrack(null);
+      setStep(track ? 'hit' : 'path');
       seek(at);
     } else if (step === 'path') {
       setStep('hit');
@@ -229,7 +276,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     const ac = new AbortController();
     stop.current = ac;
     try {
-      const r = await renderTrace(src, trace, mark.current, mime, setProgress, ac.signal);
+      const r = await renderTrace(src, trace, label, bodyFont(), mark.current, mime, setProgress, ac.signal);
       const type = r.blob.type || 'video/mp4';
       const f = new File([r.blob], `traax-shot.${type.includes('webm') ? 'webm' : 'mp4'}`, { type });
       setOut({ file: f, url: URL.createObjectURL(f), dur: r.dur, w: r.w, h: r.h, poster: r.poster, posterUrl: r.poster ? URL.createObjectURL(r.poster) : null });
@@ -281,14 +328,15 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
           ? ['Tap where it landed', 'The spot on the grass far away']
           : ['Shape the flight', 'Drag any dot to adjust the line'];
   const editing = step === 'hit' || step === 'path';
-  const n = { pick: 0, hit: 1, path: 2, look: 3, render: 3, done: 4 }[step];
+  const n = { pick: 0, hit: 1, follow: 2, path: 2, look: 3, render: 3, done: 4 }[step];
+  const busy = step === 'render' || step === 'follow' || posting !== null;
   // longer than the rest of the video on purpose, a clip often ends before the ball lands
   const maxAir = 9;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-[#060908] text-white" role="dialog" aria-modal="true" aria-label="Shot Tracer">
       <div className="flex shrink-0 items-center gap-3 px-4 pb-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
-        <button onClick={step === 'pick' || (given && step === 'hit') ? onClose : back} disabled={step === 'render' || posting !== null} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.08] disabled:opacity-30" aria-label={step === 'pick' ? 'Close' : 'Back'}>
+        <button onClick={step === 'pick' || (given && step === 'hit') ? onClose : back} disabled={busy} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.08] disabled:opacity-30" aria-label={step === 'pick' ? 'Close' : 'Back'}>
           {step === 'pick' ? <X size={19} /> : <ArrowLeft size={19} />}
         </button>
         <div className="flex-1 text-center">
@@ -302,7 +350,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
         {step === 'pick' ? (
           <span className="w-10" />
         ) : (
-          <button onClick={onClose} disabled={step === 'render' || posting !== null} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.08] disabled:opacity-30" aria-label="Close">
+          <button onClick={onClose} disabled={busy} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.08] disabled:opacity-30" aria-label="Close">
             <X size={19} />
           </button>
         )}
@@ -317,7 +365,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
             <path d="M251 152 V126 l16 6 -16 6" fill="#fff" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
           </svg>
           <div className="text-center">
-            <h2 className="display text-[28px]">Trace your golf shot</h2>
+            <h2 className="display text-[28px]">{fixed === 'Driving Range' ? 'Trace your range shot' : 'Trace your golf shot'}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-zinc-400">Put your phone on a tripod behind you and keep it still, so the line stays in place.</p>
           </div>
           <label className="btn-primary h-12 cursor-pointer text-base">
@@ -333,7 +381,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
       ) : (
         <>
           <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-3">
-            <div className="relative max-h-full" style={{ aspectRatio: `${size.w} / ${size.h}`, width: `min(100%, calc((100dvh - 330px) * ${size.w / size.h}))` }}>
+            <div className="relative max-h-full" style={{ aspectRatio: `${size.w} / ${size.h}`, width: `min(100%, calc((100dvh - 380px) * ${size.w / size.h}))` }}>
               {step === 'done' && out ? (
                 <video src={out.url} poster={out.posterUrl ?? undefined} controls autoPlay muted loop playsInline className="h-full w-full rounded-2xl bg-black object-contain" />
               ) : (
@@ -425,8 +473,31 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
                 </div>
               </div>
             )}
+            {step === 'follow' && (
+              <div className="my-auto text-center">
+                <div className="flex items-center justify-center gap-2 text-[17px] font-semibold">
+                  <Loader2 size={18} className="animate-spin text-lime" /> Following the ball
+                </div>
+                <div className="mt-1 text-[13px] text-zinc-400">Keep TRAAX open, this takes a few seconds</div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-lime transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+                </div>
+                <button className="mt-4 text-sm font-semibold text-zinc-400" onClick={() => stop.current?.abort()}>
+                  Cancel
+                </button>
+              </div>
+            )}
             {step === 'look' && (
               <div className="grid gap-3">
+                {!fixed && (
+                  <div className="grid grid-cols-2 gap-1 rounded-full bg-white/[0.07] p-1" role="group" aria-label="Where was this?">
+                    {(['Golf', 'Driving Range'] as const).map((k) => (
+                      <button key={k} onClick={() => setKind(k)} aria-pressed={k === kind} className={cx('h-9 rounded-full text-[14px] font-semibold', k === kind ? 'bg-white text-black' : 'text-zinc-300')}>
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-3">
                   <button className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.08]" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
                     {playing ? <Pause size={17} /> : <Play size={17} />}
@@ -438,10 +509,30 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
                   ))}
                 </div>
                 <div className="flex items-center gap-3 text-[13px] text-zinc-300">
-                  <span className="w-20 shrink-0">Time in air</span>
-                  <input type="range" min={1} max={maxAir} step={0.1} value={air} onChange={(e) => setAir(+e.target.value)} className="min-w-0 flex-1 accent-lime" aria-label="Time in air" />
-                  <span className="tnum w-10 text-right text-zinc-400">{`${air.toFixed(1)} s`}</span>
+                  <span className="w-20 shrink-0">Distance</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <input
+                      inputMode="numeric"
+                      aria-label="Distance in metres"
+                      placeholder="Optional"
+                      value={far ? String(far.m) : ''}
+                      onChange={(e) => {
+                        const m = parseInt(e.target.value.replace(/\D/g, ''), 10);
+                        setFar(m > 0 ? { m: Math.min(450, m), est: false } : null);
+                      }}
+                      className="tnum h-9 w-24 rounded-full border border-white/10 bg-white/[0.07] px-2 text-center text-[16px] font-semibold text-white outline-none placeholder:text-[14px] placeholder:font-normal focus:border-lime/60"
+                    />
+                    <span className="text-zinc-400">m</span>
+                  </div>
+                  {far?.est && <span className="shrink-0 text-[13px] text-zinc-400">Estimated</span>}
                 </div>
+                {!track && (
+                  <div className="flex items-center gap-3 text-[13px] text-zinc-300">
+                    <span className="w-20 shrink-0">Time in air</span>
+                    <input type="range" min={1} max={maxAir} step={0.1} value={air} onChange={(e) => setAir(+e.target.value)} className="min-w-0 flex-1 accent-lime" aria-label="Time in air" />
+                    <span className="tnum w-10 text-right text-zinc-400">{`${air.toFixed(1)} s`}</span>
+                  </div>
+                )}
               </div>
             )}
             {step === 'render' && (
@@ -461,24 +552,36 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
             {step === 'done' && (
               <div className="mb-3 text-center">
                 <div className="text-[17px] font-semibold">Your shot is ready</div>
-                <div className="mt-0.5 text-[13px] text-zinc-400">The line is drawn from the points you marked</div>
+                <div className="mt-0.5 text-[13px] text-zinc-400">{track ? 'The line follows the real ball' : 'The line is drawn from the points you marked'}</div>
               </div>
             )}
             <div className="mt-auto pt-4">
               {step === 'hit' && (
-                <button className="btn-primary h-12 w-full text-base disabled:opacity-40" disabled={!hit} onClick={toPath}>
-                  Next <ChevronRight size={18} />
-                </button>
+                <div className="grid gap-1">
+                  <button className="btn-primary h-12 w-full text-base disabled:opacity-40" disabled={!hit} onClick={() => void follow()}>
+                    <Crosshair size={18} /> Track the Ball
+                  </button>
+                  <button className="h-10 text-[14px] font-semibold text-zinc-300 disabled:opacity-40" disabled={!hit} onClick={() => toPath()}>
+                    Mark it by hand
+                  </button>
+                </div>
               )}
               {step === 'path' && (
-                <button className="btn-primary h-12 w-full text-base disabled:opacity-40" disabled={!trace} onClick={toLook}>
+                <button className="btn-primary h-12 w-full text-base disabled:opacity-40" disabled={!trace} onClick={() => play(trace)}>
                   <Play size={17} /> See It Fly
                 </button>
               )}
               {step === 'look' && (
-                <button className="btn-primary h-12 w-full text-base" onClick={() => void create()}>
-                  <Check size={18} /> Make Video
-                </button>
+                <div className="grid gap-1">
+                  <button className="btn-primary h-12 w-full text-base" onClick={() => void create()}>
+                    <Check size={18} /> Make Video
+                  </button>
+                  {track && (
+                    <button className="h-10 text-[14px] font-semibold text-zinc-300" onClick={() => toPath(at)}>
+                      Line not right? Mark it by hand
+                    </button>
+                  )}
+                </div>
               )}
               {step === 'done' && (
                 <div className="grid grid-cols-2 gap-2">
@@ -501,7 +604,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
 }
 
 /** Opens the tracer from a golf workout. */
-export function ShotTracerButton() {
+export function ShotTracerButton({ kind }: { kind: GolfKind }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -512,11 +615,11 @@ export function ShotTracerButton() {
         </svg>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Shot Tracer</span>
-          <span className="block t2">Draw the ball flight on your video</span>
+          <span className="block t2">Track the ball on your video</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-dim" />
       </button>
-      {open && <ShotTracer onClose={() => setOpen(false)} />}
+      {open && <ShotTracer kind={kind} onClose={() => setOpen(false)} />}
     </>
   );
 }

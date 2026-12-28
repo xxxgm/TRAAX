@@ -29,7 +29,7 @@ export function ExercisePicker({
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     return [...EXERCISES, ...state.customExercises]
-      .filter((e) => (cat === 'All' || e.category === cat) && (group === 'All' || e.group === group) && (!t || e.name.toLowerCase().includes(t) || translate(e.name, 'id').toLowerCase().includes(t)) && (!filter || filter(e)))
+      .filter((e) => (cat === 'All' || e.category === cat) && (group === 'All' || e.group === group) && (!t || e.name.toLowerCase().includes(t) || !!e.sport?.toLowerCase().includes(t) || translate(e.name, 'id').toLowerCase().includes(t)) && (!filter || filter(e)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [q, cat, group, state.customExercises, filter]);
 

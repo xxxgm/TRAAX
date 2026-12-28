@@ -46,6 +46,8 @@ interface Opt {
   track?: TrackMode;
   met?: number;
   sport?: string;
+  /** Keeps the old id when a name changes, history is stored by id. */
+  id?: string;
 }
 
 function slug(s: string) {
@@ -68,7 +70,7 @@ function x(
 ): Exercise {
   const category = o.category ?? 'gym';
   return {
-    id: slug(name),
+    id: o.id ?? slug(name),
     name,
     category,
     group,
@@ -287,7 +289,7 @@ const RAW: Exercise[] = [
   x('Squash', 'Full Body', ['quads', 'frontDelts'], ['forearms', 'calves'], 'Racket', 'racket', { category: 'sports', track: 'racket', met: 7.3, sport: 'Squash' }),
   x('Pickleball', 'Full Body', ['frontDelts', 'quads'], ['forearms'], 'Paddle', 'racket', { category: 'sports', track: 'racket', met: 4.5, sport: 'Pickleball' }),
   x('Golf (18 Holes)', 'Core', ['obliques', 'glutes'], ['frontDelts', 'forearms', 'lowerBack'], 'Clubs', 'swing', { category: 'sports', track: 'golf', met: 4.8, sport: 'Golf' }),
-  x('Golf Driving Range', 'Core', ['obliques'], ['frontDelts', 'forearms'], 'Clubs', 'swing', { category: 'sports', track: 'duration', met: 3, sport: 'Golf' }),
+  x('Driving Range', 'Core', ['obliques'], ['frontDelts', 'forearms'], 'Clubs', 'swing', { category: 'sports', track: 'duration', met: 3, sport: 'Golf', id: 'golf-driving-range' }),
   x('Basketball', 'Full Body', ['quads', 'calves'], ['frontDelts', 'triceps', 'forearms'], 'Ball', 'jump', { category: 'sports', track: 'court', met: 6.5, sport: 'Basketball' }),
   x('Football / Soccer', 'Legs', ['quads', 'hamstrings'], ['calves', 'glutes', 'adductors'], 'Ball', 'kick', { category: 'sports', track: 'court', met: 7, sport: 'Football' }),
   x('Futsal', 'Legs', ['quads', 'calves'], ['hamstrings', 'adductors'], 'Ball', 'kick', { category: 'sports', track: 'court', met: 8, sport: 'Futsal' }),
