@@ -3,7 +3,6 @@
 import { Check, Clock, History, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { logPastWorkout, newEntry, PAST_LIMIT_DAYS } from '@/lib/actions';
-import { findExercise } from '@/lib/exercises';
 import { useStore } from '@/lib/store';
 import type { Exercise, SetRow } from '@/lib/types';
 import { addDays, cx, dayKey, fmtDuration, fmtTime, uid } from '@/lib/utils';

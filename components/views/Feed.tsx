@@ -15,6 +15,7 @@ import { DualCamera, DualPhoto, emojiOnly, type CameraMode, type DualShot } from
 import { LiveMutuals } from '../LiveTracking';
 import { WorkoutRecap } from '../WorkoutRecap';
 import { EditPostModal } from '../EditPost';
+import { ShotTracer } from '../ShotTracer';
 import { PostVideo } from '../PostVideo';
 import { PostCard } from '../LiftCard';
 import { Monogram } from '../Logo';
@@ -87,6 +88,7 @@ function FeedList({ onFind }: { onFind: () => void }) {
   const [shot, setShot] = useState<DualShot | null>(null);
   const [clip, setClip] = useState<VideoPick | null>(null);
   const [clipProgress, setClipProgress] = useState<number | null>(null);
+  const [tracing, setTracing] = useState(false);
   const clipRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<Friend | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -220,11 +222,27 @@ function FeedList({ onFind }: { onFind: () => void }) {
           {clip && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">
               <video src={clip.url} muted playsInline autoPlay loop className="h-20 w-16 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0 flex-1 t2">{clipProgress !== null ? `Uploading video ${clipProgress}%` : `Video ready, ${Math.round(clip.dur)} s. Add a caption or post it as it is.`}</div>
+              <div className="min-w-0 flex-1 t2">{clipProgress !== null ? `Uploading video ${clipProgress}%` : `Video ready, ${Math.round(clip.dur)} s. Add a caption or post it as it is.`}
+                {clipProgress === null && !/^traax-shot/.test(clip.file.name) && (
+                  <button className="mt-1 block text-[13px] font-semibold text-lime" onClick={() => setTracing(true)} disabled={posting}>
+                    Trace a golf ball
+                  </button>
+                )}
+              </div>
               <button className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/5" onClick={() => setClip(null)} aria-label="Remove video" disabled={posting}>
                 <X size={15} />
               </button>
             </div>
+          )}
+          {tracing && clip && (
+            <ShotTracer
+              file={clip.file}
+              onClose={() => setTracing(false)}
+              onUse={(v) => {
+                setClip(v);
+                setTracing(false);
+              }}
+            />
           )}
           {shot && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-raised p-2">

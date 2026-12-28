@@ -32,6 +32,7 @@ import { ExercisePicker } from '../ExercisePicker';
 import { CircularTimer, openRestSheet, RestTimerPanel, useRest } from '../RestTimer';
 import { Avatar, avatarUrl, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
+import { ShotTracerButton } from '../ShotTracer';
 import { LogPast } from '../LogPast';
 import { SplitText } from '../motion';
 import { ExTile } from '../ExercisePhoto';
@@ -238,6 +239,7 @@ function ActiveSession() {
         {isStrength && <StrengthBody entry={e} ex={ex} upd={upd} onPlate={(w) => setPlate({ open: true, w, k: Date.now() })} />}
         {e.cardio && <CardioBody entry={e} ex={ex} upd={upd} />}
         {e.racket && <RacketBody entry={e} upd={upd} />}
+        {ex.sport === 'Golf' && <ShotTracerButton />}
         {e.golf && <GolfBody entry={e} upd={upd} />}
         {e.court && <CourtBody entry={e} ex={ex} upd={upd} />}
         {!isStrength && !e.cardio && !e.racket && !e.golf && !e.court && <DurationBody entry={e} upd={upd} />}
