@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Flame, Repeat2, Share, Trash2, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Plus, Repeat2, Share, Trash2, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { deleteWorkout, entriesFromLog, startWorkout } from '@/lib/actions';
@@ -10,6 +10,7 @@ import { trainingTotals } from '@/lib/totals';
 import type { WorkoutLog } from '@/lib/types';
 import { addDays, courtDetail, cx, dayKey, daysBetween, fmtDuration, fmtNum, fmtTime, MONTHS_LONG, startOfDay, startOfWeek, WEEKDAYS, workoutDistance, workoutKind } from '@/lib/utils';
 import { BarChart } from '../charts';
+import { canLogOn, LoggedLater, LogPast } from '../LogPast';
 import { Modal, Pill, useConfirm, useToast } from '../ui';
 
 export function CalendarView() {
@@ -200,7 +201,7 @@ export function CalendarView() {
         </section>
       </aside>
 
-      <DayModal dayKeyStr={selected} list={selected ? byDay.get(selected) ?? [] : []} onClose={() => setSelected(null)} />
+      <DayModal dayKeyStr={selected} list={selected ? byDay.get(selected) ?? [] : []} onClose={() => setSelected(null)} canAdd />
     </div>
   );
 }
@@ -233,15 +234,17 @@ export function useDeleteWorkout() {
   return { remove, node };
 }
 
-export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list: WorkoutLog[]; onClose: () => void }) {
+export function DayModal({ dayKeyStr, list, onClose, canAdd = false }: { dayKeyStr: string | null; list: WorkoutLog[]; onClose: () => void; canAdd?: boolean }) {
   const { state, update } = useStore();
   const router = useRouter();
   const toast = useToast();
   const del = useDeleteWorkout();
+  const [adding, setAdding] = useState<string | null>(null);
   const date = dayKeyStr ? new Date(`${dayKeyStr}T12:00:00`) : null;
   return (
     <>
     {del.node}
+    <LogPast open={!!adding} day={adding} onClose={() => setAdding(null)} />
     <Modal open={!!dayKeyStr} onClose={onClose} title={date?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} subtitle={list.length ? `${list.length} session${list.length > 1 ? 's' : ''}` : 'Rest day'} size="md">
       <div className="grid gap-4 p-5">
         {list.length === 0 && <p className="py-8 text-center text-sm text-muted">No workout logged on this day. Recovery matters too.</p>}
@@ -258,6 +261,11 @@ export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | nul
                     {fmtTime(w.date)} · {fmtDuration(w.durationSec)}
                     {w.avgHr ? ` · ${w.avgHr} bpm` : ''}
                   </div>
+                  {w.loggedLater && (
+                    <div className="mt-1.5">
+                      <LoggedLater />
+                    </div>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 text-right">
                   <div>
@@ -346,6 +354,17 @@ export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | nul
             </div>
           );
         })}
+        {canAdd && dayKeyStr && canLogOn(dayKeyStr) && (
+          <button
+            className={cx('w-full', list.length ? 'btn-ghost' : 'btn-primary')}
+            onClick={() => {
+              setAdding(dayKeyStr);
+              onClose();
+            }}
+          >
+            <Plus size={16} /> Add Workout on This Day
+          </button>
+        )}
       </div>
     </Modal>
     </>

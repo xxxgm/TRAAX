@@ -95,6 +95,19 @@ function settleLive(e: WorkoutEntry, now: number) {
   }
 }
 
+/** Personal records in these entries, compared with the given earlier workouts. */
+function findPrs(d: AppState, entries: WorkoutEntry[], before: WorkoutLog[]): string[] {
+  const prs: string[] = [];
+  for (const e of entries) {
+    if (!e.sets.length) continue;
+    const ex = findExercise(e.exerciseId, d.customExercises);
+    const prev = bestE1RM(before, e.exerciseId);
+    const best = Math.max(0, ...e.sets.filter((s) => s.tag !== 'W' && s.weight > 0).map((s) => epley(s.weight, s.reps)));
+    if (best > 0 && best > prev + 0.25) prs.push(`${ex.name} · e1RM ${Math.round(best)} kg`);
+  }
+  return prs;
+}
+
 export function finishWorkout(d: AppState): WorkoutLog | null {
   const a = d.active;
   if (!a) return null;
@@ -126,14 +139,7 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
   const volume = workoutVolume(entries);
   let calories = workoutCalories(entries, kg, d.customExercises);
   if (volume > 0) calories = Math.max(calories, Math.round(5 * kg * (durationSec / 3600)));
-  const prs: string[] = [];
-  for (const e of entries) {
-    if (!e.sets.length) continue;
-    const ex = findExercise(e.exerciseId, d.customExercises);
-    const prev = bestE1RM(d.workouts, e.exerciseId);
-    const best = Math.max(0, ...e.sets.filter((s) => s.tag !== 'W' && s.weight > 0).map((s) => epley(s.weight, s.reps)));
-    if (best > 0 && best > prev + 0.25) prs.push(`${ex.name} · e1RM ${Math.round(best)} kg`);
-  }
+  const prs = findPrs(d, entries, d.workouts);
   const hrs = entries.map((e) => e.cardio?.avgHr ?? 0).filter((x) => x > 0);
   const log: WorkoutLog = {
     id: a.id,
@@ -149,6 +155,37 @@ export function finishWorkout(d: AppState): WorkoutLog | null {
   d.workouts.push(log);
   d.active = null;
   d.rest = { ...d.rest, endsAt: null, pausedLeft: null, alertAt: null };
+  d.lastSummaryId = log.id;
+  d.xp += workoutXp(log);
+  return log;
+}
+
+export const PAST_LIMIT_DAYS = 30;
+
+/** Saves a workout that was never started in the app, at the time it really happened. */
+export function logPastWorkout(d: AppState, p: { startedAt: number; durationSec: number; entries: WorkoutEntry[] }): WorkoutLog {
+  const { startedAt, durationSec, entries } = p;
+  const kg = bodyWeight(d);
+  const volume = workoutVolume(entries);
+  const isGym = (e: WorkoutEntry) => e.sets.length > 0;
+  let calories = workoutCalories(entries, kg, d.customExercises);
+  if (volume > 0) calories = Math.max(calories, Math.round(5 * kg * (durationSec / 3600)));
+  const names = entries.map((e) => findExercise(e.exerciseId, d.customExercises).name);
+  const log: WorkoutLog = {
+    id: uid('w'),
+    title: names.length === 1 ? names[0] : entries.every(isGym) ? 'Gym Workout' : names.length === 2 ? names.join(' + ') : 'Workout',
+    date: new Date(startedAt).toISOString(),
+    durationSec,
+    entries,
+    calories,
+    volume,
+    prs: findPrs(d, entries, d.workouts),
+    loggedLater: true,
+  };
+  // history is kept oldest first
+  const at = d.workouts.findIndex((w) => new Date(w.date).getTime() > startedAt);
+  if (at < 0) d.workouts.push(log);
+  else d.workouts.splice(at, 0, log);
   d.lastSummaryId = log.id;
   d.xp += workoutXp(log);
   return log;

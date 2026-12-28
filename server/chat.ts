@@ -135,7 +135,7 @@ function squadStreak(a: Set<string> | undefined, b: Set<string> | undefined, fre
 // ---------------------------------------------------------------- duels
 async function metricValue(userId: string, metric: Metric, from: string, to: string): Promise<number> {
   const W = `jsonb_array_elements(CASE WHEN jsonb_typeof(u.data->'workouts') = 'array' THEN u.data->'workouts' ELSE '[]'::jsonb END) w`;
-  const inRange = `(w->>'date') IS NOT NULL AND (w->>'date')::timestamptz >= $2 AND (w->>'date')::timestamptz < $3`;
+  const inRange = `(w->>'date') IS NOT NULL AND (w->>'date')::timestamptz >= $2 AND (w->>'date')::timestamptz < $3 AND NOT COALESCE((w->>'loggedLater')::boolean, FALSE)`;
   let sql: string;
   if (metric === 'sessions') sql = `SELECT COUNT(*)::float AS v FROM user_data u, ${W} WHERE u.user_id = $1 AND ${inRange}`;
   else if (metric === 'volume') sql = `SELECT COALESCE(SUM(NULLIF(w->>'volume', '')::float), 0) AS v FROM user_data u, ${W} WHERE u.user_id = $1 AND ${inRange}`;

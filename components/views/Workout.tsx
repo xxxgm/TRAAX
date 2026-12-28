@@ -6,6 +6,7 @@ import {
   CircleStop,
   Dumbbell,
   Flag,
+  History,
   Link2,
   Pencil,
   Play,
@@ -31,6 +32,7 @@ import { ExercisePicker } from '../ExercisePicker';
 import { CircularTimer, openRestSheet, RestTimerPanel, useRest } from '../RestTimer';
 import { Avatar, avatarUrl, Modal, Progress, Toggle, useToast } from '../ui';
 import { CardioBody, CourtBody, DurationBody, EntryMenu, EntryShell, GolfBody, PlateCalculator, RacketBody, StrengthBody, SwapModal } from '../WorkoutCards';
+import { LogPast } from '../LogPast';
 import { SplitText } from '../motion';
 import { ExTile } from '../ExercisePhoto';
 
@@ -45,6 +47,7 @@ function StartScreen() {
   const { state, update } = useStore();
   const [title, setTitle] = useState('');
   const recent = [...state.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  const [past, setPast] = useState(false);
   const begin = (t: string, entries: WorkoutEntry[] = [], routineId?: string) => update((d) => startWorkout(d, t, entries, routineId));
 
   return (
@@ -62,6 +65,14 @@ function StartScreen() {
               <Play size={18} /> Start Empty Workout
             </button>
           </div>
+          <button className="btn-ghost mt-2 h-auto w-full justify-start gap-3 px-4 py-3 text-left sm:w-auto" onClick={() => setPast(true)}>
+            <History size={19} className="shrink-0 text-lime" />
+            <span>
+              <span className="block text-[15px] font-semibold">Log Past Workout</span>
+              <span className="block t2">Forgot to start? Add it now</span>
+            </span>
+          </button>
+          <LogPast open={past} onClose={() => setPast(false)} />
         </div>
       </section>
 

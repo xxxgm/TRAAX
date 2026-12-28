@@ -15,6 +15,7 @@ import { LiveMutuals } from '../LiveTracking';
 import { CountUp, Reveal } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
 import { useToast } from '../ui';
+import { LoggedLater } from '../LogPast';
 import { DayModal, useDeleteWorkout } from './Calendar';
 
 function greeting(h: number) {
@@ -319,6 +320,11 @@ export function TodayView() {
                           </span>
                         )}
                       </span>
+                      {w.loggedLater && (
+                        <span className="mt-1 block">
+                          <LoggedLater />
+                        </span>
+                      )}
                     </span>
                     </button>
                     <button onClick={() => update((d) => void (d.lastSummaryId = w.id))} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors hover:bg-lime hover:text-obsidian" aria-label={`Share ${w.title}`}>

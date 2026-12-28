@@ -142,6 +142,8 @@ export interface WorkoutLog {
   avgHr?: number;
   /** When it was posted to the feed, so sharing it again does not give XP twice. */
   postedAt?: string;
+  /** Added afterwards with Log Past Workout. Never counts for duels. */
+  loggedLater?: boolean;
 }
 
 export interface ActiveWorkout {
