@@ -76,7 +76,7 @@ export function drawTrace(ctx: CanvasRenderingContext2D, w: number, h: number, t
     // points sit closer together at the start, where the ball crosses the screen fastest
     const u = Math.pow(i / N, 2.4) * end;
     const p = f(u);
-    pts.push({ x: p.x * w, y: p.y * h, r: base * (0.0028 + 0.0075 * Math.pow(p.near, 0.4)) });
+    pts.push({ x: p.x * w, y: p.y * h, r: base * (0.0015 + 0.0032 * Math.pow(p.near, 0.4)) });
   }
   const line = new Path2D();
   const side: { x: number; y: number }[] = [];
