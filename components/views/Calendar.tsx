@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Flame, Repeat2, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Repeat2, Share, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { entriesFromLog, startWorkout } from '@/lib/actions';
@@ -205,7 +205,7 @@ export function CalendarView() {
   );
 }
 
-function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list: WorkoutLog[]; onClose: () => void }) {
+export function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list: WorkoutLog[]; onClose: () => void }) {
   const { state, update } = useStore();
   const router = useRouter();
   const toast = useToast();
@@ -288,6 +288,15 @@ function DayModal({ dayKeyStr, list, onClose }: { dayKeyStr: string | null; list
               {w.notes && <p className="mt-2 text-sm text-muted">{w.notes}</p>}
               <button
                 className="btn-primary mt-3 w-full"
+                onClick={() => {
+                  onClose();
+                  update((d) => void (d.lastSummaryId = w.id));
+                }}
+              >
+                <Share size={16} /> {w.postedAt ? 'Share Again' : 'Share This Workout'}
+              </button>
+              <button
+                className="btn-ghost mt-2 w-full"
                 onClick={() => {
                   if (state.active) {
                     toast('Finish your active workout first', 'red');

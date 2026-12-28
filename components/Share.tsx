@@ -167,7 +167,19 @@ export function ShareModal({ log, open, onClose }: { log: WorkoutLog | null; ope
 /** After a workout the TRAAX card opens, to share it or post it to the feed. */
 export function SummaryModal() {
   const { state, update } = useStore();
+  const toast = useToast();
   const log = state.workouts.find((w) => w.id === state.lastSummaryId) ?? null;
   if (!log) return null;
-  return <LiftCardFlow key={log.id} log={log} onClose={() => update((d) => (d.lastSummaryId = null))} />;
+  return (
+    <LiftCardFlow
+      key={log.id}
+      log={log}
+      onClose={(posted) => {
+        update((d) => (d.lastSummaryId = null));
+        // only right after a workout, and only when it was not posted
+        const ended = new Date(log.date).getTime() + log.durationSec * 1000;
+        if (posted !== true && !log.postedAt && Date.now() - ended < 30 * 60_000) toast('You can share it later from Calendar', 'lime');
+      }}
+    />
+  );
 }

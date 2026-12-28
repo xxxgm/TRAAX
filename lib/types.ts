@@ -140,6 +140,8 @@ export interface WorkoutLog {
   prs: string[];
   notes?: string;
   avgHr?: number;
+  /** When it was posted to the feed, so sharing it again does not give XP twice. */
+  postedAt?: string;
 }
 
 export interface ActiveWorkout {

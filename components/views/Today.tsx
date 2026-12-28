@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, ArrowUpRight, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react';
+import { Activity, ArrowUpRight, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Repeat2, Share, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { LiveMutuals } from '../LiveTracking';
 import { CountUp, Reveal } from '../motion';
 import { CreateRoutineModal, SmartRoutineModal } from '../RoutineModals';
 import { useToast } from '../ui';
+import { DayModal } from './Calendar';
 
 function greeting(h: number) {
   if (h < 11) return 'Good morning';
@@ -58,6 +59,9 @@ export function TodayView() {
     .reduce((a, w) => a + w.volume, 0);
   const volDelta = volLast ? Math.round(((volThis - volLast) / volLast) * 100) : null;
 
+  // a past workout opened from the list
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = state.workouts.find((w) => w.id === openId) ?? null;
   const todayKey = dayKey(now);
 
   const streak = trainingTotals(state.user.handle, state.workouts, now);
@@ -298,11 +302,8 @@ export function TodayView() {
               const k = workoutKind(w, state.customExercises);
               return (
                 <li key={w.id}>
-                  <button
-                    onClick={() => repeat(w.title, w)}
-                    className="card group flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[.99]"
-                    aria-label={`Repeat ${w.title}`}
-                  >
+                  <div className="card flex w-full items-center gap-2 p-3.5">
+                    <button onClick={() => setOpenId(w.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left transition-transform active:scale-[.99]" aria-label={`Details of ${w.title}`}>
                     <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full', k === 'cardio' ? 'bg-cyan/15 text-cyan' : 'bg-lime/15 text-lime')}>
                       {k === 'cardio' ? <Activity size={18} /> : <Dumbbell size={18} />}
                     </span>
@@ -311,23 +312,29 @@ export function TodayView() {
                       <span className="tnum block truncate t2">
                         {daysBetween(new Date(w.date), now) === 0 ? 'Today' : new Date(w.date).toLocaleDateString('en-GB', { weekday: 'long' })} · {fmtDuration(w.durationSec)}
                         {w.entries.length > 0 && (
-                          <>
+                          <span className="max-[479px]:hidden">
                             {' · '}
                             {w.entries.length} {w.entries.length === 1 ? 'exercise' : 'exercises'}
-                          </>
+                          </span>
                         )}
                       </span>
                     </span>
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors group-hover:bg-lime group-hover:text-obsidian">
-                      <Repeat2 size={16} />
-                    </span>
-                  </button>
+                    </button>
+                    <button onClick={() => update((d) => void (d.lastSummaryId = w.id))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors hover:bg-lime hover:text-obsidian" aria-label={`Share ${w.title}`}>
+                      <Share size={17} />
+                    </button>
+                    <button onClick={() => repeat(w.title, w)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-zinc-300 transition-colors hover:bg-lime hover:text-obsidian" aria-label={`Repeat ${w.title}`}>
+                      <Repeat2 size={17} />
+                    </button>
+                  </div>
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      <DayModal dayKeyStr={opened ? dayKey(opened.date) : null} list={opened ? [opened] : []} onClose={() => setOpenId(null)} />
 
       {/* This week, kept short */}
       <section className="card p-4">

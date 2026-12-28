@@ -317,7 +317,7 @@ export async function composeCard(variant: VariantId, d: CardData, shot: DualSho
  * After a workout: a full screen card to swipe through, share or save, then a page with
  * the caption, tags, who sees the photo and the category before it goes to the feed.
  */
-export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () => void }) {
+export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: (posted?: unknown) => void }) {
   const { state, update, refreshSocial } = useStore();
   const toast = useToast();
   const router = useRouter();
@@ -458,10 +458,15 @@ export function LiftCardFlow({ log, onClose }: { log: WorkoutLog; onClose: () =>
         setBusy('upload:0');
         await uploadPostVideo(r.id, video, (p) => setBusy(`upload:${Math.round(p * 100)}`));
       }
-      update((s) => void (s.xp += 10));
+      update((s) => {
+        const w = s.workouts.find((x) => x.id === log.id);
+        if (w?.postedAt) return;
+        s.xp += 10;
+        if (w) w.postedAt = new Date().toISOString();
+      });
       await refreshSocial();
       toast('Shared to your Social Feed', 'cyan');
-      onClose();
+      onClose(true);
       router.push('/feed');
     } catch (e) {
       toast(errorText(e), 'red');
