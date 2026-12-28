@@ -182,7 +182,6 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
     video.current?.pause();
     setPlaying(false);
     setAt(time);
-    setAir((a) => Math.round(Math.max(1, Math.min(a, dur - time - 0.2)) * 10) / 10);
     setStep('path');
   };
   const toLook = () => {
@@ -283,7 +282,8 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
           : ['Shape the flight', 'Drag any dot to adjust the line'];
   const editing = step === 'hit' || step === 'path';
   const n = { pick: 0, hit: 1, path: 2, look: 3, render: 3, done: 4 }[step];
-  const maxAir = Math.max(1, Math.min(9, dur - at - 0.1));
+  // longer than the rest of the video on purpose, a clip often ends before the ball lands
+  const maxAir = 9;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-[#060908] text-white" role="dialog" aria-modal="true" aria-label="Shot Tracer">
@@ -439,7 +439,7 @@ export function ShotTracer({ file: given, onClose, onUse }: { file?: File | null
                 </div>
                 <div className="flex items-center gap-3 text-[13px] text-zinc-300">
                   <span className="w-20 shrink-0">Time in air</span>
-                  <input type="range" min={1} max={maxAir} step={0.1} value={Math.min(air, maxAir)} onChange={(e) => setAir(+e.target.value)} className="min-w-0 flex-1 accent-lime" aria-label="Time in air" />
+                  <input type="range" min={1} max={maxAir} step={0.1} value={air} onChange={(e) => setAir(+e.target.value)} className="min-w-0 flex-1 accent-lime" aria-label="Time in air" />
                   <span className="tnum w-10 text-right text-zinc-400">{`${air.toFixed(1)} s`}</span>
                 </div>
               </div>
